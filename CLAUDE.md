@@ -6,6 +6,8 @@ Project rules (overview, build, architecture rules, tests, coding standards) liv
 
 Reference docs (current gameplay, module details): [docs/index.md](docs/index.md). Read the relevant page before working on a module.
 
+Area conventions live in `.claude/rules/` and load automatically for the paths they cover: `extension-points.md` (where each kind of addition goes), `shared-helpers.md` (helpers to reuse instead of rewriting), `ui-screens.md`, `world-core.md`, `tests.md`. Keep them current when an extension point or shared helper changes, as with the docs.
+
 ## Commands
 
 Run from an MSYS2 UCRT64 environment (commands in AGENTS.md). Extras:

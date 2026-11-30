@@ -29,14 +29,14 @@
 
 `Scene` composes a `Model`, a `View` and a `Controller` (MVC); model and view may be null. `scene::View` has an optional `update()`, called by `Scene::update()` after the model.
 
-- `panel_view.hpp`: `PanelView` (a menu screen: one widget tree, centred `CardTop` px below the top; `layout(canvas, width)`, `draw(canvas, screen)`, `handle_pointer()`, `handle_scroll()`, `focus_group()`; subclasses build the tree and call `set_root()`) and `PanelController` (injected keyboard, `InputMap` and `input::Pointer`; forwards the click and wheel to the view each frame, binds Up/Down/Confirm to the focus group, `on_cancel()`, `input().on()` for more). Every menu screen uses both.
+- `panel_view.hpp`: `PanelView` (a menu screen: one widget tree, centred `CardTop` px below the top; `layout(canvas, width)`, `draw(canvas, screen)`, `handle_pointer()`, `handle_scroll()`, `focus_group()`; subclasses build the tree and call `set_root()`) and `PanelController` (injected keyboard, `InputMap` and `input::Pointer`; forwards the click and wheel to the view each frame (`forward_pointer()`, `scene/pointer_forwarding.hpp`), binds Up/Down/Confirm to the focus group, `on_cancel()`, `input().on()` for more). Every menu screen uses both.
 - `scene/menu/`: title/main menu (`MenuView`, `make_title_scene()`).
 - `scene/settings/`: settings screen (`SettingsView`, `make_settings_scene()`).
 - `scene/new_game/`: save-name prompt (`NewGameView`, `NewGameController`, `make_new_game_scene()`).
 - `scene/load_game/`: save list (`LoadGameView`, `make_load_game_scene()`).
 - `scene/world/`: the in-game scene, see [world-scene.md](world-scene.md).
 
-Inside `scene::`, write the top-level namespaces as `::world` and `::core` when a name could be ambiguous (`world` clashes, `core` does not today).
+Conventions for writing screens and widgets (no hand positioning, `ui::Composite`, `::world` inside `scene::`, adding a screen) are in [.claude/rules/ui-screens.md](../.claude/rules/ui-screens.md).
 
 ## How the components communicate
 
@@ -55,8 +55,8 @@ raylib mouse ──► input::Pointer ──────────────
                                   New Game / Load Game screens, creates, loads and saves games)
 ```
 
-- **Layers do not call each other for business rules; they publish events.** A view/widget only announces what the player asked for (`bus.publish(game::QuitRequested{})`). The owner of the rule subscribes and reacts. Do not put game rules in buttons or views.
-- **The `EventBus` lives in `Game`** (`game.event_bus()`), is shared by every scene, and is declared first in `Game` so it outlives scenes. Subscribers that can be destroyed before the bus must hold a `ScopedSubscription` (never a bare `subscribe` id).
+- **Layers do not call each other for business rules; they publish events.** A view/widget only announces what the player asked for (`bus.publish(game::QuitRequested{})`). The owner of the rule subscribes and reacts (the rule itself is in AGENTS.md).
+- **The `EventBus` lives in `Game`** (`game.event_bus()`), is shared by every scene, and is declared first in `Game` so it outlives scenes. Subscribers that can be destroyed before the bus hold a `ScopedSubscription` (AGENTS.md).
 - **Input is mapped in two steps.** Raw keys → `Action` through `InputMap`/`InputHandler`; the controller registers a handler per `Action` and never names a physical key. On the menu screens `scene::PanelController` reads an injected `input::Pointer` and forwards it with `view.handle_pointer(position, released)` / `view.handle_scroll()`; on the world screen the interactive renderers read it themselves through an injected `input::PointerGate` in `View::update()`; the topmost renderer that captures the pointer claims it, so a click never falls through a panel to the world or the build bar.
 - **UI events live on the widget.** Every widget accepts `on_click`, `on_hover` and `on_leave` (builder methods or `set_on_*`). `Box` (and so `Card`) forwards pointer events to its visible children; `handle_scroll()` passes the wheel down until a `ScrollBox` takes it. A disabled `Button` ignores clicks.
 - **Popups.** A widget with a popup (`Dropdown`) draws it in `draw_overlay()` (the parent draws overlays after all siblings) and returns `blocks_pointer()` while open, so its `Box` sends it all pointer events and clicks never reach widgets underneath.
@@ -65,12 +65,9 @@ raylib mouse ──► input::Pointer ──────────────
 - **Keyboard focus** is a `ui::FocusGroup`: add `Focusable` widgets (`Button`, `Input`, `Checkbox`, `Dropdown`), call `focus_next()/focus_previous()/activate_focused()`, and call `focus(widget)` on hover to sync mouse and keyboard (`ui::join_focus_group()` wires both for any control; `ButtonFactory` does it for buttons).
 - **Layout and drawing are separate from raylib.** Widgets measure and draw through `ui::Canvas`; `layout()` runs before `draw()` and hit-testing uses the bounds of the last layout.
 - **Fixed simulation tick.** `Game::run()` clamps each frame to `game::MaxFrameTime` (0.25 s, `clamp_frame_time()`). `WorldModel::update(dt)` feeds a `game::FixedStep` and runs whole ticks of `scene::world::SimulationTick` (1/60 s), carrying the remainder; systems always get exactly one tick, so results do not depend on the frame rate. Paused time is not banked.
-- **Player commands are queued.** `WorldModel::request_build/request_transfer/request_workers` queue their event; it is published at the start of the next tick, before the systems run. The registry only changes inside a tick; a frame with no complete tick applies nothing yet.
+- **Player commands are queued.** `WorldModel::request_build/request_transfer/request_workers` queue their event; it is published at the start of the next tick, before the systems run. Simulation changes only happen inside a tick; a frame with no complete tick applies nothing yet. The exceptions are player-side state that the systems only read: the selection (`select_units()` / `clear_selection()` add and remove `Selected` at once, so the box shows the units right away) and the site the player works on (`work_on()` sets `Builder::site`; the work itself happens in the tick).
 - **Scene lifecycle.** `Game::change_scene()` applies at the start of the next `update()`. Per frame: `Scene::update()` runs `Controller::handle_input()`, `Model::update()` then `View::update()`; `Scene::draw()` runs `View::draw()`.
 
 ## Adding a screen
 
-1. Build the widget tree in a `View` (a `scene::PanelView` for a menu screen) with the `ui::` builders (`ui::card().child(...)`, or `ui::column()` / `ui::row()` boxes for panels instead of hand-computed positions, `ui::button("...").on_click(...)`); publish business events from the click handlers.
-2. Add a `Controller` that turns input into calls on the view through an `input::InputHandler` (one handler per `input::Action`); for a menu screen use `scene::PanelController` (pass it a `RaylibKeyboard` and `RaylibPointer` in the factory, a fake of each in tests). A widget that shows changing game data is a `ui::Composite`: it keeps its tree and rebuilds it only when its shape changes. Never position or draw UI by hand.
-3. Put the rules in a `Model` or in an event subscriber, and test them without a window (fake `Keyboard`, `FakeCanvas`, a real `EventBus`).
-4. Compose them in a `make_<name>_scene(game::Game&)` factory returning a `scene::Scene`.
+The steps (View, Controller, Model or subscriber, `make_<name>_scene()` factory) are in [.claude/rules/ui-screens.md](../.claude/rules/ui-screens.md), loaded automatically when Claude works in `src/scene/` or `src/ui/`.

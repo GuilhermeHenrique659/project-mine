@@ -1,6 +1,6 @@
 # Documentation
 
-Reference material for project-mine. The rules every change must follow (build, tests, coding standards) stay in [AGENTS.md](../AGENTS.md); these pages describe what the code does and how it is organised.
+Reference material for project-mine. The rules every change must follow (build, tests, coding standards) stay in [AGENTS.md](../AGENTS.md); these pages describe what the code does and how it is organised. Working conventions for specific areas (where each kind of addition goes, the shared helpers to reuse, screens and widgets, the world logic, tests) are in [.claude/rules/](../.claude/rules/): plain Markdown files, which Claude Code loads automatically when it works on the matching paths.
 
 | Page | Contents |
 |---|---|

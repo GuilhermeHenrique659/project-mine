@@ -1,0 +1,25 @@
+---
+paths:
+  - "src/**"
+---
+
+# Use the shared helpers
+
+Most quality fixes in this codebase so far were the same small helper written again in another file. Before writing a small utility (a distance, a centring rectangle, a pointer conversion, a label style), check this list and grep for an existing one. If you do write a new shared helper, put it where every layer that needs it can include it (not next to its first user), replace the copies it supersedes everywhere in `src/`, and add it here.
+
+| Need | Use | Where |
+|---|---|---|
+| Length of a world vector, distance between world points | `world::length(v)`, `world::distance(a, b)` | `scene/world/core/isometric.hpp` |
+| The world point at a tile's centre | `world::centre_of(tile)` | `scene/world/core/isometric.hpp` |
+| Zoom factor for things sized in default-zoom pixels | `IsoProjection::scale()` | `scene/world/core/isometric.hpp` |
+| Size a table by an enum | `Last<Enum>` constant next to the enum (`LastBuildingType`, `LastTileType`, `LastCharacterState`), never a hard-coded last value | the enum's header |
+| A rect of a given size centred in an area | `ui::centered(size, area)` | `ui/box.hpp` |
+| A widget showing changing game data | derive from `ui::Composite` (keeps its tree, rebuilds only when the shape changes) instead of hand-rolled `mutable` tree state | `ui/composite.hpp` |
+| Pointer position as a `ui::Point`; send the frame's click and wheel to a widget tree or a `PanelView` | `scene::pointer_point()`, `scene::forward_pointer()` | `scene/pointer_forwarding.hpp` |
+| A player-menu page listing entries grouped under foldable headings | `scene::world::grouped_list` | `scene/world/render/grouped_list.hpp` |
+| How panels name an entity ("Mine #3") | `entity_name(name, id)` | `scene/world/render/entity_name.hpp` |
+| The nearest vehicle within reach, the player entity | `world::nearest_vehicle()`, `world::find_player()` | `scene/world/core/entities/` |
+| Numbers read from or written to a file | `text::parse<T>()` / `text::format()`, never `std::sto*` / `std::to_string` | `text/parse.hpp` |
+| Draw a texture in a loop | by `TextureId` / `SpriteFrame` (`graphics::draw_frame`), never by name | `graphics/sprite.hpp` |
+
+`std::hypot` stays only for screen points, integer tile deltas and terrain generation, which are not world points.

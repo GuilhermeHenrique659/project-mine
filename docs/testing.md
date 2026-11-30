@@ -12,4 +12,4 @@ Shared helpers live in `tests/support/` and are included as `"support/..."`:
 - `always_hit.hpp`: `AlwaysHit`, a `world::HitRoll` that always hits; pass it to a `WorldModel` (or `ShootSystem`) whose test checks what a hit does.
 - `temp_dir.hpp`: a temporary directory for persistence tests.
 
-Rules for writing tests (Given/When/Then, only meaningful tests) are in [AGENTS.md](../AGENTS.md#tests).
+Rules for writing tests (Given/When/Then, only meaningful tests) are in [AGENTS.md](../AGENTS.md#tests); the practical conventions (reuse these fakes, no catalog read-backs, one loop per enum) are in [.claude/rules/tests.md](../.claude/rules/tests.md).
