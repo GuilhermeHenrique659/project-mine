@@ -56,9 +56,9 @@ std::optional<game::DisplaySettings> SettingsStore::load() const {
 
 bool SettingsStore::save(const game::DisplaySettings& settings) const {
     const std::string content =
-        "version=" + std::to_string(FormatVersion) + "\n" +
-        "resolution_width=" + std::to_string(settings.resolution.width) + "\n" +
-        "resolution_height=" + std::to_string(settings.resolution.height) + "\n" +
+        "version=" + text::format(FormatVersion) + "\n" +
+        "resolution_width=" + text::format(settings.resolution.width) + "\n" +
+        "resolution_height=" + text::format(settings.resolution.height) + "\n" +
         "fullscreen=" + (settings.fullscreen ? "1" : "0") + "\n";
     const auto failure = write_file_atomically(file_, content);
     if (failure) {

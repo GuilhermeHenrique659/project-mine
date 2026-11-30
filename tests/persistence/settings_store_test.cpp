@@ -48,6 +48,24 @@ TEST(SettingsStore, NonPositiveResolutionIsRejected) {
     EXPECT_FALSE(loaded.has_value());
 }
 
+TEST(SettingsStore, AFileWithWindowsLineEndingsLoads) {
+    // Given: a settings file edited in Notepad, with \r\n line endings
+    TempDir dir("store_crlf");
+    persistence::SettingsStore store(dir.path());
+    std::filesystem::create_directories(dir.path());
+    std::ofstream(store.file(), std::ios::binary)
+        << "version=1\r\nresolution_width=1920\r\nresolution_height=1080\r\nfullscreen=1\r\n";
+
+    // When
+    const auto loaded = store.load();
+
+    // Then
+    ASSERT_TRUE(loaded.has_value());
+    EXPECT_EQ(loaded->resolution.width, 1920);
+    EXPECT_EQ(loaded->resolution.height, 1080);
+    EXPECT_TRUE(loaded->fullscreen);
+}
+
 TEST(SettingsStore, UnknownKeysAndGarbageLinesAreIgnored) {
     // Given
     TempDir dir("store_unknown");

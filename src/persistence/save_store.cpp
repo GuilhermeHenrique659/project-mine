@@ -120,10 +120,10 @@ bool SaveStore::save(const game::SaveGame& save) const {
     }
 
     const std::filesystem::path file = file_of(save.name);
-    std::string content = "version=" + std::to_string(FormatVersion) + "\n" +
+    std::string content = "version=" + text::format(FormatVersion) + "\n" +
                           "name=" + save.name + "\n" +
-                          "created_at=" + std::to_string(save.created_at) + "\n" +
-                          "seed=" + std::to_string(save.seed) + "\n";
+                          "created_at=" + text::format(save.created_at) + "\n" +
+                          "seed=" + text::format(save.seed) + "\n";
     for (const game::EntityRecord& record : save.entities) {
         content += entity_section(record);
     }
