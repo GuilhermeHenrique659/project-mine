@@ -1,6 +1,7 @@
 #include "scene/world/world_model.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <cmath>
 
 #include "scene/world/core/components/builder.hpp"
@@ -375,11 +376,17 @@ void WorldModel::hold_trigger(::world::TileCoord tile) {
 
 void WorldModel::order_units(::world::TileCoord tile) {
     const std::vector<core::EntityId> units = selected_units();
-    // Onto a vehicle that is not part of the selection: they get in.
+    // Onto a vehicle: the other selected units get in (the vehicle itself, if selected,
+    // stays where it is).
     const core::EntityId vehicle = ::world::vehicle_at(registry_, tile);
-    if (vehicle != 0 && std::find(units.begin(), units.end(), vehicle) == units.end()) {
-        enqueue(::world::UnitsBoardRequested{units, vehicle});
-        return;
+    if (vehicle != 0) {
+        std::vector<core::EntityId> boarding;
+        std::copy_if(units.begin(), units.end(), std::back_inserter(boarding),
+                     [vehicle](core::EntityId id) { return id != vehicle; });
+        if (!boarding.empty()) {
+            enqueue(::world::UnitsBoardRequested{std::move(boarding), vehicle});
+            return;
+        }
     }
     const core::EntityId supply = ::world::building_at(registry_, tile);
     if (supply != 0 && registry_.has<::world::Supply>(supply)) {

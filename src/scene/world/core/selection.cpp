@@ -27,10 +27,9 @@ std::vector<core::EntityId> soldiers_in(const core::Registry& registry,
     std::vector<core::EntityId> selected;
     for (const core::Entity& entity : registry.entities()) {
         const Position* position = registry.get<Position>(entity.id);
-        // Empty vehicles too: they are selected to be boarded or driven later.
-        const bool vehicle = registry.has<Vehicle>(entity.id);
-        if (position == nullptr || (!vehicle && !registry.has<Soldier>(entity.id)) ||
-            registry.has<Passenger>(entity.id)) {
+        // Only what can be ordered: soldiers on foot and crewed vehicles the player does
+        // not drive (an empty tank is boarded by right-clicking it, not selected).
+        if (position == nullptr || !takes_orders(registry, entity.id)) {
             continue;
         }
         const ScreenPoint at = projection.world_to_screen(position->point);

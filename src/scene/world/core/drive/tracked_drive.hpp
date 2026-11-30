@@ -60,6 +60,9 @@ public:
     const TrackedState& state() const { return state_; }
 
 private:
+    // About how long (s) it takes to stop turning at full rate.
+    float turn_stop_time() const;
+
     TrackedDriveSpec spec_;
     TrackedState state_;
 };

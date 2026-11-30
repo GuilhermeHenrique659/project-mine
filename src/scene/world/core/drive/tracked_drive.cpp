@@ -70,10 +70,28 @@ DriveControl TrackedDrive::control_towards(WorldPoint direction) const {
     // Signed angle from the heading to the direction; positive is clockwise on screen.
     const float off = std::atan2(heading.x * direction.y - heading.y * direction.x,
                                  heading.x * direction.x + heading.y * direction.y);
-    if (std::abs(off) < AlignedAngle) {
-        return {1.0f, 0.0f};
+    // Slow enough to stop within the distance left (its length), braking no harder than
+    // the tracks grip, and slower still the further the target is off to the side, so
+    // the turn is tight enough to reach it instead of circling it.
+    // Planned at half its deceleration: the body lags behind the tracks.
+    const float left = std::hypot(direction.x, direction.y);
+    const float stopping = std::sqrt(std::min(spec_.braking, spec_.grip) * left);
+    const float limit = std::min(1.0f, stopping / spec_.max_speed);
+    // More than FullSteerAngle off, it turns on the spot before driving on.
+    const float facing = std::max(0.0f, 1.0f - std::abs(off) / FullSteerAngle);
+    const float throttle = std::min(limit, facing);
+    // Steer on where the hull will point once its current turn is stopped, not where it
+    // points now, so a heavy turn is eased off in time instead of overshooting.
+    const float ahead_of_turn = off - state_.turn_rate * turn_stop_time();
+    if (std::abs(ahead_of_turn) < AlignedAngle) {
+        return {std::abs(off) < AlignedAngle ? limit : throttle, 0.0f};
     }
-    return {std::max(0.0f, std::cos(off)), std::clamp(off / FullSteerAngle, -1.0f, 1.0f)};
+    return {throttle, std::clamp(ahead_of_turn / FullSteerAngle, -1.0f, 1.0f)};
+}
+
+float TrackedDrive::turn_stop_time() const {
+    // The tracks brake out of a full-speed pivot, and the turn follows them.
+    return spec_.max_speed / spec_.braking + 1.0f / spec_.turn_response;
 }
 
 void TrackedDrive::on_blocked() {

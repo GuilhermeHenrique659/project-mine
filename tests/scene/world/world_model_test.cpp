@@ -978,7 +978,7 @@ TEST(WorldModel, ASelectedTankWithUnitsInsideCanBeUnloaded) {
     EXPECT_EQ(model.unloadable_vehicles(), std::vector<core::EntityId>{first_tank(model)});
 }
 
-TEST(WorldModel, AnEmptyTankHasNothingToUnload) {
+TEST(WorldModel, AnEmptyTankCannotBeSelectedAndHasNothingToUnload) {
     // Given
     event::EventBus bus;
     FakeInput input;
@@ -987,8 +987,8 @@ TEST(WorldModel, AnEmptyTankHasNothingToUnload) {
     // When
     select_the_tank(model);
 
-    // Then
-    ASSERT_FALSE(model.selected_units().empty());
+    // Then: empty, it takes no orders
+    EXPECT_TRUE(model.selected_units().empty());
     EXPECT_TRUE(model.unloadable_vehicles().empty());
 }
 
@@ -1025,4 +1025,28 @@ TEST(WorldModel, UnloadingLetsTheUnitsOutAndKeepsThePlayerDriving) {
     EXPECT_FALSE(model.registry().has<::world::Passenger>(first_soldier(model)));
     EXPECT_TRUE(is_inside(model, model.player_id(), first_tank(model)));
     EXPECT_TRUE(model.unloadable_vehicles().empty());
+}
+
+TEST(WorldModel, SoldiersBoxedTogetherWithAnEmptyTankCanBeSentIntoIt) {
+    // Given: a soldier right beside the empty tank, both inside the selection box
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("1.5", "1.5"), AlwaysHit);
+    const core::EntityId tank = first_tank(model);
+    const core::EntityId soldier = first_soldier(model);
+    const ::world::WorldPoint tank_at = model.registry().get<::world::Position>(tank)->point;
+    const ::world::IsoProjection projection = model.camera().projection(800.0f, 600.0f);
+    const ::world::ScreenPoint a = projection.world_to_screen({1.5f, 1.5f});
+    const ::world::ScreenPoint b = projection.world_to_screen(tank_at);
+    model.select_units(projection, {std::min(a.x, b.x) - 5.0f, std::min(a.y, b.y) - 5.0f},
+                       {std::max(a.x, b.x) + 5.0f, std::max(a.y, b.y) + 5.0f});
+
+    // When
+    model.order_units(::world::tile_containing(tank_at));
+    for (int tick = 0; tick < 600 && !is_inside(model, soldier, tank); ++tick) {
+        model.update(scene::world::SimulationTick);
+    }
+
+    // Then
+    EXPECT_TRUE(is_inside(model, soldier, tank));
 }

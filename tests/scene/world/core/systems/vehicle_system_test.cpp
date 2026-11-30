@@ -8,6 +8,7 @@
 #include "event/event_bus.hpp"
 #include "scene/world/core/components/player_controlled.hpp"
 #include "scene/world/core/components/position.hpp"
+#include "scene/world/core/components/selected.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/entities/battle_tank.hpp"
 #include "scene/world/core/entities/character.hpp"
@@ -203,4 +204,18 @@ TEST(VehicleSystem, UnloadingLetsEveryUnitOutOnItsOwnTileButKeepsThePlayer) {
     EXPECT_EQ(f.registry.get<world::Vehicle>(tank)->passengers, std::vector<core::EntityId>{player});
     EXPECT_NE(world::tile_containing(f.at(first)), world::tile_containing(f.at(second)));
     EXPECT_NE(world::tile_containing(f.at(first)), (world::TileCoord{2, 2}));
+}
+
+TEST(VehicleSystem, UnloadingTheLastUnitsDropsTheVehicleFromTheSelection) {
+    // Given: a selected tank with its crew
+    Fixture f;
+    const core::EntityId tank = world::spawn_battle_tank(f.registry, "Tank", {2.5f, 2.5f});
+    world::board(f.registry, tank, world::spawn_soldier(f.registry, "A", {2.5f, 2.5f}));
+    f.registry.add(tank, world::Selected{});
+
+    // When
+    f.bus.publish(world::VehicleUnloadRequested{tank});
+
+    // Then: empty, it takes no orders, so it is no longer selected
+    EXPECT_FALSE(f.registry.has<world::Selected>(tank));
 }

@@ -119,3 +119,19 @@ TEST(Selection, ABoxSelectsTanksButNotTheSoldiersInsideThem) {
     // Then
     EXPECT_EQ(selected, std::vector<core::EntityId>{tank});
 }
+
+TEST(Selection, ABoxLeavesOutEmptyVehiclesThatCannotTakeOrders) {
+    // Given: a soldier standing beside an empty tank
+    core::Registry registry;
+    const core::EntityId soldier = world::spawn_soldier(registry, "A", {2.0f, 2.0f});
+    world::spawn_battle_tank(registry, "Tank", {2.5f, 2.5f});
+    const world::ScreenPoint a = on_screen({2.0f, 2.0f});
+    const world::ScreenPoint b = on_screen({2.5f, 2.5f});
+
+    // When
+    const auto selected =
+        world::soldiers_in(registry, Projection, {a.x - 40, a.y - 40}, {b.x + 40, b.y + 40});
+
+    // Then
+    EXPECT_EQ(selected, std::vector<core::EntityId>{soldier});
+}

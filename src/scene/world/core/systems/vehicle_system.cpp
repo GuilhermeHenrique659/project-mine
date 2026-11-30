@@ -8,10 +8,12 @@
 #include "scene/world/core/components/path_follower.hpp"
 #include "scene/world/core/components/player_controlled.hpp"
 #include "scene/world/core/components/position.hpp"
+#include "scene/world/core/components/selected.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
 #include "scene/world/core/events/military_events.hpp"
 #include "scene/world/core/events/vehicle_events.hpp"
+#include "scene/world/core/selection.hpp"
 #include "scene/world/core/spawn.hpp"
 
 namespace world {
@@ -80,6 +82,9 @@ void VehicleSystem::exit(core::EntityId passenger) {
     }
     const core::EntityId vehicle = seat->vehicle;
     leave(registry_, passenger);
+    if (!takes_orders(registry_, vehicle)) {
+        registry_.remove<Selected>(vehicle);
+    }
     const auto* at = registry_.get<Position>(vehicle);
     auto* position = registry_.get<Position>(passenger);
     if (at == nullptr || position == nullptr) {

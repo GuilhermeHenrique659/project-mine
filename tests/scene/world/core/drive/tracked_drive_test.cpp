@@ -112,16 +112,40 @@ TEST(TrackedDrive, ATargetBehindIsTurnedToWithoutThrottle) {
     EXPECT_GT(std::abs(control.steer), 0.0f);
 }
 
-TEST(TrackedDrive, ATargetAheadGetsFullThrottleAndNoSteering) {
+TEST(TrackedDrive, AFarTargetAheadGetsFullThrottleAndNoSteering) {
     // Given
     const world::TrackedDrive drive(Tank);
 
     // When
-    const world::DriveControl control = drive.control_towards({3.0f, 0.0f});
+    const world::DriveControl control = drive.control_towards({30.0f, 0.0f});
 
     // Then
     EXPECT_FLOAT_EQ(control.throttle, 1.0f);
     EXPECT_FLOAT_EQ(control.steer, 0.0f);
+}
+
+TEST(TrackedDrive, ANearGoalAheadGetsLessThrottleSoItCanStopThere) {
+    // Given
+    const world::TrackedDrive drive(Tank);
+
+    // When: one tile left (the direction is as long as the way left)
+    const world::DriveControl control = drive.control_towards({1.0f, 0.0f});
+
+    // Then
+    EXPECT_GT(control.throttle, 0.0f);
+    EXPECT_LT(control.throttle, 1.0f);
+}
+
+TEST(TrackedDrive, ATargetWellOffToTheSideIsTurnedToBeforeDrivingOn) {
+    // Given
+    const world::TrackedDrive drive(Tank);
+
+    // When: 60 degrees off, far away
+    const world::DriveControl control = drive.control_towards({15.0f, 26.0f});
+
+    // Then
+    EXPECT_FLOAT_EQ(control.throttle, 0.0f);
+    EXPECT_GT(control.steer, 0.0f);
 }
 
 TEST(TrackedDrive, TurningStartsGraduallyInsteadOfAtFullRateAtOnce) {
