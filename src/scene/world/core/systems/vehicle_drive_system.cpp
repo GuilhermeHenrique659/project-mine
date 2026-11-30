@@ -4,12 +4,15 @@
 #include "scene/world/core/components/facing.hpp"
 #include "scene/world/core/components/mover.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
-#include "scene/world/core/vehicle_drive.hpp"
 
 namespace world {
 
 void VehicleDriveSystem::update(float delta_time) {
-    registry_.each<TrackedDrive>([&](core::EntityId id, TrackedDrive& drive) {
+    registry_.each<Drive>([&](core::EntityId id, Drive& drive) {
+        if (!drive.strategy) {
+            return;
+        }
+        VehicleDrive& vehicle = *drive.strategy;
         DriveControl control;
         if (carries_player(registry_, id)) {
             if (const DriveControl* player = registry_.get<DriveControl>(id)) {
@@ -17,12 +20,12 @@ void VehicleDriveSystem::update(float delta_time) {
             }
         } else if (is_crewed(registry_, id)) {
             if (const Mover* mover = registry_.get<Mover>(id)) {
-                control = control_towards(drive, mover->direction);
+                control = vehicle.control_towards(mover->direction);
             }
         }
-        step_drive(drive, control, delta_time);
+        vehicle.step(control, delta_time);
         if (Facing* facing = registry_.get<Facing>(id)) {
-            facing->degrees = facing_of(heading_vector(drive));
+            facing->degrees = facing_of(vehicle.forward());
         }
     });
 }

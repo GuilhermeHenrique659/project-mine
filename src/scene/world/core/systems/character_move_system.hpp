@@ -21,7 +21,7 @@ namespace world {
 // RouteFollower's route links (where it works, builds or unloads). A body already
 // overlapping an obstacle moves freely so it can get out; so does a ghost unit (one stuck
 // too long, see UnitTraffic). Other characters walk freely.
-// Vehicles with a drive (TrackedDrive) are left to the VehicleMoveSystem.
+// Vehicles with a Drive are left to the VehicleMoveSystem.
 // The registry, the bus and the terrain must outlive the system.
 class CharacterMoveSystem : public System {
 public:

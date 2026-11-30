@@ -5,12 +5,12 @@
 
 namespace world {
 
-// Runs the drive of every vehicle with a TrackedDrive (see step_drive). Who drives
+// Steps the drive strategy (Drive, see VehicleDrive) of every vehicle. Who drives
 // decides the control: the player's DriveControl when the player sits inside (written by
-// the PlayerInputSystem), the vehicle's Mover direction (set by its path or move order)
-// when only units do (see control_towards), and none when it is empty, so it brakes to a
-// stop. The vehicle's Facing follows its heading. Run it after the systems that set
-// directions and before the CharacterMoveSystem, which moves it by its track speed.
+// the PlayerInputSystem), the drive's control_towards() the vehicle's Mover direction (set
+// by its path or move order) when only units do, and none when it is empty, so it slows to
+// a stop its own way. The vehicle's Facing follows the drive's forward(). Run it after the systems that set
+// directions and before the CharacterMoveSystem, which moves it by the drive's velocity.
 class VehicleDriveSystem : public System {
 public:
     explicit VehicleDriveSystem(core::Registry& registry) : registry_(registry) {}

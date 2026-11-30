@@ -87,7 +87,7 @@ void CharacterMoveSystem::update(float delta_time) {
                                      Position& position, Mover& mover) {
             // A passenger rides along (see VehicleSystem): it neither walks nor is pushed. A
             // vehicle with a drive is moved by the VehicleMoveSystem.
-            if (registry_.has<Passenger>(id) || registry_.has<TrackedDrive>(id)) {
+            if (registry_.has<Passenger>(id) || registry_.has<Drive>(id)) {
                 return;
             }
             const float length = std::hypot(mover.direction.x, mover.direction.y);
