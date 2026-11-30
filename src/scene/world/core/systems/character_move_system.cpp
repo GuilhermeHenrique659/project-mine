@@ -98,7 +98,7 @@ void CharacterMoveSystem::update(float delta_time) {
                 move(id, position, {mover.direction.x * step, mover.direction.y * step});
                 // It looks where it walks; standing still keeps the last facing.
                 if (Facing* facing = registry_.get<Facing>(id)) {
-                    facing->direction = facing_of(mover.direction);
+                    facing->degrees = facing_of(mover.direction);
                 }
             } else {
                 spread(id, position, delta_time);

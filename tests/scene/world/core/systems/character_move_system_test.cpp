@@ -485,13 +485,13 @@ TEST(CharacterMoveSystem, ACharacterFacesWhereItWalksAndKeepsItWhenItStops) {
 
     // When: it walks, then stops
     system.update(0.1f);
-    const world::Direction walking = registry.get<world::Facing>(id)->direction;
+    const float walking = registry.get<world::Facing>(id)->degrees;
     registry.get<world::Mover>(id)->direction = {0.0f, 0.0f};
     system.update(0.1f);
 
     // Then
-    EXPECT_EQ(walking, world::Direction::East);
-    EXPECT_EQ(registry.get<world::Facing>(id)->direction, world::Direction::East);
+    EXPECT_NEAR(walking, world::EastDegrees, 0.01f);
+    EXPECT_NEAR(registry.get<world::Facing>(id)->degrees, world::EastDegrees, 0.01f);
 }
 
 namespace {

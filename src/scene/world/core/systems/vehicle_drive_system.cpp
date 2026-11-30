@@ -22,7 +22,7 @@ void VehicleDriveSystem::update(float delta_time) {
         }
         step_drive(drive, control, delta_time);
         if (Facing* facing = registry_.get<Facing>(id)) {
-            facing->direction = facing_of(heading_vector(drive));
+            facing->degrees = facing_of(heading_vector(drive));
         }
     });
 }

@@ -112,7 +112,7 @@ std::optional<SpriteFrame> GameSprites::tile(::world::TileType type, ::world::Ti
     return library_.frame(*clip, variants > 1 ? tile_variant(tile, variants) : 0, seconds);
 }
 
-std::optional<SpriteFrame> GameSprites::character(::world::Direction facing,
+std::optional<SpriteFrame> GameSprites::character(Direction facing,
                                                   ::world::CharacterState state,
                                                   float seconds) const {
     const auto& clip = character_[static_cast<std::size_t>(state)];
@@ -122,7 +122,7 @@ std::optional<SpriteFrame> GameSprites::character(::world::Direction facing,
     return library_.frame(*clip, static_cast<int>(facing), seconds);
 }
 
-std::optional<SpriteFrame> GameSprites::battle_tank(::world::Direction facing,
+std::optional<SpriteFrame> GameSprites::battle_tank(Direction facing,
                                                     ::world::CharacterState state,
                                                     float seconds) const {
     const auto& clip = state == ::world::CharacterState::Idle ? tank_idle_ : tank_drive_;

@@ -1,5 +1,7 @@
 #include "scene/world/render/entity_styles.hpp"
 
+#include "graphics/compass.hpp"
+
 #include "scene/world/core/components/character.hpp"
 #include "scene/world/core/components/facing.hpp"
 #include "scene/world/core/components/vehicle.hpp"
@@ -76,7 +78,8 @@ public:
         const auto* facing = registry.get<::world::Facing>(id);
         return {Cube(UnitCubeSize * context.scale),
                 context.sprites.character(
-                    facing != nullptr ? facing->direction : ::world::Facing{}.direction,
+                    graphics::compass_direction(
+                        facing != nullptr ? facing->degrees : ::world::Facing{}.degrees),
                     character.state, context.seconds),
                 std::nullopt};
     }
@@ -110,7 +113,8 @@ public:
         const auto* facing = registry.get<::world::Facing>(id);
         return {box,
                 context.sprites.battle_tank(
-                    facing != nullptr ? facing->direction : ::world::Facing{}.direction,
+                    graphics::compass_direction(
+                        facing != nullptr ? facing->degrees : ::world::Facing{}.degrees),
                     character->state, context.seconds),
                 std::nullopt};
     }

@@ -297,7 +297,7 @@ TEST_F(EntityRendererTexture, ACharacterIsDrawnAsTheFrameOfItsFacingAndState) {
     const graphics::GameSprites sprites = sprites_with(graphics::CharacterSpriteName, character());
     core::Registry registry;
     const core::EntityId id = world::spawn_character(registry, "Player", {0.0f, 0.0f});
-    registry.get<world::Facing>(id)->direction = world::Direction::West;
+    registry.get<world::Facing>(id)->degrees = world::WestDegrees;
     registry.get<world::Character>(id)->state = world::CharacterState::Moving;
     const world::Camera camera;
     const scene::world::EntityRenderer renderer(registry, camera, sprites, [] { return 0.25f; });

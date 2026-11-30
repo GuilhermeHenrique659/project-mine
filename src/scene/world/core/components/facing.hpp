@@ -4,20 +4,23 @@
 
 namespace world {
 
-// The eight compass directions a character can face, as seen on screen: North is screen
-// up, East screen right. In order, clockwise from North (sprite sheet rows use it).
-enum class Direction { North, NorthEast, East, SouthEast, South, SouthWest, West, NorthWest };
+// Compass angles in degrees, as seen on screen: 0 is North (screen up), growing clockwise.
+inline constexpr float NorthDegrees = 0.0f;
+inline constexpr float EastDegrees = 90.0f;
+inline constexpr float SouthDegrees = 180.0f;
+inline constexpr float WestDegrees = 270.0f;
 
-inline constexpr int DirectionCount = 8;
-
-// Where a character looks. Every character has one (spawn_character()); the
-// CharacterMoveSystem turns it towards where it walks, and it stays when it stops. Not saved.
+// Where a character or vehicle looks: an angle in degrees in [0, 360), 0 = North (screen
+// up), clockwise. Every character has one (spawn_character()); the CharacterMoveSystem
+// turns it towards where it walks (it stays when it stops) and the VehicleDriveSystem to
+// a vehicle's heading. The view snaps it to a compass point (graphics::compass_direction).
+// Not saved.
 struct Facing {
-    Direction direction = Direction::South;
+    float degrees = SouthDegrees;
 };
 
-// The screen direction closest to a movement along world `direction` (not normalized).
-// A zero direction gives South.
-Direction facing_of(WorldPoint direction);
+// The facing angle (degrees in [0, 360), see Facing) of a movement along world
+// `direction` (not normalized), exact, not snapped. A zero direction gives South.
+float facing_of(WorldPoint direction);
 
 } // namespace world

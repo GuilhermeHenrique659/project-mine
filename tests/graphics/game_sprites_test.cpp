@@ -5,13 +5,13 @@
 
 #include "graphics/game_sprites.hpp"
 
+using graphics::Direction;
 using graphics::GameSprites;
 using graphics::SpriteClip;
 using graphics::SpriteDefinition;
 using graphics::SpriteLibrary;
 using world::BuildingType;
 using world::CharacterState;
-using world::Direction;
 using world::TileType;
 
 namespace {

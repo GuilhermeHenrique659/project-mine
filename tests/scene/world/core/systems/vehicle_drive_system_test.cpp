@@ -95,5 +95,5 @@ TEST(VehicleDriveSystem, TheVehicleFacesItsHeading) {
     system.update(0.01f);
 
     // Then
-    EXPECT_EQ(registry.get<world::Facing>(tank)->direction, world::facing_of({0.0f, 1.0f}));
+    EXPECT_FLOAT_EQ(registry.get<world::Facing>(tank)->degrees, world::facing_of({0.0f, 1.0f}));
 }

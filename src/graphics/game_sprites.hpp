@@ -5,9 +5,9 @@
 #include <string>
 #include <vector>
 
+#include "graphics/compass.hpp"
 #include "graphics/sprite_library.hpp"
 #include "scene/world/core/components/character.hpp"
-#include "scene/world/core/components/facing.hpp"
 #include "scene/world/core/construction/building_type.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
 
@@ -20,9 +20,9 @@ namespace graphics {
 //                                            anchored on its footprint centre
 //   environment/<tile type in snake_case>    a terrain tile, clip "idle"; each row is a
 //                                            variant, picked per tile
-//   units/character                          one row per world::Direction (enum order),
+//   units/character                          one row per Direction (enum order),
 //                                            clips "idle", "walk", "run"
-//   units/battle_tank                        one row per world::Direction, clips "idle"
+//   units/battle_tank                        one row per Direction, clips "idle"
 //                                            (parked) and "drive" (while moving)
 //
 // Names are resolved once, in the constructor; the lookups below only index arrays.
@@ -41,11 +41,11 @@ public:
     std::optional<SpriteFrame> tile(::world::TileType type, ::world::TileCoord tile,
                                     float seconds) const;
     // None without a character sprite (it keeps its box).
-    std::optional<SpriteFrame> character(::world::Direction facing,
+    std::optional<SpriteFrame> character(Direction facing,
                                          ::world::CharacterState state, float seconds) const;
 
     // None without a battle tank sprite (it keeps its box). Moving or running = "drive".
-    std::optional<SpriteFrame> battle_tank(::world::Direction facing,
+    std::optional<SpriteFrame> battle_tank(Direction facing,
                                            ::world::CharacterState state, float seconds) const;
 
 private:

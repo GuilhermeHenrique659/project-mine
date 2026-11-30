@@ -2,32 +2,52 @@
 
 #include "scene/world/core/components/facing.hpp"
 
-using world::Direction;
 using world::facing_of;
 
-TEST(Facing, ScreenAxesGiveTheFourMainDirections) {
-    // Given: screen up is world (-1, -1), screen right is world (+1, -1)
+TEST(Facing, ScreenAxesGiveTheFourCardinalAngles) {
+    // Given: screen up, right, down and left in world space
 
-    // When / Then
-    EXPECT_EQ(facing_of({-1.0f, -1.0f}), Direction::North);
-    EXPECT_EQ(facing_of({1.0f, -1.0f}), Direction::East);
-    EXPECT_EQ(facing_of({1.0f, 1.0f}), Direction::South);
-    EXPECT_EQ(facing_of({-1.0f, 1.0f}), Direction::West);
+    // When / Then: 0 is North, clockwise
+    EXPECT_NEAR(facing_of({-1.0f, -1.0f}), 0.0f, 0.01f);
+    EXPECT_NEAR(facing_of({1.0f, -1.0f}), 90.0f, 0.01f);
+    EXPECT_NEAR(facing_of({1.0f, 1.0f}), 180.0f, 0.01f);
+    EXPECT_NEAR(facing_of({-1.0f, 1.0f}), 270.0f, 0.01f);
 }
 
-TEST(Facing, WorldAxesGiveTheDiagonals) {
-    // Given: world +x is screen right-down, world +y screen left-down
+TEST(Facing, WorldAxesGiveTheDiagonalAnglesOnTheTwoToOneScreen) {
+    // Given: the world axes, drawn 2:1 on screen
 
     // When / Then
-    EXPECT_EQ(facing_of({1.0f, 0.0f}), Direction::SouthEast);
-    EXPECT_EQ(facing_of({0.0f, 1.0f}), Direction::SouthWest);
-    EXPECT_EQ(facing_of({-1.0f, 0.0f}), Direction::NorthWest);
-    EXPECT_EQ(facing_of({0.0f, -1.0f}), Direction::NorthEast);
+    EXPECT_NEAR(facing_of({1.0f, 0.0f}), 116.57f, 0.01f);
+    EXPECT_NEAR(facing_of({0.0f, 1.0f}), 243.43f, 0.01f);
+    EXPECT_NEAR(facing_of({-1.0f, 0.0f}), 296.57f, 0.01f);
+    EXPECT_NEAR(facing_of({0.0f, -1.0f}), 63.43f, 0.01f);
 }
 
-TEST(Facing, ADirectionSnapsToTheClosestOfTheEight) {
-    // Given: mostly screen right, a little up (world (1, -1) plus a bit of (-1, -1))
+TEST(Facing, AnInBetweenDirectionKeepsItsExactAngle) {
+    // Given: slightly left of screen right
+    const world::WorldPoint direction{0.9f, -1.1f};
 
+    // When
+    const float degrees = facing_of(direction);
+
+    // Then: not snapped to East
+    EXPECT_GT(degrees, 80.0f);
+    EXPECT_LT(degrees, 90.0f);
+}
+
+TEST(Facing, AnglesLeftOfNorthStayWithinOneTurn) {
+    // Given: just left of screen up
+
+    // When
+    const float degrees = facing_of({-1.0f, -0.9f});
+
+    // Then
+    EXPECT_GT(degrees, 350.0f);
+    EXPECT_LT(degrees, 360.0f);
+}
+
+TEST(Facing, NoDirectionFacesSouth) {
     // When / Then
-    EXPECT_EQ(facing_of({0.9f, -1.1f}), Direction::East);
+    EXPECT_FLOAT_EQ(facing_of({0.0f, 0.0f}), world::SouthDegrees);
 }
