@@ -47,32 +47,6 @@ bool contains(const std::vector<core::EntityId>& ids, core::EntityId id) {
 
 } // namespace
 
-TEST(ConstructionCatalog, PipeIsAOneTileBuildingCosting10SteelAnd100WorkWithoutPower) {
-    // Given / When
-    const world::Construction* pipe = world::find_construction(BuildingType::Pipe);
-
-    // Then
-    ASSERT_NE(pipe, nullptr);
-    EXPECT_EQ(pipe->size, (world::TileSize{1, 1}));
-    ASSERT_EQ(pipe->cost.size(), 1u);
-    EXPECT_EQ(pipe->cost[0].item, world::items::Steel);
-    EXPECT_EQ(pipe->cost[0].count, 10);
-    EXPECT_FLOAT_EQ(pipe->effort, 100.0f);
-    EXPECT_EQ(pipe->blueprint.find<world::PowerConsumer>(), nullptr);
-}
-
-TEST(BuildingType, PipeRoundTripsThroughItsSaveKey) {
-    // Given
-    const auto key = world::building_type_key(BuildingType::Pipe);
-
-    // When
-    const auto parsed = world::parse_building_type(key);
-
-    // Then
-    EXPECT_EQ(key, "Pipe");
-    EXPECT_EQ(parsed, BuildingType::Pipe);
-}
-
 TEST(PipeNetwork, TouchingPipesFormOneGroupAndAGapSplitsThem) {
     // Given
     Fixture f;

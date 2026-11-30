@@ -132,16 +132,6 @@ TEST(Vehicle, ATankIsFoundOnTheTileItStandsOn) {
     EXPECT_EQ(on_soldier, 0u);
 }
 
-TEST(Vehicle, ATankHasItsOwnHealthAndSpeed) {
-    // Given / When
-    core::Registry registry;
-    const core::EntityId tank = world::spawn_battle_tank(registry, "Tank", {0.5f, 0.5f});
-
-    // Then
-    EXPECT_EQ(registry.get<world::Health>(tank)->current, world::BattleTankHealth);
-    EXPECT_FLOAT_EQ(registry.get<world::Mover>(tank)->speed, world::BattleTankSpeed);
-}
-
 TEST(Vehicle, ASoldierInsideATankCannotBeTargetedButTheTankCan) {
     // Given
     core::Registry registry;

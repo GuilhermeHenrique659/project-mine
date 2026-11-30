@@ -120,10 +120,3 @@ TEST(LiquidInventory, AFilteredTankHoldsOnlyItsLiquidAndThatLiquidGoesNowhereEls
     EXPECT_EQ(inventory.count(items::Gas), 50);
     EXPECT_EQ(inventory.count(items::Oil), 30);
 }
-
-TEST(ItemCategory, GasIsALiquidAndPlasticAndSulfurAreSolid) {
-    // Given / When / Then
-    EXPECT_EQ(items::Gas.category, ItemCategory::Liquid);
-    EXPECT_EQ(items::Plastic.category, ItemCategory::Solid);
-    EXPECT_EQ(items::Sulfur.category, ItemCategory::Solid);
-}

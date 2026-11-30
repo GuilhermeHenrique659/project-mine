@@ -40,15 +40,6 @@ void place(core::Registry& registry, world::BuildingType type, world::TileCoord 
 
 } // namespace
 
-TEST(BuildRules, TheHeadquartersIsFreeAndInstant) {
-    // Given / When
-    const world::Construction hq = headquarters();
-
-    // Then
-    EXPECT_TRUE(hq.cost.empty());
-    EXPECT_FLOAT_EQ(hq.effort, 0.0f);
-}
-
 TEST(BuildRules, TheFirstHeadquartersCanBeBuiltWithoutPaying) {
     // Given
     core::Registry registry;

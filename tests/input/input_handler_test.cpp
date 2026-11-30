@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <utility>
+
 #include "input/input_handler.hpp"
 #include "support/fake_keyboard.hpp"
 
@@ -224,51 +226,22 @@ TEST(InputHandler, ActionIsNotHeldWhenOnlyAnUnboundKeyIsDown) {
     EXPECT_FALSE(held);
 }
 
-TEST(InputHandler, WorldDefaultsMoveWithWasdAndKeepArrowsForTheMenuPanel) {
+TEST(InputHandler, WorldDefaultsMoveWithWasdKeepArrowsForTheMenuAndBindTheWorldToggles) {
     // Given
     const InputMap map = InputMap::world_defaults();
+    const std::pair<Key, Action> expected[] = {
+        {Key::W, Action::MoveUp},          {Key::S, Action::MoveDown},
+        {Key::A, Action::MoveLeft},        {Key::D, Action::MoveRight},
+        {Key::Up, Action::NavigateUp},     {Key::Down, Action::NavigateDown},
+        {Key::Enter, Action::Confirm},     {Key::Space, Action::Confirm},
+        {Key::Escape, Action::Pause},      {Key::Tab, Action::ToggleInventory},
+        {Key::B, Action::ToggleBuildMenu}, {Key::F, Action::ToggleVehicle}};
 
-    // When / Then
-    EXPECT_EQ(map.action_for(Key::W), Action::MoveUp);
-    EXPECT_EQ(map.action_for(Key::S), Action::MoveDown);
-    EXPECT_EQ(map.action_for(Key::A), Action::MoveLeft);
-    EXPECT_EQ(map.action_for(Key::D), Action::MoveRight);
-    EXPECT_EQ(map.action_for(Key::Up), Action::NavigateUp);
-    EXPECT_EQ(map.action_for(Key::Down), Action::NavigateDown);
-    EXPECT_EQ(map.action_for(Key::Enter), Action::Confirm);
-    EXPECT_EQ(map.action_for(Key::Space), Action::Confirm);
-    EXPECT_EQ(map.action_for(Key::Escape), Action::Pause);
-}
+    for (const auto& [key, action] : expected) {
+        // When
+        const auto bound = map.action_for(key);
 
-TEST(InputHandler, WorldDefaultsToggleTheInventoryWithTab) {
-    // Given
-    const InputMap map = InputMap::world_defaults();
-
-    // When
-    const auto action = map.action_for(Key::Tab);
-
-    // Then
-    EXPECT_EQ(action, Action::ToggleInventory);
-}
-
-TEST(InputHandler, WorldDefaultsToggleTheBuildMenuWithB) {
-    // Given
-    const InputMap map = InputMap::world_defaults();
-
-    // When
-    const auto action = map.action_for(Key::B);
-
-    // Then
-    EXPECT_EQ(action, Action::ToggleBuildMenu);
-}
-
-TEST(InputHandler, WorldDefaultsGetInAndOutOfVehiclesWithF) {
-    // Given
-    const InputMap map = InputMap::world_defaults();
-
-    // When
-    const auto action = map.action_for(Key::F);
-
-    // Then
-    EXPECT_EQ(action, Action::ToggleVehicle);
+        // Then
+        EXPECT_EQ(bound, action) << static_cast<int>(key);
+    }
 }

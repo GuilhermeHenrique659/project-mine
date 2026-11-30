@@ -95,16 +95,6 @@ TEST(ItemProductionSystem, TheMineRecipeNeedsNoInputAndYieldsTheGroundAtHalfAnIt
     EXPECT_FLOAT_EQ(recipe->rate, 4.0f);
 }
 
-TEST(ItemProductionSystem, AMineNeedsTenWorkersForItsFullRate) {
-    // Given / When
-    const auto* staffing =
-        world::find_construction(world::BuildingType::Mine)->blueprint.find<world::Staffing>();
-
-    // Then
-    ASSERT_NE(staffing, nullptr);
-    EXPECT_EQ(staffing->needed, 10);
-}
-
 TEST(ItemProductionSystem, AMineWithHalfItsWorkersProducesAtHalfTheRate) {
     // Given
     Fixture f;
@@ -383,6 +373,27 @@ TEST(ItemProductionSystem, AStaffedAmmoFactoryMakesFourAmmoPerSecondFromTwoOfEac
     EXPECT_EQ(f.count(id, world::items::Coal), 8);
     EXPECT_EQ(f.count(id, world::items::IronOre), 8);
     EXPECT_EQ(f.count(id, world::items::CopperOre), 8);
+}
+
+TEST(ItemProductionSystem, AStaffedToolFactoryTurnsElectronicsAndSteelIntoTwoToolsPerSecond) {
+    // Given
+    Fixture f;
+    const world::Construction* factory = world::find_construction(world::BuildingType::ToolFactory);
+    ASSERT_NE(factory, nullptr);
+    const core::EntityId id = f.registry.create("Tool Factory");
+    world::make_building(f.registry, id, *factory, {1, 1});
+    f.registry.remove<world::ConstructionSite>(id);
+    f.staff(id, factory->blueprint.find<world::Staffing>()->needed);
+    f.registry.get<world::SolidInventory>(id)->add(world::items::Electronics, 10);
+    f.registry.get<world::SolidInventory>(id)->add(world::items::Steel, 10);
+
+    // When
+    f.system.update(1.0f);
+
+    // Then
+    EXPECT_EQ(f.count(id, world::items::Tool), 2);
+    EXPECT_EQ(f.count(id, world::items::Electronics), 8);
+    EXPECT_EQ(f.count(id, world::items::Steel), 8);
 }
 
 TEST(ItemProductionSystem, AStaffedWeaponFactoryTurnsSteelAndToolsIntoTwoWeaponsPerSecond) {

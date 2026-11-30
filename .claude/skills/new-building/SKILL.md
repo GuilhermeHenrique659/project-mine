@@ -38,25 +38,24 @@ Buildings without inputs (mines, storage) need no sections.
 
 Each enum switch here has no `default:`, so the compiler's `-Wswitch` warning lists the ones you missed. Build and read the warnings: zero warnings is part of done.
 
-1. **`construction/building_type.hpp`**: add the `BuildingType` value.
+1. **`construction/building_type.hpp`**: add the `BuildingType` value at the end of the enum and move `LastBuildingType` to it (tables indexed by type and the save-key round-trip test are sized from it).
 2. **`construction/construction.cpp`**: `building_type_key()` (stable save name, PascalCase, never rename later), `parse_building_type()`, and the catalog entry. If the catalog already lists the building as a placeholder (`{"Smelter", "icon_smelter"}`, no type), replace that placeholder instead of adding a second one. The icon name is `icon_<snake_name>`; assets live outside git, so tell the user the icon file is needed.
 3. **`worker_type.hpp` / `.cpp`**: a production building (has `Staffing`) gets its own `WorkerType` (Mine -> Miner, Steelworks -> Steelworker): enum value, `to_string()`, and a case in `type_at()`.
 4. **New item** (only if the output or an input is new): `items/item.hpp` (`ItemType`, `items::X` with `max_stack` 100, `item_of()`, `to_string()`), `save/codecs.cpp` `ItemKeys` (bump the array size), `render/inventory_grid.cpp` `item_color()` (non-tile colors are local constants there; ore colors come from `terrain_renderer.hpp`).
-5. **Production rules**: if the building needs something `ProductionSystem` or `Recipe` cannot express yet (several inputs, a new idle reason, fuel...), generalise the system instead of special-casing the building, and update the existing tests that construct `Recipe` in the same step.
+5. **Production rules**: if the building needs something `ItemProductionSystem` / `UnitProductionSystem` or `Recipe` cannot express yet (several inputs, a new idle reason, fuel...), generalise the system instead of special-casing the building, and update the existing tests that construct `Recipe` in the same step.
 6. **Docs**: `docs/gameplay.md` (build bar list: what the player sees) and `docs/world-logic.md` (catalog entry line, and any enum list you extended: `ItemType`, `WorkerType`, `BuildingType`).
 
 ## 4. Tests that earn their place
 
-Follow the existing style in these files (Given / When / Then, PascalCase names that state the numbers):
+Test what the building *does*, not what the catalog *says*. Follow the existing style in these files (Given / When / Then, PascalCase names that state the numbers):
 
-- `tests/scene/world/core/construction/construction_test.cpp`
-  - the catalog entry: cost, effort, staffing, power (`SteelworksCosts300IronOreTakes1200WorkNeeds50WorkersOn200Kw`);
-  - the recipe: inputs, output, rate;
-  - the inventory layout: fill it with each input and the output and check the leftovers, which proves the sections and the general slots;
-  - the save key round trip (`BuildingType, <Name>RoundTripsThroughItsSaveKey`).
-- `tests/scene/world/core/systems/production_system_test.cpp`: a finished, fully staffed instance built with `make_building()` from the catalog entry, given its inputs, produces the expected output and consumes the expected inputs over one second.
+- `tests/scene/world/core/systems/item_production_system_test.cpp` (or `unit_production_system_test.cpp` for a building that spawns units): a finished, fully staffed instance built with `make_building()` from the catalog entry, given its inputs, produces the expected output and consumes the expected inputs over one second. This one test proves the recipe, the rate and the staffing together.
+- `tests/scene/world/core/construction/construction_test.cpp`: the inventory layout (only if the building has input sections, tanks or item filters): fill it with each input, the output and an item it must refuse, and check the leftovers. This proves the sections and the general slots through the real `add()`.
 - `tests/scene/world/core/worker_type_test.cpp`: a worker assigned to it has the new worker type and its label.
 - `tests/scene/world/core/save/world_serializer_test.cpp`: a new item survives a save and load.
+- A new rule (a new `BuildRule`, idle reason, power behaviour...) gets its own test in the file of the system that owns the rule.
+
+Do **not** write tests that read a number back out of the catalog: cost, effort, staffing count, power draw, footprint, recipe fields. They re-state the data table, so a balance change has to be made twice and a wrong number passes as long as the test agrees with it. The numbers belong in `docs/world-logic.md`. Likewise, no per-type save-key test: `BuildingType.EveryTypeRoundTripsThroughItsOwnSaveKey` loops over every type up to `LastBuildingType` and checks the keys are unique, so it covers the new type as soon as `LastBuildingType` is moved.
 
 Get the red with stubs only (the new enum values, nothing else): the tests then fail on their assertions (`find_construction` returns null, key is empty, label is "Idle"). If a test passes before implementation, say so in the report instead of hiding it.
 
