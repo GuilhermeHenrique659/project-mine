@@ -60,18 +60,9 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     ::world::track_buildings(registry_);
     serializer_.restore(registry_, save_.entities);
     save_.entities.clear();
-    player_ = find_player();
+    player_ = ::world::find_player(registry_);
     if (player_ == 0) {
-        player_ = *factory_.spawn(registry_, "character", "Player");
-        registry_.add(player_, ::world::PlayerControlled{});
-        registry_.get<::world::SolidInventory>(player_)->add(::world::items::IronOre,
-                                                        ::world::StartingIronOre);
-        registry_.get<::world::SolidInventory>(player_)->add(::world::items::Weapon,
-                                                        ::world::StartingWeapons);
-        registry_.get<::world::SolidInventory>(player_)->add(::world::items::Ammo,
-                                                        ::world::StartingAmmo);
-        const auto tank = factory_.spawn(registry_, ::world::BattleTankArchetype, "Battle Tank");
-        registry_.get<::world::Position>(*tank)->point = StartingTankPosition;
+        player_ = ::world::spawn_new_player(registry_, factory_);
     }
     shot_subscription_ = event::subscribe_scoped<::world::ShotFired>(
         bus_, [this](const ::world::ShotFired& shot) {
@@ -94,8 +85,8 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     // the route to them.
     systems_.push_back(std::make_unique<::world::WorkerSystem>(registry_, bus_, factory_, terrain_));
     systems_.push_back(std::make_unique<::world::RecruitSystem>(registry_, bus_, factory_, terrain_));
-    // Move orders give the soldiers a path of their own, walked like a route.
     systems_.push_back(std::make_unique<::world::ShootSystem>(registry_, bus_, std::move(roll)));
+    // Move orders give the soldiers a path of their own, walked like a route.
     systems_.push_back(std::make_unique<::world::MoveOrderSystem>(registry_, bus_, terrain_));
     systems_.push_back(std::make_unique<::world::ResupplySystem>(registry_, bus_, terrain_));
     systems_.push_back(std::make_unique<::world::RouteFollowSystem>(registry_, routes_));
@@ -128,15 +119,6 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
 core::EntityId WorldModel::player_shooter() const {
     const auto* seat = registry_.get<::world::Passenger>(player_);
     return seat != nullptr ? seat->vehicle : player_;
-}
-
-core::EntityId WorldModel::find_player() const {
-    for (const core::Entity& entity : registry_.entities()) {
-        if (registry_.has<::world::PlayerControlled>(entity.id)) {
-            return entity.id;
-        }
-    }
-    return 0;
 }
 
 game::SaveGame WorldModel::save_game() const {
@@ -311,20 +293,7 @@ void WorldModel::toggle_vehicle() {
     if (at == nullptr) {
         return;
     }
-    core::EntityId nearest = 0;
-    float best = ::world::BoardReach;
-    for (const core::Entity& entity : registry_.entities()) {
-        const auto* position = registry_.get<::world::Position>(entity.id);
-        if (position == nullptr || !registry_.has<::world::Vehicle>(entity.id)) {
-            continue;
-        }
-        const float distance =
-            std::hypot(position->point.x - at->point.x, position->point.y - at->point.y);
-        if (distance <= best) {
-            best = distance;
-            nearest = entity.id;
-        }
-    }
+    const core::EntityId nearest = ::world::nearest_vehicle(registry_, at->point, ::world::BoardReach);
     if (nearest == 0) {
         return;
     }

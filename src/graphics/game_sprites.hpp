@@ -68,9 +68,9 @@ private:
 
     static constexpr std::size_t BuildingTypes =
         static_cast<std::size_t>(::world::LastBuildingType) + 1;
-    static constexpr std::size_t TileTypes = static_cast<std::size_t>(::world::TileType::CrudeOil) + 1;
+    static constexpr std::size_t TileTypes = static_cast<std::size_t>(::world::LastTileType) + 1;
     static constexpr std::size_t CharacterStates =
-        static_cast<std::size_t>(::world::CharacterState::Running) + 1;
+        static_cast<std::size_t>(::world::LastCharacterState) + 1;
 
     SpriteLibrary library_;
     std::array<std::optional<ClipHandle>, BuildingTypes> buildings_;

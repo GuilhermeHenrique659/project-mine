@@ -18,8 +18,6 @@ namespace {
 // Below this share of its normal step a walking unit counts as not getting anywhere.
 constexpr float StuckProgress = 0.1f;
 
-float distance(WorldPoint a, WorldPoint b) { return std::hypot(b.x - a.x, b.y - a.y); }
-
 std::uint64_t key_of(TileCoord tile) {
     return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(tile.x)) << 32) |
            static_cast<std::uint32_t>(tile.y);
@@ -60,21 +58,21 @@ void UnitTrafficSystem::update(float delta_time) {
             if (registry_.has<Passenger>(id)) {
                 return;
             }
-            const float length = std::hypot(mover.direction.x, mover.direction.y);
+            const float magnitude = length(mover.direction);
             if (!registry_.has<UnitTraffic>(id)) {
                 registry_.add(id, UnitTraffic{});
             }
             UnitTraffic& traffic = *registry_.get<UnitTraffic>(id);
-            track(traffic, position.point, mover, length > 0.0f, delta_time);
+            track(traffic, position.point, mover, magnitude > 0.0f, delta_time);
             traffic.spread = {};
             if (!traffic.ghost) {
                 bodies.push_back({id, position.point, {}});
             }
-            if (length <= 0.0f || traffic.ghost) {
+            if (magnitude <= 0.0f || traffic.ghost) {
                 return;
             }
             walkers.push_back(
-                {id, position.point, {mover.direction.x / length, mover.direction.y / length}});
+                {id, position.point, {mover.direction.x / magnitude, mover.direction.y / magnitude}});
         });
     std::unordered_map<std::uint64_t, std::vector<std::size_t>> by_tile;
     for (std::size_t i = 0; i < walkers.size(); ++i) {
@@ -98,13 +96,13 @@ void UnitTrafficSystem::update(float delta_time) {
                         continue;
                     }
                     const WorldPoint away{walker.at.x - other.at.x, walker.at.y - other.at.y};
-                    const float distance = std::hypot(away.x, away.y);
-                    if (distance >= SeparationRadius) {
+                    const float apart = length(away);
+                    if (apart >= SeparationRadius) {
                         continue;
                     }
-                    const float strength = 1.0f - distance / SeparationRadius;
-                    const float side = distance > 0.0f
-                                           ? (away.x * right.x + away.y * right.y) / distance
+                    const float strength = 1.0f - apart / SeparationRadius;
+                    const float side = apart > 0.0f
+                                           ? (away.x * right.x + away.y * right.y) / apart
                                            : 0.0f;
                     // Straight ahead or behind: step to the right rather than slow down.
                     sideways += strength * (std::abs(side) > 1e-4f ? side : 1.0f);
@@ -128,7 +126,7 @@ void UnitTrafficSystem::spread(const std::vector<Walker>& bodies) {
     }
     for (const Walker& body : bodies) {
         const Mover* mover = registry_.get<Mover>(body.id);
-        if (std::hypot(mover->direction.x, mover->direction.y) > 0.0f) {
+        if (length(mover->direction) > 0.0f) {
             continue; // only standing units are spread
         }
         WorldPoint push{};
@@ -145,28 +143,27 @@ void UnitTrafficSystem::spread(const std::vector<Walker>& bodies) {
                         continue;
                     }
                     WorldPoint away{body.at.x - other.at.x, body.at.y - other.at.y};
-                    float length = std::hypot(away.x, away.y);
-                    if (length >= SeparationRadius) {
+                    float apart = length(away);
+                    if (apart >= SeparationRadius) {
                         continue;
                     }
-                    if (length <= 0.0f) {
+                    if (apart <= 0.0f) {
                         // Same spot: split them by id so they go opposite ways.
                         away = {body.id < other.id ? -1.0f : 1.0f, 0.0f};
-                        length = 1.0f;
+                        apart = 1.0f;
                     }
-                    const float strength = 1.0f - std::hypot(body.at.x - other.at.x,
-                                                             body.at.y - other.at.y) /
+                    const float strength = 1.0f - distance(other.at, body.at) /
                                                       SeparationRadius;
-                    push.x += away.x / length * strength;
-                    push.y += away.y / length * strength;
+                    push.x += away.x / apart * strength;
+                    push.y += away.y / apart * strength;
                 }
             }
         }
-        const float length = std::hypot(push.x, push.y);
-        if (length <= 0.0f) {
+        const float magnitude = length(push);
+        if (magnitude <= 0.0f) {
             continue;
         }
-        const float speed = SpreadSpeed * std::min(length, 1.0f) / length;
+        const float speed = SpreadSpeed * std::min(magnitude, 1.0f) / magnitude;
         registry_.get<UnitTraffic>(body.id)->spread = {push.x * speed, push.y * speed};
     }
 }

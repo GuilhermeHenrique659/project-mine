@@ -9,6 +9,10 @@ namespace world {
 
 enum class TileType { Grass, Water, IronOre, CopperOre, Coal, CrudeOil };
 
+// The last TileType value: tables indexed by type are sized from it. Move it when a new
+// type is appended to the enum.
+inline constexpr TileType LastTileType = TileType::CrudeOil;
+
 inline constexpr bool is_ore(TileType type) {
     return type == TileType::IronOre || type == TileType::CopperOre || type == TileType::Coal ||
            type == TileType::CrudeOil;

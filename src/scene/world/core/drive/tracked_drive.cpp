@@ -48,14 +48,14 @@ void TrackedDrive::step(DriveControl control, float delta_time) {
     const float speed = (state_.left + state_.right) / 2.0f;
     const WorldPoint target{ahead.x * speed, ahead.y * speed};
     const WorldPoint gap{target.x - state_.velocity.x, target.y - state_.velocity.y};
-    const float distance = std::hypot(gap.x, gap.y);
+    const float gap_length = length(gap);
     const float change = spec_.grip * delta_time;
-    if (distance <= change) {
+    if (gap_length <= change) {
         state_.velocity = target;
         return;
     }
-    state_.velocity.x += gap.x / distance * change;
-    state_.velocity.y += gap.y / distance * change;
+    state_.velocity.x += gap.x / gap_length * change;
+    state_.velocity.y += gap.y / gap_length * change;
 }
 
 WorldPoint TrackedDrive::forward() const {
@@ -74,7 +74,7 @@ DriveControl TrackedDrive::control_towards(WorldPoint direction) const {
     // the tracks grip, and slower still the further the target is off to the side, so
     // the turn is tight enough to reach it instead of circling it.
     // Planned at half its deceleration: the body lags behind the tracks.
-    const float left = std::hypot(direction.x, direction.y);
+    const float left = length(direction);
     const float stopping = std::sqrt(std::min(spec_.braking, spec_.grip) * left);
     const float limit = std::min(1.0f, stopping / spec_.max_speed);
     // More than FullSteerAngle off, it turns on the spot before driving on.

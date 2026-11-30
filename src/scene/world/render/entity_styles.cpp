@@ -1,7 +1,6 @@
 #include "scene/world/render/entity_styles.hpp"
 
 #include "graphics/compass.hpp"
-
 #include "scene/world/core/components/character.hpp"
 #include "scene/world/core/components/facing.hpp"
 #include "scene/world/core/components/hauler.hpp"
@@ -24,6 +23,12 @@ const ui::Color VehicleFront{70, 90, 55, 255};
 const ui::Color VehicleTop{110, 135, 85, 255};
 // A vehicle fills most of its tile.
 constexpr float VehicleCubeSize = 0.8f * BuildingCubeSize;
+
+// Where the entity faces, in degrees (world::Facing); the default facing without one.
+float facing_degrees(const core::Registry& registry, core::EntityId id) {
+    const auto* facing = registry.get<::world::Facing>(id);
+    return facing != nullptr ? facing->degrees : ::world::Facing{}.degrees;
+}
 
 // Anything without a style of its own: a small cube with its label.
 class PlainStyle : public EntityStyle {
@@ -76,12 +81,10 @@ public:
     EntityLook look(const core::Registry& registry, core::EntityId id,
                     const LookContext& context) const override {
         const auto& character = *registry.get<::world::Character>(id);
-        const auto* facing = registry.get<::world::Facing>(id);
         return {Cube(UnitCubeSize * context.scale),
                 context.sprites.character(
-                    graphics::compass_direction(
-                        facing != nullptr ? facing->degrees : ::world::Facing{}.degrees),
-                    character.state, context.seconds),
+                    graphics::compass_direction(facing_degrees(registry, id)), character.state,
+                    context.seconds),
                 std::nullopt};
     }
 
@@ -111,11 +114,9 @@ public:
         if (!registry.has<::world::BattleTank>(id) || character == nullptr) {
             return {box, std::nullopt, std::nullopt};
         }
-        const auto* facing = registry.get<::world::Facing>(id);
         return {box,
-                context.sprites.battle_tank(
-                    facing != nullptr ? facing->degrees : ::world::Facing{}.degrees,
-                    character->state, context.seconds),
+                context.sprites.battle_tank(facing_degrees(registry, id), character->state,
+                                            context.seconds),
                 std::nullopt};
     }
 
@@ -141,10 +142,9 @@ public:
         if (!registry.has<::world::Hauler>(id)) {
             return look;
         }
-        const auto* facing = registry.get<::world::Facing>(id);
-        if (auto forklift = context.sprites.forklift(
-                facing != nullptr ? facing->degrees : ::world::Facing{}.degrees,
-                registry.get<::world::Character>(id)->state, context.seconds)) {
+        if (auto forklift = context.sprites.forklift(facing_degrees(registry, id),
+                                                     registry.get<::world::Character>(id)->state,
+                                                     context.seconds)) {
             look.sprite = forklift;
         }
         return look;

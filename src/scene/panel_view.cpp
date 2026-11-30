@@ -1,5 +1,6 @@
 #include "scene/panel_view.hpp"
 
+#include "scene/pointer_forwarding.hpp"
 #include "ui/raylib_canvas.hpp"
 
 namespace scene {
@@ -47,10 +48,6 @@ void PanelController::handle_input() {
     input_.update();
 }
 
-void PanelController::handle_pointer() {
-    const input::PointerPosition at = pointer_->position();
-    view_.handle_pointer({at.x, at.y}, pointer_->released());
-    view_.handle_scroll({at.x, at.y}, pointer_->scroll());
-}
+void PanelController::handle_pointer() { forward_pointer(view_, *pointer_); }
 
 } // namespace scene

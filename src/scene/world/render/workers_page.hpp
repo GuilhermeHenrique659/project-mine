@@ -1,12 +1,12 @@
 #pragma once
 
 #include <functional>
-#include <set>
 #include <vector>
 
 #include "core/registry.hpp"
 #include "scene/world/core/construction/building_type.hpp"
 #include "scene/world/core/worker_report.hpp"
+#include "scene/world/render/grouped_list.hpp"
 #include "ui/button.hpp"
 #include "ui/composite.hpp"
 #include "ui/label.hpp"
@@ -57,7 +57,7 @@ private:
     const core::Registry& registry_;
     AssignHandler on_assign_;
     // Groups folded by their heading; page-local UI state, changed by the headings.
-    mutable std::set<::world::BuildingType> hidden_;
+    mutable grouped_list::FoldedGroups folded_;
     // The tree's parts (owned by it), from the last build.
     mutable std::vector<Line> lines_;
     mutable bool built_ = false;

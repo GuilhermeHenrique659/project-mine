@@ -20,7 +20,7 @@ IdleReason UnitProductionSystem::craft(const Building& building, Inventory& inve
         return IdleReason::OutputFull;
     }
     if (Position* position = registry_.get<Position>(*made)) {
-        position->point = {tile->x + 0.5f, tile->y + 0.5f};
+        position->point = centre_of(*tile);
     }
     for (const ItemStack& input : recipe.inputs) {
         inventory.remove(input.item, input.count);

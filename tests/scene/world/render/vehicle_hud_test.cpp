@@ -47,10 +47,10 @@ protected:
     // The soldier gets into the tank, then the tank is selected.
     void load_and_select_the_tank() {
         select_at({1.5f, 1.5f});
-        model.order_units(::world::tile_containing(scene::world::StartingTankPosition));
+        model.order_units(::world::tile_containing(::world::StartingTankPosition));
         model.update(scene::world::SimulationTick);
         model.update(scene::world::SimulationTick);
-        select_at(scene::world::StartingTankPosition);
+        select_at(::world::StartingTankPosition);
         hud.layout(canvas, Screen);
     }
 
@@ -74,7 +74,7 @@ protected:
 
 TEST_F(VehicleHud, IsHiddenWhileNoCommandedVehicleCarriesUnits) {
     // Given: the starting tank is selected but empty
-    select_at(scene::world::StartingTankPosition);
+    select_at(::world::StartingTankPosition);
 
     // When
     const bool shown = hud.visible();

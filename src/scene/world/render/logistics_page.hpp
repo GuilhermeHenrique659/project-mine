@@ -3,7 +3,6 @@
 #include <functional>
 #include <map>
 #include <memory>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,6 +11,7 @@
 #include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/construction/building_type.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
+#include "scene/world/render/grouped_list.hpp"
 #include "ui/button.hpp"
 #include "ui/checkbox.hpp"
 #include "ui/composite.hpp"
@@ -77,7 +77,7 @@ private:
     AssignHandler on_assign_;
     ModeHandler on_mode_;
     // Page-local UI state, changed by the controls' handlers.
-    mutable std::set<::world::BuildingType> hidden_;
+    mutable grouped_list::FoldedGroups folded_;
     // The mode picked per route (from, to), for routes without haulers yet.
     mutable std::map<std::pair<core::EntityId, core::EntityId>, ::world::HaulMode> modes_;
     // The tree's parts (owned by it), from the last build.

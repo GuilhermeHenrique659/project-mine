@@ -39,6 +39,8 @@ TileCorners IsoProjection::tile_corners(TileCoord tile) const {
     };
 }
 
+float IsoProjection::scale() const { return tile_width / IsoProjection{}.tile_width; }
+
 WorldPoint screen_direction_to_world(ScreenPoint direction) {
     // Screen right is world (+1, -1) and screen down is world (+1, +1).
     return {direction.x + direction.y, direction.y - direction.x};

@@ -19,8 +19,7 @@ bool VehicleHud::visible() const {
 }
 
 void VehicleHud::update() {
-    const input::PointerPosition at = pointer_->position();
-    button_->handle_pointer({at.x, at.y}, pointer_->released());
+    forward_pointer(*button_, *pointer_);
 }
 
 bool VehicleHud::captures_pointer(ui::Point position) const {

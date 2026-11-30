@@ -1,5 +1,6 @@
 #pragma once
 
+#include "scene/pointer_forwarding.hpp"
 #include "ui/ui.hpp"
 
 namespace scene::world {

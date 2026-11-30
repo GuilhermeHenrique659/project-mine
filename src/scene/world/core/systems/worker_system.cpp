@@ -165,7 +165,7 @@ void WorkerSystem::spawn_workers(core::EntityId building, int count) {
         WorldPoint point = centre;
         if (footprint != nullptr) {
             if (const auto tile = spawn_tile(registry_, terrain_, *footprint)) {
-                point = {tile->x + 0.5f, tile->y + 0.5f};
+                point = centre_of(*tile);
             }
         }
         const auto id = factory_.spawn(registry_, WorkerArchetype, "Worker");

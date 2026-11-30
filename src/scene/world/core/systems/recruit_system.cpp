@@ -36,7 +36,7 @@ void RecruitSystem::recruit(core::EntityId building) {
     // Out of the barracks on a free tile; on the building itself only when none is free.
     WorldPoint point = at->point;
     if (const auto tile = spawn_tile(registry_, terrain_, *footprint)) {
-        point = {tile->x + 0.5f, tile->y + 0.5f};
+        point = centre_of(*tile);
     }
     const auto id = factory_.spawn(registry_, SoldierArchetype, "Soldier");
     if (!id) {

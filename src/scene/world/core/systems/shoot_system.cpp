@@ -120,8 +120,8 @@ std::optional<bool> ShootSystem::in_range(core::EntityId shooter_id,
     if (!weapon) {
         return std::nullopt;
     }
-    const float distance = std::hypot(to->point.x - from->point.x, to->point.y - from->point.y);
-    return distance <= weapon->range;
+    const float away = distance(from->point, to->point);
+    return away <= weapon->range;
 }
 
 void ShootSystem::shoot(core::EntityId shooter_id, core::EntityId target) {

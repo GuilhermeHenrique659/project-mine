@@ -107,13 +107,13 @@ float distance_to_building(const core::Registry& registry, core::EntityId id, Wo
         const float bottom = top + static_cast<float>(building->size.height);
         const float dx = std::max({left - point.x, 0.0f, point.x - right});
         const float dy = std::max({top - point.y, 0.0f, point.y - bottom});
-        return std::hypot(dx, dy);
+        return length({dx, dy});
     }
     const Position* position = registry.get<Position>(id);
     if (position == nullptr) {
         return std::numeric_limits<float>::infinity();
     }
-    return std::hypot(position->point.x - point.x, position->point.y - point.y);
+    return distance(point, position->point);
 }
 
 } // namespace world

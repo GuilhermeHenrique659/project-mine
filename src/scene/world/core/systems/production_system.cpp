@@ -32,7 +32,6 @@ public:
     BuildingInventory(SolidInventory* solid, LiquidInventory* liquid)
         : solid_(solid), liquid_(liquid) {}
 
-    InventoryType type() const override { return solid_ ? InventoryType::Solid : InventoryType::Liquid; }
     int add(Item item, int count) override {
         Inventory* target = of(item);
         return target ? target->add(item, count) : count;

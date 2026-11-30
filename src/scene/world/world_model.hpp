@@ -16,6 +16,7 @@
 #include "scene/world/core/camera.hpp"
 #include "scene/world/core/construction/build_rules.hpp"
 #include "scene/world/core/entities/entity_factory.hpp"
+#include "scene/world/core/entities/player.hpp"
 #include "scene/world/core/isometric.hpp"
 #include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
@@ -28,13 +29,6 @@ namespace scene::world {
 // Length of one simulation tick: the systems always advance by exactly this much.
 inline constexpr float SimulationTick = 1.0f / 60.0f;
 
-// Where a new game parks its Battle Tank: beside the player, within ::world::BoardReach.
-inline constexpr ::world::WorldPoint StartingTankPosition{1.5f, 0.5f};
-
-// State of the game being played: the save it came from and the simulation (an ECS
-// registry with the player character). The simulation lives in core:: and ::world::
-// and knows nothing about rendering; this model only drives it. Input reaches it through
-// the handler injected in the constructor, read by the input system.
 // How long (seconds) the line of a fired shot stays on screen.
 inline constexpr float ShotTraceDuration = 0.2f;
 
@@ -46,6 +40,10 @@ struct ShotTrace {
     float age = 0.0f;
 };
 
+// State of the game being played: the save it came from and the simulation (an ECS
+// registry with the player character). The simulation lives in core:: and ::world::
+// and knows nothing about rendering; this model only drives it. Input reaches it through
+// the handler injected in the constructor, read by the input system.
 class WorldModel : public scene::Model {
 public:
     // The bus receives the simulation events (::world::CharacterStateChanged) and the
@@ -185,8 +183,6 @@ public:
     void zoom_camera(float steps);
 
 private:
-    // The first PlayerControlled entity, or 0 when there is none (ids start at 1).
-    core::EntityId find_player() const;
     // What the player shoots with: the vehicle it sits in, else the player itself.
     core::EntityId player_shooter() const;
 

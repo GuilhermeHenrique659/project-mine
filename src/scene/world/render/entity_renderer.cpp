@@ -35,8 +35,7 @@ bool reaches_screen(ui::Rect body, ui::Size screen) {
 void EntityRenderer::draw(ui::Canvas& canvas, ui::Size screen) const {
     const ::world::IsoProjection projection = camera_.projection(screen.width, screen.height);
     // Sprites and cubes scale with the zoom, like the tiles.
-    const LookContext context{sprites_, clock_ ? clock_() : 0.0f,
-                              projection.tile_width / ::world::IsoProjection{}.tile_width};
+    const LookContext context{sprites_, clock_ ? clock_() : 0.0f, projection.scale()};
 
     markers_.clear();
     boxes_.clear();

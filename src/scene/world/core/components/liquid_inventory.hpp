@@ -25,7 +25,6 @@ class LiquidInventory final : public Inventory {
 public:
     explicit LiquidInventory(int capacity);
 
-    InventoryType type() const override { return InventoryType::Liquid; }
     int add(Item item, int count) override;
     int remove(Item item, int count) override;
     int count(Item item) const override;

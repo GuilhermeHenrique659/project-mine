@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -19,11 +20,23 @@ struct TileCoord {
     bool operator==(const TileCoord&) const = default;
 };
 
-// Continuous position in world space, in tiles.
+// Continuous position in world space, in tiles. Also used as a world vector (a direction,
+// a velocity).
 struct WorldPoint {
     float x = 0.0f;
     float y = 0.0f;
 };
+
+// Length of a world vector, in tiles.
+inline float length(WorldPoint vector) { return std::hypot(vector.x, vector.y); }
+
+// Straight-line distance between two world points, in tiles.
+inline float distance(WorldPoint a, WorldPoint b) { return length({b.x - a.x, b.y - a.y}); }
+
+// The centre of a tile in world space: where a unit stands on it.
+inline WorldPoint centre_of(TileCoord tile) {
+    return {static_cast<float>(tile.x) + 0.5f, static_cast<float>(tile.y) + 0.5f};
+}
 
 // Position on screen, in pixels.
 struct ScreenPoint {
@@ -58,6 +71,10 @@ struct IsoProjection {
 
     ScreenPoint tile_center(TileCoord tile) const;
     TileCorners tile_corners(TileCoord tile) const;
+
+    // How much bigger than at the default zoom things are drawn (1 = default tile size):
+    // sprites and boxes sized in default-zoom pixels are multiplied by it.
+    float scale() const;
 };
 
 // Converts a movement direction on screen (y grows downwards: up is (0, -1)) to a world

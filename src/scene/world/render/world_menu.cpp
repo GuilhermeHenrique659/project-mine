@@ -46,10 +46,7 @@ WorldMenu::WorldMenu(event::EventBus& bus, const WorldModel& model,
 }
 
 void WorldMenu::layout(const ui::Canvas& canvas, ui::Size screen) const {
-    const ui::Size size = root_->preferred_size(canvas);
-    root_->layout({(screen.width - size.width) / 2.0f, (screen.height - size.height) / 2.0f,
-                   size.width, size.height},
-                  canvas);
+    root_->layout(ui::centered(root_->preferred_size(canvas), screen), canvas);
 }
 
 void WorldMenu::draw(ui::Canvas& canvas, ui::Size screen) const {
@@ -60,8 +57,7 @@ void WorldMenu::draw(ui::Canvas& canvas, ui::Size screen) const {
 bool WorldMenu::visible() const { return model_.is_paused(); }
 
 void WorldMenu::update() {
-    const input::PointerPosition at = pointer_->position();
-    root_->handle_pointer({at.x, at.y}, pointer_->released());
+    forward_pointer(*root_, *pointer_);
 }
 
 } // namespace scene::world

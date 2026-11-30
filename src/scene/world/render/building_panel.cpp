@@ -84,12 +84,9 @@ void BuildingPanel::update() {
     if (!root_) {
         return; // not laid out yet
     }
-    const input::PointerPosition at = pointer_->position();
-    const ui::Point position{at.x, at.y};
     // Slots, Recruit and the red X all react through the tree; the building's grid is in a
     // ScrollBox, which also takes the wheel and keeps clicks off its scrolled-out rows.
-    root_->handle_pointer(position, pointer_->released());
-    root_->handle_scroll(position, pointer_->scroll());
+    forward_pointer(*root_, *pointer_);
 }
 
 void BuildingPanel::layout(const ui::Canvas& canvas, ui::Size screen) const {

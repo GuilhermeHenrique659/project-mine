@@ -15,10 +15,6 @@ namespace {
 // Closer than this to a waypoint counts as being on it even when standing still.
 constexpr float ArriveEpsilon = 0.001f;
 
-WorldPoint centre_of(TileCoord tile) { return {tile.x + 0.5f, tile.y + 0.5f}; }
-
-float distance(WorldPoint a, WorldPoint b) { return std::hypot(b.x - a.x, b.y - a.y); }
-
 // The waypoint nearest to `at`; a tie goes to the one further along the walking direction,
 // so a rejoining follower never turns back.
 std::size_t nearest_waypoint(const Route& route, WorldPoint at, bool forward) {
@@ -69,8 +65,8 @@ WorldPoint heading_into(const Route& route, std::size_t i, bool forward) {
     }
     const float dx = static_cast<float>(to.x - from.x);
     const float dy = static_cast<float>(to.y - from.y);
-    const float length = std::hypot(dx, dy);
-    return length > 0.0f ? WorldPoint{dx / length, dy / length} : WorldPoint{};
+    const float magnitude = length({dx, dy});
+    return magnitude > 0.0f ? WorldPoint{dx / magnitude, dy / magnitude} : WorldPoint{};
 }
 
 // Whether waypoint `i` is where a Stop follower stands still: it ends there on the centre.

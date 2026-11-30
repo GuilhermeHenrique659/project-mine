@@ -16,21 +16,15 @@ namespace {
 // Closer than this to a tile centre counts as being on it even when standing still.
 constexpr float ArriveEpsilon = 0.001f;
 
-WorldPoint centre_of(TileCoord tile) { return {tile.x + 0.5f, tile.y + 0.5f}; }
-
-float distance(WorldPoint a, WorldPoint b) { return std::hypot(b.x - a.x, b.y - a.y); }
-
 // A walker: steps onto each centre and stands exactly on the last.
 bool walk(PathFollower& follower, Position& position, Mover& mover, float delta_time) {
     const float speed = mover.running ? mover.speed * RunSpeedMultiplier : mover.speed;
     const float step = std::max(speed * delta_time, ArriveEpsilon);
     while (follower.waypoint < follower.tiles.size()) {
         const WorldPoint target = centre_of(follower.tiles[follower.waypoint]);
-        const float dx = target.x - position.point.x;
-        const float dy = target.y - position.point.y;
         const bool last = follower.waypoint + 1 == follower.tiles.size();
-        if (std::hypot(dx, dy) > step) {
-            mover.direction = {dx, dy};
+        if (distance(position.point, target) > step) {
+            mover.direction = {target.x - position.point.x, target.y - position.point.y};
             return false;
         }
         if (last) {

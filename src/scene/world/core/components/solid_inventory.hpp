@@ -17,8 +17,6 @@ class SolidInventory final : public Inventory {
 public:
     explicit SolidInventory(std::size_t capacity);
 
-    InventoryType type() const override { return InventoryType::Solid; }
-
     std::size_t capacity() const;
     const std::vector<std::optional<ItemStack>>& slots() const;
 

@@ -61,12 +61,9 @@ void PlayerMenu::update() {
     if (!root_) {
         return; // not laid out yet
     }
-    const input::PointerPosition at = pointer_->position();
-    const ui::Point position{at.x, at.y};
     // Tabs, the page's buttons and the red X react through the tree; the page's view takes
     // the wheel.
-    root_->handle_pointer(position, pointer_->released());
-    root_->handle_scroll(position, pointer_->scroll());
+    forward_pointer(*root_, *pointer_);
 }
 
 // The panel: the tab bar and the X over an accent line, then the active page filling the
@@ -101,7 +98,7 @@ std::unique_ptr<ui::Box> PlayerMenu::build_tree(ui::Size panel) const {
 void PlayerMenu::layout(const ui::Canvas& canvas, ui::Size screen) const {
     const float width = screen.width * ScreenCoverage;
     const float height = screen.height * ScreenCoverage;
-    panel_ = {(screen.width - width) / 2.0f, (screen.height - height) / 2.0f, width, height};
+    panel_ = ui::centered({width, height}, screen);
     if (!root_ || screen.width != screen_.width || screen.height != screen_.height) {
         root_ = build_tree({width, height});
         screen_ = screen;

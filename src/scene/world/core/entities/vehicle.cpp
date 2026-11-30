@@ -86,4 +86,21 @@ core::EntityId vehicle_at(const core::Registry& registry, TileCoord tile) {
     return 0;
 }
 
+core::EntityId nearest_vehicle(const core::Registry& registry, WorldPoint point, float reach) {
+    core::EntityId nearest = 0;
+    float best = reach;
+    for (const core::Entity& entity : registry.entities()) {
+        const auto* position = registry.get<Position>(entity.id);
+        if (position == nullptr || !registry.has<Vehicle>(entity.id)) {
+            continue;
+        }
+        const float away = distance(point, position->point);
+        if (away <= best) {
+            best = away;
+            nearest = entity.id;
+        }
+    }
+    return nearest;
+}
+
 } // namespace world

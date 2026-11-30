@@ -72,7 +72,7 @@ bool VehicleSystem::within_reach(core::EntityId vehicle, core::EntityId passenge
     if (from == nullptr || to == nullptr) {
         return false;
     }
-    return std::hypot(to->point.x - from->point.x, to->point.y - from->point.y) <= BoardReach;
+    return distance(from->point, to->point) <= BoardReach;
 }
 
 void VehicleSystem::exit(core::EntityId passenger) {
@@ -93,7 +93,7 @@ void VehicleSystem::exit(core::EntityId passenger) {
     // The nearest free tile around the vehicle's own tile, as if it were a 1x1 building.
     const Building footprint{BuildingType::Headquarters, tile_containing(at->point)};
     const auto tile = spawn_tile(registry_, terrain_, footprint);
-    position->point = tile ? WorldPoint{tile->x + 0.5f, tile->y + 0.5f} : at->point;
+    position->point = tile ? centre_of(*tile) : at->point;
 }
 
 void VehicleSystem::update(float /*delta_time*/) {

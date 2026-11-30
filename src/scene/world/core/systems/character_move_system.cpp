@@ -90,11 +90,11 @@ void CharacterMoveSystem::update(float delta_time) {
             if (registry_.has<Passenger>(id) || registry_.has<Drive>(id)) {
                 return;
             }
-            const float length = std::hypot(mover.direction.x, mover.direction.y);
-            const bool moving = length > 0.0f;
+            const float magnitude = length(mover.direction);
+            const bool moving = magnitude > 0.0f;
             if (moving) {
                 const float speed = mover.running ? mover.speed * RunSpeedMultiplier : mover.speed;
-                const float step = speed * delta_time / length;
+                const float step = speed * delta_time / magnitude;
                 move(id, position, {mover.direction.x * step, mover.direction.y * step});
                 // It looks where it walks; standing still keeps the last facing.
                 if (Facing* facing = registry_.get<Facing>(id)) {

@@ -957,7 +957,7 @@ void board_the_soldier(scene::world::WorldModel& model) {
 
 void select_the_tank(scene::world::WorldModel& model) {
     const ::world::IsoProjection projection = model.camera().projection(800.0f, 600.0f);
-    const ::world::ScreenPoint at = projection.world_to_screen(scene::world::StartingTankPosition);
+    const ::world::ScreenPoint at = projection.world_to_screen(::world::StartingTankPosition);
     model.select_units(projection, {at.x - 5.0f, at.y - 5.0f}, {at.x + 5.0f, at.y + 5.0f});
 }
 

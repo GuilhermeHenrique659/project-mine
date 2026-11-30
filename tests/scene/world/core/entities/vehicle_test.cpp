@@ -132,6 +132,22 @@ TEST(Vehicle, ATankIsFoundOnTheTileItStandsOn) {
     EXPECT_EQ(on_soldier, 0u);
 }
 
+TEST(Vehicle, TheNearestVehicleWithinReachIsFoundAndNoneBeyondIt) {
+    // Given
+    core::Registry registry;
+    world::spawn_battle_tank(registry, "Far", {3.0f, 0.0f});
+    const core::EntityId near = world::spawn_battle_tank(registry, "Near", {1.0f, 0.0f});
+    world::spawn_soldier(registry, "Soldier", {0.5f, 0.0f});
+
+    // When
+    const core::EntityId within = world::nearest_vehicle(registry, {0.0f, 0.0f}, 2.0f);
+    const core::EntityId beyond = world::nearest_vehicle(registry, {0.0f, 0.0f}, 0.5f);
+
+    // Then
+    EXPECT_EQ(within, near);
+    EXPECT_EQ(beyond, 0u);
+}
+
 TEST(Vehicle, ASoldierInsideATankCannotBeTargetedButTheTankCan) {
     // Given
     core::Registry registry;

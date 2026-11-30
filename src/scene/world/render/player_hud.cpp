@@ -95,8 +95,7 @@ std::unique_ptr<ui::Box> PlayerHud::build_list(std::size_t tab) const {
 }
 
 void PlayerHud::update() {
-    const input::PointerPosition at = pointer_->position();
-    const ui::Point position{at.x, at.y};
+    const ui::Point position = pointer_point(*pointer_);
     const bool released = pointer_->released();
     // The list first (it sits above the bar), then the bar; both from the last layout.
     const bool on_hud = bar_.contains(position) || list_.contains(position);
@@ -120,13 +119,13 @@ void PlayerHud::update() {
 }
 
 std::optional<PlayerHud::Preview> PlayerHud::preview() const {
-    const input::PointerPosition at = pointer_->position();
-    const ui::Point position{at.x, at.y};
+    const ui::Point position = pointer_point(*pointer_);
     if (selected_ == nullptr || bar_.contains(position) || list_.contains(position)) {
         return std::nullopt;
     }
-    const ::world::TileCoord tile =
-        model_.camera().projection(screen_.width, screen_.height).tile_at({at.x, at.y});
+    const ::world::TileCoord tile = model_.camera()
+                                        .projection(screen_.width, screen_.height)
+                                        .tile_at({position.x, position.y});
     return Preview{tile, model_.placement_status(*selected_, tile) == ::world::BuildResult::Ok,
                    rejected_tile_ == tile};
 }
@@ -142,7 +141,7 @@ void PlayerHud::draw_preview(ui::Canvas& canvas) const {
     const ::world::TileSize footprint = selected_->size;
     const ::world::ScreenPoint center =
         projection.world_to_screen(::world::footprint_centre(shown->tile, footprint));
-    const float tile = BuildingCubeSize * projection.tile_width / ::world::IsoProjection{}.tile_width;
+    const float tile = BuildingCubeSize * projection.scale();
     // Translucent green where it can be built, red where it cannot.
     const Cube cube =
         shown->valid      ? Cube::footprint(tile, footprint, PreviewValidFront, PreviewValidTop)

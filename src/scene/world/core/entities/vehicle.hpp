@@ -41,4 +41,8 @@ bool carries_player(const core::Registry& registry, core::EntityId vehicle);
 // The first vehicle standing on `tile`, 0 when none.
 core::EntityId vehicle_at(const core::Registry& registry, TileCoord tile);
 
+// The vehicle closest to `point` within `reach` tiles (a tie goes to the later one), 0 when
+// none.
+core::EntityId nearest_vehicle(const core::Registry& registry, WorldPoint point, float reach);
+
 } // namespace world

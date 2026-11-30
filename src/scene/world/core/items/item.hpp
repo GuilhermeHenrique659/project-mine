@@ -7,7 +7,8 @@ namespace world {
 // Kinds of item that can be stored in an inventory.
 enum class ItemType { IronOre, CopperOre, Coal, Steel, Electronics, Tool, Ammo, Weapon, Oil, Diesel, Engine, Gas, Plastic, Sulfur };
 
-// Physical state of an item: decides which inventories can store it (see InventoryType).
+// Physical state of an item: decides which inventories can store it (SolidInventory or
+// LiquidInventory).
 enum class ItemCategory { Solid, Liquid };
 
 // An item definition: its type and how many fit in one inventory slot.

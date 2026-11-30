@@ -15,7 +15,7 @@ void VehicleMoveSystem::update(float delta_time) {
         }
         const WorldPoint velocity = drive.strategy->velocity();
         const WorldPoint step{velocity.x * delta_time, velocity.y * delta_time};
-        const float wanted = std::hypot(step.x, step.y);
+        const float wanted = length(step);
         if (wanted == 0.0f) {
             return;
         }
@@ -24,7 +24,7 @@ void VehicleMoveSystem::update(float delta_time) {
                              ? slide(registry_, *terrain_, from, step, VehicleRadius)
                              : WorldPoint{from.x + step.x, from.y + step.y};
         // Stopped by an obstacle: the drive reacts its own way.
-        const float moved = std::hypot(position.point.x - from.x, position.point.y - from.y);
+        const float moved = distance(from, position.point);
         if (moved < wanted / 2.0f) {
             drive.strategy->on_blocked();
         }

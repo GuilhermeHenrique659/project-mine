@@ -4,16 +4,11 @@
 
 namespace world {
 
-// What an inventory stores: Solid holds stacks of solid items in slots (SolidInventory),
-// Liquid holds a volume of a single liquid (LiquidInventory).
-enum class InventoryType { Solid, Liquid };
-
-// The operations shared by every kind of inventory.
+// The operations shared by every kind of inventory: SolidInventory holds stacks of solid
+// items in slots, LiquidInventory holds volumes of liquids in tanks.
 class Inventory {
 public:
     virtual ~Inventory() = default;
-
-    virtual InventoryType type() const = 0;
 
     // Adds up to count of the item. Returns the leftover that did not fit or is not
     // accepted (0 = all added).
