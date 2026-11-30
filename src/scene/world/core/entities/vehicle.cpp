@@ -4,6 +4,7 @@
 
 #include "scene/world/core/components/builder.hpp"
 #include "scene/world/core/components/combat.hpp"
+#include "scene/world/core/components/drive.hpp"
 #include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/mover.hpp"
 #include "scene/world/core/components/path_follower.hpp"
@@ -23,6 +24,7 @@ core::EntityId spawn_vehicle(core::Registry& registry, std::string label, WorldP
     registry.remove<Builder>(id);
     registry.add(id, Vehicle{spec.seats, {}});
     registry.add(id, Mover{spec.speed});
+    registry.add(id, DriveControl{});
     registry.add(id, Health{spec.health});
     registry.add(id, SolidInventory{spec.inventory_slots});
     return id;

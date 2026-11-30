@@ -884,7 +884,7 @@ TEST(WorldModel, ThePlayerDrivesTheTankAndTheCameraFollows) {
     const float start_x = model.registry().get<::world::Position>(tank)->point.x;
     model.toggle_vehicle();
     model.update(scene::world::SimulationTick);
-    input.keyboard.down = {input::Key::S, input::Key::D}; // screen down-right = world +x
+    input.keyboard.down = {input::Key::W}; // full throttle; a new tank points along world +x
 
     // When
     model.update(0.5f);

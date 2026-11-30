@@ -1,6 +1,7 @@
 #include "scene/world/core/systems/player_input_system.hpp"
 
 #include "input/action.hpp"
+#include "scene/world/core/components/drive.hpp"
 #include "scene/world/core/components/mover.hpp"
 #include "scene/world/core/components/player_controlled.hpp"
 #include "scene/world/core/components/vehicle.hpp"
@@ -25,11 +26,15 @@ ScreenPoint held_direction(const input::InputHandler& input) {
 void PlayerInputSystem::update(float /*delta_time*/) {
     const WorldPoint direction = screen_direction_to_world(held_direction(input_));
     const bool running = input_.is_held(input::Action::Run);
+    // Driving: up/down is the throttle, left/right steers (clockwise on screen for right).
+    const ScreenPoint held = held_direction(input_);
+    const DriveControl control{-held.y, held.x};
     registry_.each<PlayerControlled, Mover>(
-        [this, direction, running](core::EntityId id, PlayerControlled&, Mover& mover) {
+        [this, direction, running, control](core::EntityId id, PlayerControlled&, Mover& mover) {
             // Inside a vehicle the player drives it and sits still.
             const Passenger* seat = registry_.get<Passenger>(id);
-            Mover* vehicle = seat != nullptr ? registry_.get<Mover>(seat->vehicle) : nullptr;
+            DriveControl* vehicle =
+                seat != nullptr ? registry_.get<DriveControl>(seat->vehicle) : nullptr;
             if (vehicle == nullptr) {
                 mover.direction = direction;
                 mover.running = running;
@@ -37,8 +42,7 @@ void PlayerInputSystem::update(float /*delta_time*/) {
             }
             mover.direction = {};
             mover.running = false;
-            vehicle->direction = direction;
-            vehicle->running = false;
+            *vehicle = control;
         });
 }
 

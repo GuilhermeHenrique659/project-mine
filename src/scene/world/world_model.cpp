@@ -39,6 +39,8 @@
 #include "scene/world/core/systems/unit_traffic_system.hpp"
 #include "scene/world/core/systems/route_system.hpp"
 #include "scene/world/core/systems/worker_system.hpp"
+#include "scene/world/core/systems/vehicle_drive_system.hpp"
+#include "scene/world/core/systems/vehicle_move_system.hpp"
 #include "scene/world/core/systems/vehicle_system.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/entities/battle_tank.hpp"
@@ -98,7 +100,9 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     systems_.push_back(std::make_unique<::world::RouteFollowSystem>(registry_, routes_));
     systems_.push_back(std::make_unique<::world::PathFollowSystem>(registry_));
     systems_.push_back(std::make_unique<::world::UnitTrafficSystem>(registry_));
+    systems_.push_back(std::make_unique<::world::VehicleDriveSystem>(registry_));
     systems_.push_back(std::make_unique<::world::CharacterMoveSystem>(registry_, bus_, &terrain_));
+    systems_.push_back(std::make_unique<::world::VehicleMoveSystem>(registry_, &terrain_));
     // After movement, so passengers (and the camera on the player) are where their vehicle went.
     systems_.push_back(std::make_unique<::world::VehicleSystem>(registry_, bus_, terrain_));
     systems_.push_back(std::make_unique<::world::HaulSystem>(registry_, bus_, routes_));

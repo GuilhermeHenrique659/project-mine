@@ -21,6 +21,7 @@ namespace world {
 // RouteFollower's route links (where it works, builds or unloads). A body already
 // overlapping an obstacle moves freely so it can get out; so does a ghost unit (one stuck
 // too long, see UnitTraffic). Other characters walk freely.
+// Vehicles with a drive (TrackedDrive) are left to the VehicleMoveSystem.
 // The registry, the bus and the terrain must outlive the system.
 class CharacterMoveSystem : public System {
 public:
@@ -37,13 +38,6 @@ private:
     void move(core::EntityId id, Position& position, WorldPoint step) const;
     // Drifts a standing unit by its UnitTraffic::spread, never into water or a building.
     void spread(core::EntityId id, Position& position, float delta_time) const;
-    // The furthest point from `from` towards `from + step` the body fits at, with the
-    // `passable` buildings walkable.
-    WorldPoint furthest(WorldPoint from, WorldPoint step, RouteKey passable) const;
-
-    // Precision of the contact search: 1 / 2^12 of a step.
-    static constexpr int ContactSearchSteps = 12;
-
     core::Registry& registry_;
     event::EventBus& bus_;
     const Terrain* terrain_;

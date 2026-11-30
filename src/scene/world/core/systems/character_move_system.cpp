@@ -11,37 +11,12 @@
 #include "scene/world/core/components/unit.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/events/character_state_changed.hpp"
+#include "scene/world/core/collision.hpp"
+#include "scene/world/core/components/drive.hpp"
 #include "scene/world/core/occupancy.hpp"
 
 namespace world {
 
-namespace {
-
-bool tile_blocked(const core::Registry& registry, const Terrain& terrain, TileCoord tile,
-                  RouteKey passable) {
-    if (terrain.tile_at(tile) == TileType::Water) {
-        return true;
-    }
-    const core::EntityId building = building_at(registry, tile);
-    return building != 0 && building != passable.from && building != passable.to;
-}
-
-// Whether a body of PlayerRadius at `point` overlaps water or a building other than the
-// two `passable` ones.
-bool blocked(const core::Registry& registry, const Terrain& terrain, WorldPoint point,
-             RouteKey passable) {
-    for (const float dx : {-PlayerRadius, PlayerRadius}) {
-        for (const float dy : {-PlayerRadius, PlayerRadius}) {
-            if (tile_blocked(registry, terrain, tile_containing({point.x + dx, point.y + dy}),
-                             passable)) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-} // namespace
 
 bool CharacterMoveSystem::collides(core::EntityId id) const {
     if (registry_.has<PlayerControlled>(id)) {
@@ -53,24 +28,15 @@ bool CharacterMoveSystem::collides(core::EntityId id) const {
 }
 
 void CharacterMoveSystem::move(core::EntityId id, Position& position, WorldPoint step) const {
-    const WorldPoint from = position.point;
-    const WorldPoint to{from.x + step.x, from.y + step.y};
-    // A unit goes into the buildings its route links (it works or unloads there).
-    const RouteFollower* follower = registry_.get<RouteFollower>(id);
-    const RouteKey passable = follower != nullptr ? follower->route : RouteKey{};
-    // A body already overlapping an obstacle (a building placed over it) moves freely so
-    // it can walk out.
-    if (terrain_ == nullptr || !collides(id) || !blocked(registry_, *terrain_, to, passable) ||
-        blocked(registry_, *terrain_, from, passable)) {
+    const WorldPoint to{position.point.x + step.x, position.point.y + step.y};
+    if (terrain_ == nullptr || !collides(id)) {
         position.point = to;
         return;
     }
-    // Each axis on its own goes as far as it can, so the body ends touching the obstacle
-    // and a diagonal step slides along it.
-    WorldPoint at = from;
-    at.x = furthest(at, {step.x, 0.0f}, passable).x;
-    at.y = furthest(at, {0.0f, step.y}, passable).y;
-    position.point = at;
+    // A unit goes into the buildings its route links (it works or unloads there).
+    const RouteFollower* follower = registry_.get<RouteFollower>(id);
+    const RouteKey passable = follower != nullptr ? follower->route : RouteKey{};
+    position.point = slide(registry_, *terrain_, position.point, step, PlayerRadius, passable);
 }
 
 void CharacterMoveSystem::spread(core::EntityId id, Position& position,
@@ -105,35 +71,13 @@ void CharacterMoveSystem::spread(core::EntityId id, Position& position,
         position.point = at;
         return;
     }
-    if (blocked(registry_, *terrain_, position.point, {})) {
+    if (body_blocked(registry_, *terrain_, position.point, PlayerRadius)) {
         return;
     }
     WorldPoint at = position.point;
-    at.x = furthest(at, {step.x, 0.0f}, {}).x;
-    at.y = furthest(at, {0.0f, step.y}, {}).y;
+    at.x = furthest_free(registry_, *terrain_, at, {step.x, 0.0f}, PlayerRadius).x;
+    at.y = furthest_free(registry_, *terrain_, at, {0.0f, step.y}, PlayerRadius).y;
     position.point = at;
-}
-
-WorldPoint CharacterMoveSystem::furthest(WorldPoint from, WorldPoint step,
-                                         RouteKey passable) const {
-    const auto along = [from, step](float fraction) {
-        return WorldPoint{from.x + step.x * fraction, from.y + step.y * fraction};
-    };
-    if (!blocked(registry_, *terrain_, along(1.0f), passable)) {
-        return along(1.0f);
-    }
-    // Binary search for the largest free fraction of the step.
-    float free = 0.0f;
-    float hit = 1.0f;
-    for (int i = 0; i < ContactSearchSteps; ++i) {
-        const float middle = (free + hit) / 2.0f;
-        if (blocked(registry_, *terrain_, along(middle), passable)) {
-            hit = middle;
-        } else {
-            free = middle;
-        }
-    }
-    return along(free);
 }
 
 void CharacterMoveSystem::update(float delta_time) {
@@ -141,8 +85,9 @@ void CharacterMoveSystem::update(float delta_time) {
     registry_.each<Character, Position, Mover>(
         [this, delta_time, &changed](core::EntityId id, Character& character,
                                      Position& position, Mover& mover) {
-            // A passenger rides along (see VehicleSystem): it neither walks nor is pushed.
-            if (registry_.has<Passenger>(id)) {
+            // A passenger rides along (see VehicleSystem): it neither walks nor is pushed. A
+            // vehicle with a drive is moved by the VehicleMoveSystem.
+            if (registry_.has<Passenger>(id) || registry_.has<TrackedDrive>(id)) {
                 return;
             }
             const float length = std::hypot(mover.direction.x, mover.direction.y);
