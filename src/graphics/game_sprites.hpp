@@ -53,7 +53,7 @@ public:
 
 private:
     static constexpr std::size_t BuildingTypes =
-        static_cast<std::size_t>(::world::BuildingType::TankFactory) + 1; // the last type
+        static_cast<std::size_t>(::world::LastBuildingType) + 1;
     static constexpr std::size_t TileTypes = static_cast<std::size_t>(::world::TileType::CrudeOil) + 1;
     static constexpr std::size_t CharacterStates =
         static_cast<std::size_t>(::world::CharacterState::Running) + 1;

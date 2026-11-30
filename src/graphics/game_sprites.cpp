@@ -99,11 +99,11 @@ const GameSprites& GameSprites::none() {
 
 std::optional<SpriteFrame> GameSprites::building(::world::BuildingType type,
                                                  float seconds) const {
-    const auto& clip = buildings_[static_cast<std::size_t>(type)];
-    if (!clip) {
+    const auto index = static_cast<std::size_t>(type);
+    if (index >= buildings_.size() || !buildings_[index]) {
         return std::nullopt;
     }
-    return library_.frame(*clip, 0, seconds);
+    return library_.frame(*buildings_[index], 0, seconds);
 }
 
 std::optional<SpriteFrame> GameSprites::tile(::world::TileType type, ::world::TileCoord tile,

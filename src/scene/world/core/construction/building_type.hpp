@@ -12,6 +12,10 @@ enum class BuildingType { Headquarters, Mine, Storage, Steelworks, ElectronicFac
                           TrainingTarget, OilPump, LiquidStorage, Pipe, EngineFactory, TankFactory,
                           Refinery };
 
+// The last BuildingType value: tables indexed by type are sized from it. Move it when a
+// new type is appended to the enum.
+inline constexpr BuildingType LastBuildingType = BuildingType::Refinery;
+
 // Stable save-file name of a building type ("Headquarters").
 std::string_view building_type_key(BuildingType type);
 std::optional<BuildingType> parse_building_type(std::string_view key);
