@@ -1,5 +1,8 @@
 #include "graphics/game_sprites.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 #include <cctype>
 #include <cstdint>
 
@@ -70,6 +73,7 @@ GameSprites::GameSprites(SpriteLibrary library) : library_(std::move(library)) {
 
     if (const auto tank = library_.find(BattleTankSpriteName)) {
         tank_idle_ = library_.clip(*tank, IdleClip);
+        tank_rows_ = std::max(1, library_.rows(*tank));
         // Without a drive clip it glides parked.
         tank_drive_ = library_.has_clip(*tank, DriveClip) ? library_.clip(*tank, DriveClip)
                                                           : *tank_idle_;
@@ -122,14 +126,17 @@ std::optional<SpriteFrame> GameSprites::character(Direction facing,
     return library_.frame(*clip, static_cast<int>(facing), seconds);
 }
 
-std::optional<SpriteFrame> GameSprites::battle_tank(Direction facing,
+std::optional<SpriteFrame> GameSprites::battle_tank(float facing_degrees,
                                                     ::world::CharacterState state,
                                                     float seconds) const {
     const auto& clip = state == ::world::CharacterState::Idle ? tank_idle_ : tank_drive_;
     if (!clip) {
         return std::nullopt;
     }
-    return library_.frame(*clip, static_cast<int>(facing), seconds);
+    // Nearest row: rows split the turn evenly, row 0 facing North.
+    const int index = static_cast<int>(std::lround(facing_degrees * tank_rows_ / 360.0f));
+    const int row = (index % tank_rows_ + tank_rows_) % tank_rows_;
+    return library_.frame(*clip, row, seconds);
 }
 
 } // namespace graphics

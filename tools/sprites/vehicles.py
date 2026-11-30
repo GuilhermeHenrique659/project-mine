@@ -2,13 +2,19 @@
 
 Run from the project root:  python tools/sprites/vehicles.py [output_dir]
 
-battle_tank.png: one row per facing, in world::Direction order (N, NE, E, SE, S, SW, W, NW);
-column 0 is parked, columns 1..DRIVE_FRAMES the drive cycle (the tread links roll). Frame
-size, anchor and clips (idle, drive) go to battle_tank.sprite (pixel.write_sprite).
+battle_tank.png: one row per facing angle, FACINGS rows splitting the turn evenly from
+North (screen up), clockwise: row i faces i * 360 / FACINGS degrees (10 degrees apart), the
+angle of world::Facing. Column 0 is parked, columns 1..DRIVE_FRAMES the drive cycle (the
+tread links roll). Frame size, anchor and clips (idle, drive) go to battle_tank.sprite
+(pixel.write_sprite).
 
-The tank is a small voxel model in its own frame (forward / right in tiles, up in pixels),
-turned to each facing in world space and projected like the game camera (a tile is a
-64x32 diamond), drawn with a depth buffer, so the eight directions stay consistent.
+The tank is a 3D solid in its own frame (forward / right / up, all in tiles), described as
+shapes (rounded tracks, road wheels, a hull with sloped plates, a rounded turret, the
+barrel...) and sampled into small voxels. Each surface voxel gets a normal from its empty
+neighbours, so curved and sloped faces shade smoothly. For each facing the model is turned
+in world space, projected like the game camera (a tile is a 64x32 diamond, one tile of
+height is 38.4 px, like the game's cubes) and drawn with a depth buffer, so every angle is
+consistent.
 """
 import math
 import os
@@ -16,31 +22,41 @@ import sys
 
 from pixel import blank, shade, write_sprite
 
-FRAME_W, FRAME_H = 80, 64
-ANCHOR = (40, 42)            # the tank's centre on the ground point
-DIRECTIONS = 8
+FRAME_W, FRAME_H = 96, 72
+ANCHOR = (48, 46)            # the tank's centre on the ground point
+FACINGS = 36                 # one row every 10 degrees
 DRIVE_FRAMES = 4
 DRIVE_FPS = 8
 COLUMNS = 1 + DRIVE_FRAMES
 TILE_W, TILE_H = 64, 32
-STEP = 0.02                  # voxel size along the ground, in tiles
+RISE = 38.4                  # screen px per tile of height
+STEP = 0.014                 # voxel size along the ground, in tiles
+ZSTEP = 1.0 / RISE           # voxel height: one screen pixel
+LINK = 0.07                  # tread link spacing, in tiles
 
 # Olive drab with dark steel and a glowing sight, to match the cyberpunk-industrial kit.
 HULL = (96, 110, 66)
 HULL_DARK = (70, 80, 50)
 TURRET = (106, 120, 72)
 TREAD = (40, 40, 44)
-TREAD_LINK = (70, 70, 76)
-WHEEL = (58, 60, 64)
-BARREL = (54, 58, 52)
+TREAD_LINK = (78, 78, 84)
+WHEEL = (64, 66, 70)
+HUB = (120, 122, 110)
+BARREL = (60, 64, 56)
 SIGHT = (70, 245, 255)
 HAZARD = (230, 180, 40)
+EXHAUST = (50, 46, 44)
 OUTLINE = (16, 16, 22)
 
+# Light from above and the screen's top left (world -x, a little +y).
+_L = (-0.45, 0.35, 1.0)
+_LN = math.sqrt(sum(c * c for c in _L))
+LIGHT = tuple(c / _LN for c in _L)
 
-def world_forward(direction):
-    """The world direction (x, y) a facing looks along: screen angle -> world, normalized."""
-    angle = direction * math.pi / 4  # clockwise from North (screen up)
+
+def world_forward(degrees):
+    """The world direction (x, y) a facing angle looks along: screen angle -> world."""
+    angle = math.radians(degrees)  # clockwise from North (screen up)
     sx, sy = math.sin(angle), -math.cos(angle)
     # Inverse of screen = ((x - y) * W/2, (x + y) * H/2).
     x = sx / TILE_W + sy / TILE_H
@@ -49,37 +65,66 @@ def world_forward(direction):
     return x / length, y / length
 
 
-def boxes(phase):
-    """The model as boxes in the tank frame: (f0, f1, r0, r1, z0, z1, colour_at)."""
-    def tread(f, r, z):
-        # Links every 0.08 tiles along the track, sliding by `phase` while driving.
-        link = (f + phase * 0.08) / 0.08
-        return TREAD_LINK if (link % 1.0) < 0.35 else TREAD
+# --- the solid ------------------------------------------------------------------------
 
-    def hull(f, r, z):
-        if z >= 13 and abs(r) > 0.2 and int((f + 0.5) / 0.1) % 2 == 0:
-            return HAZARD if f > 0.38 else HULL_DARK
-        return HULL
+def in_stadium(f, z, f_half, zc, radius):
+    """Inside a track's side profile: a bar f_half long with round ends of `radius`."""
+    if abs(z - zc) > radius:
+        return False
+    core = f_half - radius
+    if abs(f) <= core:
+        return True
+    end = core if f > 0 else -core
+    return (f - end) ** 2 + (z - zc) ** 2 <= radius * radius
 
-    def turret(f, r, z):
-        if z >= 17 and 0.08 < f < 0.14 and -0.11 < r < -0.03:
-            return SIGHT
-        return TURRET
 
-    return [
-        # treads (left, right) with road wheels showing at the side
-        (-0.48, 0.48, -0.32, -0.18, 0, 7, tread),
-        (-0.48, 0.48, 0.18, 0.32, 0, 7, tread),
-        (-0.44, 0.44, -0.33, -0.31, 1, 5, lambda f, r, z: WHEEL),
-        (-0.44, 0.44, 0.31, 0.33, 1, 5, lambda f, r, z: WHEEL),
-        # hull, a lower and an upper plate
-        (-0.44, 0.46, -0.24, 0.24, 4, 10, lambda f, r, z: HULL_DARK),
-        (-0.40, 0.42, -0.27, 0.27, 10, 14, hull),
-        # turret and barrel
-        (-0.18, 0.16, -0.15, 0.15, 14, 20, turret),
-        (0.16, 0.62, -0.025, 0.025, 16, 18, lambda f, r, z: BARREL),
-        (0.56, 0.64, -0.04, 0.04, 15, 19, lambda f, r, z: BARREL),
-    ]
+def material(f, r, z):
+    """What fills the point (f forward, r right, z up, in tiles), None when empty."""
+    ar = abs(r)
+    # Barrel, mantlet and muzzle brake, along the front.
+    bz = 0.405
+    if 0.12 <= f <= 0.66 and r * r + (z - bz) ** 2 <= 0.024 ** 2:
+        return "barrel"
+    if 0.62 <= f <= 0.70 and r * r + (z - bz) ** 2 <= 0.036 ** 2:
+        return "barrel"
+    if 0.08 <= f <= 0.16 and ar <= 0.075 and 0.35 <= z <= 0.46:
+        return "turret_dark"
+    # Turret: a rounded body narrowing towards the roof, a cupola and a sight.
+    if 0.33 <= z <= 0.46:
+        narrowing = 1.0 - (z - 0.33) * 1.6
+        df, dr = (f + 0.06) / (0.21 * narrowing), r / (0.16 * narrowing)
+        if df * df + dr * dr <= 1.0:
+            if z >= 0.40 and 0.04 < f < 0.12 and -0.12 < r < -0.06:
+                return "sight"
+            return "turret"
+    if 0.46 <= z <= 0.51 and (f + 0.13) ** 2 + (r - 0.07) ** 2 <= 0.05 ** 2:
+        return "turret_dark"
+    # Upper hull: wider than the gap between the tracks, front and rear plates sloped.
+    if 0.22 <= z <= 0.33 and ar <= 0.30:
+        top_front = 0.33 - max(0.0, f - 0.26) * 1.1
+        top_rear = 0.33 - max(0.0, -f - 0.40) * 1.5
+        if -0.47 <= f <= 0.50 and z <= min(top_front, top_rear):
+            if z >= 0.31 and ar > 0.22:
+                return "hazard" if int((f + 0.5) / 0.08) % 2 == 0 else "hull"
+            return "hull"
+    # Exhaust boxes on the rear deck.
+    if -0.44 <= f <= -0.34 and 0.10 <= ar <= 0.20 and 0.33 <= z <= 0.37:
+        return "exhaust"
+    # Lower hull between the tracks, its glacis sloping down to the front.
+    if ar <= 0.19 and 0.05 <= z <= 0.22 and -0.46 <= f <= 0.52 - (0.22 - z) * 0.6:
+        return "hull_dark"
+    # Tracks: rounded bars on each side, road wheels on their outer faces.
+    if 0.19 <= ar <= 0.32 and in_stadium(f, z, 0.48, 0.105, 0.105):
+        return "tread"
+    if 0.32 < ar <= 0.345:
+        for i in range(5):
+            wf = -0.32 + i * 0.16
+            d2 = (f - wf) ** 2 + (z - 0.105) ** 2
+            if d2 <= 0.022 ** 2:
+                return "hub"
+            if d2 <= 0.065 ** 2:
+                return "wheel"
+    return None
 
 
 def frange(a, b, step):
@@ -87,43 +132,86 @@ def frange(a, b, step):
     return [a + (i + 0.5) * (b - a) / n for i in range(n)]
 
 
-def render(direction, phase):
-    fx, fy = world_forward(direction)
-    rx, ry = -fy, fx  # right of forward in world space
-    image = blank(FRAME_W, FRAME_H)
-    depth = [[-1e9] * FRAME_W for _ in range(FRAME_H)]
+def voxelize():
+    """The surface voxels: (f, r, z, material, normal) with normals in the tank frame."""
+    fs = frange(-0.52, 0.72, STEP)
+    rs = frange(-0.37, 0.37, STEP)
+    zs = frange(0.0, 0.54, ZSTEP)
+    grid = [[[material(f, r, z) for z in zs] for r in rs] for f in fs]
+    nf, nr, nz = len(fs), len(rs), len(zs)
 
-    def splat(f, r, z, color):
+    def filled(i, j, k):
+        return 0 <= i < nf and 0 <= j < nr and 0 <= k < nz and grid[i][j][k] is not None
+
+    voxels = []
+    for i in range(nf):
+        for j in range(nr):
+            for k in range(nz):
+                kind = grid[i][j][k]
+                if kind is None:
+                    continue
+                exposed = False
+                normal = [0.0, 0.0, 0.0]
+                # Empty neighbours in a 5x5x5 box push the normal away from them.
+                for di in range(-2, 3):
+                    for dj in range(-2, 3):
+                        for dk in range(-2, 3):
+                            if (di or dj or dk) and not filled(i + di, j + dj, k + dk):
+                                normal[0] += di * STEP
+                                normal[1] += dj * STEP
+                                normal[2] += dk * ZSTEP
+                                if abs(di) + abs(dj) + abs(dk) == 1:
+                                    exposed = True
+                if not exposed:
+                    continue
+                length = math.sqrt(sum(c * c for c in normal)) or 1.0
+                voxels.append((fs[i], rs[j], zs[k], kind, [c / length for c in normal]))
+    return voxels
+
+
+# --- drawing ---------------------------------------------------------------------------
+
+BASE = {
+    "hull": HULL, "hull_dark": HULL_DARK, "turret": TURRET, "turret_dark": HULL_DARK,
+    "barrel": BARREL, "sight": SIGHT, "hazard": HAZARD, "exhaust": EXHAUST,
+    "wheel": WHEEL, "hub": HUB,
+}
+
+
+def colour(kind, f, phase):
+    if kind == "tread":
+        link = (f + phase * LINK) / LINK
+        return TREAD_LINK if (link % 1.0) < 0.35 else TREAD
+    return BASE[kind]
+
+
+def project(degrees, voxels):
+    """Which voxel each pixel shows at this facing, and its light: {(px, py): (index, lit)}."""
+    fx, fy = world_forward(degrees)
+    rx, ry = -fy, fx  # right of forward in world space
+    shown = {}
+    depth = {}
+    for index, (f, r, z, kind, (nf, nr, nz)) in enumerate(voxels):
         x, y = f * fx + r * rx, f * fy + r * ry
         sx = ANCHOR[0] + (x - y) * TILE_W / 2
-        sy = ANCHOR[1] + (x + y) * TILE_H / 2 - z
-        d = (x + y) * TILE_H / 2 + z  # towards the viewer and up = in front
-        for px in (int(sx), int(sx + 0.5)):
-            py = int(sy)
-            if 0 <= px < FRAME_W and 0 <= py < FRAME_H and d > depth[py][px]:
-                depth[py][px] = d
-                image[py][px] = (*color, 255)
+        sy = ANCHOR[1] + (x + y) * TILE_H / 2 - z * RISE
+        d = (x + y) * TILE_H / 2 + z * RISE  # towards the viewer and up = in front
+        wx, wy = nf * fx + nr * rx, nf * fy + nr * ry
+        lambert = max(0.0, wx * LIGHT[0] + wy * LIGHT[1] + nz * LIGHT[2])
+        lit = 2.0 if kind == "sight" else 0.5 + 0.7 * lambert
+        for px in (int(sx), int(sx) + 1):
+            for py in (int(sy), int(sy) + 1):
+                if 0 <= px < FRAME_W and 0 <= py < FRAME_H and d > depth.get((px, py), -1e9):
+                    depth[(px, py)] = d
+                    shown[(px, py)] = (index, lit)
+    return shown
 
-    def side_light(nf, nr):
-        # World normal of a side face; light from the top left of the screen (world -x),
-        # so faces towards +y (screen left-down) are lit, towards +x darker.
-        nx, ny = nf * fx + nr * rx, nf * fy + nr * ry
-        return 0.82 + 0.12 * ny - 0.12 * nx
 
-    for f0, f1, r0, r1, z0, z1, colour_at in boxes(phase):
-        fs, rs = frange(f0, f1, STEP), frange(r0, r1, STEP)
-        # top face
-        for f in fs:
-            for r in rs:
-                splat(f, r, z1, shade(colour_at(f, r, z1), 1.12))
-        # four sides, one pixel of height at a time
-        for z in range(z0, z1):
-            for f in fs:
-                splat(f, r0, z, shade(colour_at(f, r0, z), side_light(0, -1)))
-                splat(f, r1, z, shade(colour_at(f, r1, z), side_light(0, 1)))
-            for r in rs:
-                splat(f0, r, z, shade(colour_at(f0, r, z), side_light(-1, 0)))
-                splat(f1, r, z, shade(colour_at(f1, r, z), side_light(1, 0)))
+def render(shown, voxels, phase):
+    image = blank(FRAME_W, FRAME_H)
+    for (px, py), (index, lit) in shown.items():
+        f, _, _, kind, _ = voxels[index]
+        image[py][px] = (*shade(colour(kind, f, phase), lit), 255)
     return outlined(image)
 
 
@@ -145,14 +233,16 @@ def outlined(image):
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join("resource", "sprite", "units")
     os.makedirs(out, exist_ok=True)
+    voxels = voxelize()
     frames = []
-    for direction in range(DIRECTIONS):
-        frames.append(render(direction, 0.0))
+    for row in range(FACINGS):
+        shown = project(row * 360.0 / FACINGS, voxels)
+        frames.append(render(shown, voxels, 0.0))
         for frame in range(DRIVE_FRAMES):
-            frames.append(render(direction, frame / DRIVE_FRAMES))
+            frames.append(render(shown, voxels, frame / DRIVE_FRAMES))
     write_sprite(out, "battle_tank", frames, COLUMNS, anchor=ANCHOR,
                  clips={"idle": (0, 1, 0, True), "drive": (1, DRIVE_FRAMES, DRIVE_FPS, True)})
-    print(f"wrote battle_tank to {out}")
+    print(f"wrote battle_tank ({len(voxels)} surface voxels, {FACINGS} facings) to {out}")
 
 
 if __name__ == "__main__":

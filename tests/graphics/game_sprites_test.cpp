@@ -33,9 +33,10 @@ SpriteDefinition character() {
              SpriteClip{"run", 1, 6, 16.0f, true}}};
 }
 
-// 8 rows (facings) of 5 columns: parked, then a 4-frame drive cycle (moving treads).
-SpriteDefinition battle_tank() {
-    return {"battle_tank.png", 80, 64, 5, 8, {40.0f, 40.0f},
+// `rows` facings (row i = i * 360 / rows degrees from North, clockwise) of 5 columns:
+// parked, then a 4-frame drive cycle (moving treads).
+SpriteDefinition battle_tank(int rows = 36) {
+    return {"battle_tank.png", 96, 72, 5, rows, {48.0f, 46.0f},
             {SpriteClip{"idle", 0, 1, 0.0f, true}, SpriteClip{"drive", 1, 4, 8.0f, true}}};
 }
 
@@ -199,18 +200,50 @@ TEST(GameSprites, TheLastBuildingTypesFindTheirSpritesToo) {
     EXPECT_TRUE(sprites.building(BuildingType::TankFactory, 0.0f));
 }
 
-TEST(GameSprites, AParkedBattleTankUsesTheRowOfItsFacing) {
+TEST(GameSprites, AParkedBattleTankUsesTheRowNearestItsFacingAngle) {
+    // Given: a row every 10 degrees
+    SpriteLibrary library;
+    library.add(graphics::BattleTankSpriteName, battle_tank(), graphics::TextureId{});
+    const GameSprites sprites(std::move(library));
+
+    // When
+    const auto east = sprites.battle_tank(90.0f, CharacterState::Idle, 3.0f);
+    const auto just_under = sprites.battle_tank(94.0f, CharacterState::Idle, 3.0f);
+    const auto just_over = sprites.battle_tank(96.0f, CharacterState::Idle, 3.0f);
+
+    // Then: the parked column of rows 9, 9 and 10
+    ASSERT_TRUE(east && just_under && just_over);
+    EXPECT_EQ(cell_of(*east), std::make_pair(0, 9));
+    EXPECT_EQ(cell_of(*just_under), std::make_pair(0, 9));
+    EXPECT_EQ(cell_of(*just_over), std::make_pair(0, 10));
+}
+
+TEST(GameSprites, ABattleTankFacingJustLeftOfNorthWrapsToTheFirstRow) {
     // Given
     SpriteLibrary library;
     library.add(graphics::BattleTankSpriteName, battle_tank(), graphics::TextureId{});
     const GameSprites sprites(std::move(library));
 
     // When
-    const auto east = sprites.battle_tank(Direction::East, CharacterState::Idle, 3.0f);
+    const auto frame = sprites.battle_tank(356.0f, CharacterState::Idle, 0.0f);
 
-    // Then: row 2, the parked column
-    ASSERT_TRUE(east);
-    EXPECT_EQ(cell_of(*east), std::make_pair(0, 2));
+    // Then
+    ASSERT_TRUE(frame);
+    EXPECT_EQ(cell_of(*frame), std::make_pair(0, 0));
+}
+
+TEST(GameSprites, ABattleTankSheetWithFewerRowsSpreadsThemOverTheTurn) {
+    // Given: an older sheet, 8 facings (45 degrees apart)
+    SpriteLibrary library;
+    library.add(graphics::BattleTankSpriteName, battle_tank(8), graphics::TextureId{});
+    const GameSprites sprites(std::move(library));
+
+    // When
+    const auto frame = sprites.battle_tank(100.0f, CharacterState::Idle, 0.0f);
+
+    // Then: East, row 2
+    ASSERT_TRUE(frame);
+    EXPECT_EQ(cell_of(*frame), std::make_pair(0, 2));
 }
 
 TEST(GameSprites, AMovingBattleTankPlaysTheDriveCycle) {
@@ -220,11 +253,11 @@ TEST(GameSprites, AMovingBattleTankPlaysTheDriveCycle) {
     const GameSprites sprites(std::move(library));
 
     // When: 0.25 s at 8 fps is the third drive frame
-    const auto driving = sprites.battle_tank(Direction::South, CharacterState::Moving, 0.25f);
+    const auto driving = sprites.battle_tank(180.0f, CharacterState::Moving, 0.25f);
 
-    // Then: the cycle starts at column 1
+    // Then: the cycle starts at column 1, row 18 (South)
     ASSERT_TRUE(driving);
-    EXPECT_EQ(cell_of(*driving), std::make_pair(1 + 2, 4));
+    EXPECT_EQ(cell_of(*driving), std::make_pair(1 + 2, 18));
 }
 
 TEST(GameSprites, NoBattleTankSheetKeepsItsBox) {
@@ -232,7 +265,7 @@ TEST(GameSprites, NoBattleTankSheetKeepsItsBox) {
     const GameSprites sprites{SpriteLibrary{}};
 
     // When
-    const auto frame = sprites.battle_tank(Direction::North, CharacterState::Idle, 0.0f);
+    const auto frame = sprites.battle_tank(0.0f, CharacterState::Idle, 0.0f);
 
     // Then
     EXPECT_FALSE(frame);

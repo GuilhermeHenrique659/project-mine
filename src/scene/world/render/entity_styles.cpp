@@ -113,8 +113,7 @@ public:
         const auto* facing = registry.get<::world::Facing>(id);
         return {box,
                 context.sprites.battle_tank(
-                    graphics::compass_direction(
-                        facing != nullptr ? facing->degrees : ::world::Facing{}.degrees),
+                    facing != nullptr ? facing->degrees : ::world::Facing{}.degrees,
                     character->state, context.seconds),
                 std::nullopt};
     }

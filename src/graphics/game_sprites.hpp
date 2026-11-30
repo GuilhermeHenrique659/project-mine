@@ -22,8 +22,9 @@ namespace graphics {
 //                                            variant, picked per tile
 //   units/character                          one row per Direction (enum order),
 //                                            clips "idle", "walk", "run"
-//   units/battle_tank                        one row per Direction, clips "idle"
-//                                            (parked) and "drive" (while moving)
+//   units/battle_tank                        rows split the turn evenly from North,
+//                                            clockwise (36 = one per 10 degrees),
+//                                            clips "idle" (parked) and "drive" (moving)
 //
 // Names are resolved once, in the constructor; the lookups below only index arrays.
 class GameSprites {
@@ -45,7 +46,9 @@ public:
                                          ::world::CharacterState state, float seconds) const;
 
     // None without a battle tank sprite (it keeps its box). Moving or running = "drive".
-    std::optional<SpriteFrame> battle_tank(Direction facing,
+    // `facing_degrees` is the model's angle (world::Facing: 0 = North, clockwise); the
+    // sheet's rows split the turn evenly from North and the nearest row is used.
+    std::optional<SpriteFrame> battle_tank(float facing_degrees,
                                            ::world::CharacterState state, float seconds) const;
 
 private:
@@ -61,6 +64,7 @@ private:
     std::array<std::optional<ClipHandle>, CharacterStates> character_;
     std::optional<ClipHandle> tank_idle_;
     std::optional<ClipHandle> tank_drive_;
+    int tank_rows_ = 1;
 };
 
 // The sprite names GameSprites looks for: "buildings/electronic_factory", "environment/iron_ore".
