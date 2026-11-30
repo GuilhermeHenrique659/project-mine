@@ -39,3 +39,9 @@ Python 3 from MSYS2, stdlib only. Run from the project root. `resource/` is outs
   ```
   python tools/sprites/obj_to_sprite.py battle_tank "resource/model/t-90a(Elements_of_war).obj" --facings 72 --up z --forward=-y --fit 1.3 --groups DrawCall_1244,DrawCall_1245,DrawCall_1251,DrawCall_1252 --center-on DrawCall_1245 --texture-dir "resource/model/t-90a(bp_sp)/Users/123/Documents/3DReaperDX/Textures" --clip drive=0,1,0
   ```
+
+- **Forklift** (`resource/model/Forklift/Forklift_Obj/Forklift.obj`, Cinema 4D export, untextured: `Kd` colours only). Drawn for workers hauling (`Hauler`). 72 facings, 42x40 frame, no drive animation.
+
+  ```
+  python tools/sprites/obj_to_sprite.py forklift resource/model/Forklift/Forklift_Obj/Forklift.obj --facings 72 --up y --forward=-z --fit 0.8 --clip drive=0,1,0
+  ```

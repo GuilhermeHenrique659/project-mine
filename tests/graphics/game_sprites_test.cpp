@@ -272,3 +272,28 @@ TEST(GameSprites, NoBattleTankSheetKeepsItsBox) {
     // Then
     EXPECT_FALSE(frame);
 }
+
+TEST(GameSprites, AForkliftUsesTheRowNearestItsFacingAngle) {
+    // Given: a forklift sheet with a row every 10 degrees
+    SpriteLibrary library;
+    library.add(graphics::ForkliftSpriteName, battle_tank(), graphics::TextureId{});
+    const GameSprites sprites(std::move(library));
+
+    // When
+    const auto frame = sprites.forklift(96.0f, CharacterState::Idle, 0.0f);
+
+    // Then: row 10, parked column
+    ASSERT_TRUE(frame);
+    EXPECT_EQ(cell_of(*frame), std::make_pair(0, 10));
+}
+
+TEST(GameSprites, NoForkliftSheetHasNoForkliftFrame) {
+    // Given
+    const GameSprites sprites{SpriteLibrary{}};
+
+    // When
+    const auto frame = sprites.forklift(0.0f, CharacterState::Moving, 0.0f);
+
+    // Then
+    EXPECT_FALSE(frame);
+}

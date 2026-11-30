@@ -4,6 +4,7 @@
 
 #include "scene/world/core/components/character.hpp"
 #include "scene/world/core/components/facing.hpp"
+#include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/worker_report.hpp"
@@ -126,11 +127,27 @@ public:
 };
 
 // A worker looks like a character but shows the work it does ("Worker (Miner)"), and is
-// not drawn while at work inside its building.
+// not drawn while at work inside its building. A hauler drives a forklift (when the sheet
+// exists; else it stays a character).
 class WorkerStyle : public CharacterStyle {
 public:
     bool applies_to(const core::Registry& registry, core::EntityId id) const override {
         return registry.has<::world::Worker>(id) && registry.has<::world::Character>(id);
+    }
+
+    EntityLook look(const core::Registry& registry, core::EntityId id,
+                    const LookContext& context) const override {
+        EntityLook look = CharacterStyle::look(registry, id, context);
+        if (!registry.has<::world::Hauler>(id)) {
+            return look;
+        }
+        const auto* facing = registry.get<::world::Facing>(id);
+        if (auto forklift = context.sprites.forklift(
+                facing != nullptr ? facing->degrees : ::world::Facing{}.degrees,
+                registry.get<::world::Character>(id)->state, context.seconds)) {
+            look.sprite = forklift;
+        }
+        return look;
     }
 
     bool visible(const core::Registry& registry, core::EntityId id) const override {

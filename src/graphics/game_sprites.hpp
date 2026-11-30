@@ -25,6 +25,7 @@ namespace graphics {
 //   units/battle_tank                        rows split the turn evenly from North,
 //                                            clockwise (36 = one per 10 degrees),
 //                                            clips "idle" (parked) and "drive" (moving)
+//   units/forklift                           a hauling worker; same layout as the tank
 //
 // Names are resolved once, in the constructor; the lookups below only index arrays.
 class GameSprites {
@@ -50,8 +51,21 @@ public:
     // sheet's rows split the turn evenly from North and the nearest row is used.
     std::optional<SpriteFrame> battle_tank(float facing_degrees,
                                            ::world::CharacterState state, float seconds) const;
+    // A hauling worker's forklift, rows and clips as the battle tank. None without a sheet.
+    std::optional<SpriteFrame> forklift(float facing_degrees,
+                                        ::world::CharacterState state, float seconds) const;
 
 private:
+    // A sheet whose rows split the turn evenly from North: "idle" and "drive" (or idle).
+    struct FacingSheet {
+        std::optional<ClipHandle> idle;
+        std::optional<ClipHandle> drive;
+        int rows = 1;
+    };
+    FacingSheet facing_sheet(const std::string& name) const;
+    std::optional<SpriteFrame> facing_frame(const FacingSheet& sheet, float facing_degrees,
+                                            ::world::CharacterState state, float seconds) const;
+
     static constexpr std::size_t BuildingTypes =
         static_cast<std::size_t>(::world::LastBuildingType) + 1;
     static constexpr std::size_t TileTypes = static_cast<std::size_t>(::world::TileType::CrudeOil) + 1;
@@ -62,9 +76,8 @@ private:
     std::array<std::optional<ClipHandle>, BuildingTypes> buildings_;
     std::array<std::optional<ClipHandle>, TileTypes> tiles_;
     std::array<std::optional<ClipHandle>, CharacterStates> character_;
-    std::optional<ClipHandle> tank_idle_;
-    std::optional<ClipHandle> tank_drive_;
-    int tank_rows_ = 1;
+    FacingSheet tank_;
+    FacingSheet forklift_;
 };
 
 // The sprite names GameSprites looks for: "buildings/electronic_factory", "environment/iron_ore".
@@ -72,5 +85,6 @@ std::string building_sprite_name(::world::BuildingType type);
 std::string tile_sprite_name(::world::TileType type);
 inline constexpr const char* CharacterSpriteName = "units/character";
 inline constexpr const char* BattleTankSpriteName = "units/battle_tank";
+inline constexpr const char* ForkliftSpriteName = "units/forklift";
 
 } // namespace graphics

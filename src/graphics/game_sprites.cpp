@@ -71,13 +71,8 @@ GameSprites::GameSprites(SpriteLibrary library) : library_(std::move(library)) {
         tiles_[type] = idle_of(tile_sprite_name(static_cast<::world::TileType>(type)));
     }
 
-    if (const auto tank = library_.find(BattleTankSpriteName)) {
-        tank_idle_ = library_.clip(*tank, IdleClip);
-        tank_rows_ = std::max(1, library_.rows(*tank));
-        // Without a drive clip it glides parked.
-        tank_drive_ = library_.has_clip(*tank, DriveClip) ? library_.clip(*tank, DriveClip)
-                                                          : *tank_idle_;
-    }
+    tank_ = facing_sheet(BattleTankSpriteName);
+    forklift_ = facing_sheet(ForkliftSpriteName);
 
     const auto character = library_.find(CharacterSpriteName);
     if (!character) {
@@ -126,17 +121,41 @@ std::optional<SpriteFrame> GameSprites::character(Direction facing,
     return library_.frame(*clip, static_cast<int>(facing), seconds);
 }
 
-std::optional<SpriteFrame> GameSprites::battle_tank(float facing_degrees,
-                                                    ::world::CharacterState state,
-                                                    float seconds) const {
-    const auto& clip = state == ::world::CharacterState::Idle ? tank_idle_ : tank_drive_;
+GameSprites::FacingSheet GameSprites::facing_sheet(const std::string& name) const {
+    const auto sprite = library_.find(name);
+    if (!sprite) {
+        return {};
+    }
+    const ClipHandle idle = library_.clip(*sprite, IdleClip);
+    // Without a drive clip it glides parked.
+    return {idle, library_.has_clip(*sprite, DriveClip) ? library_.clip(*sprite, DriveClip) : idle,
+            std::max(1, library_.rows(*sprite))};
+}
+
+std::optional<SpriteFrame> GameSprites::facing_frame(const FacingSheet& sheet,
+                                                     float facing_degrees,
+                                                     ::world::CharacterState state,
+                                                     float seconds) const {
+    const auto& clip = state == ::world::CharacterState::Idle ? sheet.idle : sheet.drive;
     if (!clip) {
         return std::nullopt;
     }
     // Nearest row: rows split the turn evenly, row 0 facing North.
-    const int index = static_cast<int>(std::lround(facing_degrees * tank_rows_ / 360.0f));
-    const int row = (index % tank_rows_ + tank_rows_) % tank_rows_;
+    const int index = static_cast<int>(std::lround(facing_degrees * sheet.rows / 360.0f));
+    const int row = (index % sheet.rows + sheet.rows) % sheet.rows;
     return library_.frame(*clip, row, seconds);
+}
+
+std::optional<SpriteFrame> GameSprites::battle_tank(float facing_degrees,
+                                                    ::world::CharacterState state,
+                                                    float seconds) const {
+    return facing_frame(tank_, facing_degrees, state, seconds);
+}
+
+std::optional<SpriteFrame> GameSprites::forklift(float facing_degrees,
+                                                 ::world::CharacterState state,
+                                                 float seconds) const {
+    return facing_frame(forklift_, facing_degrees, state, seconds);
 }
 
 } // namespace graphics

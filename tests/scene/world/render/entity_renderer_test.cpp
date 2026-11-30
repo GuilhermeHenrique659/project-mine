@@ -17,6 +17,7 @@
 #include "scene/world/core/entities/character.hpp"
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/entities/worker.hpp"
+#include "scene/world/core/components/hauler.hpp"
 
 namespace {
 
@@ -117,6 +118,12 @@ protected:
         return {"character.png", 32, 48, 7, 8, {16.0f, 44.0f},
                 {graphics::SpriteClip{"idle", 0, 1, 0.0f, true},
                  graphics::SpriteClip{"walk", 1, 6, 10.0f, true}}};
+    }
+
+    // 36 facings of one 42x40 frame anchored at (21, 30).
+    static graphics::SpriteDefinition forklift() {
+        return {"forklift.png", 42, 40, 1, 36, {21.0f, 30.0f},
+                {graphics::SpriteClip{"idle", 0, 1, 0.0f, true}}};
     }
 };
 
@@ -394,4 +401,27 @@ TEST_F(EntityRendererTexture, AHeadquartersStillBeingBuiltStaysACube) {
     // Then
     EXPECT_TRUE(canvas.textures.empty());
     EXPECT_EQ(canvas.triangles.size(), TrianglesPerCube);
+}
+
+TEST_F(EntityRendererTexture, AHaulingWorkerIsDrawnAsAForkliftTurnedToItsFacing) {
+    // Given: the forklift sheet loads; a hauler facing east
+    const graphics::GameSprites sprites = sprites_with(graphics::ForkliftSpriteName, forklift());
+    core::Registry registry;
+    const core::EntityId id = world::spawn_worker(registry, "Worker", {0.0f, 0.0f});
+    registry.add(id, world::Hauler{});
+    registry.get<world::Facing>(id)->degrees = 90.0f;
+    const world::Camera camera;
+    const scene::world::EntityRenderer renderer(registry, camera, sprites);
+    FakeCanvas canvas;
+
+    // When
+    renderer.draw(canvas, Screen);
+
+    // Then: no cube, row 9 (east) of the forklift sheet
+    EXPECT_TRUE(canvas.triangles.empty());
+    ASSERT_EQ(canvas.textures.size(), 1u);
+    const DrawnTexture& drawn = canvas.textures.front();
+    ASSERT_TRUE(drawn.options.source);
+    EXPECT_FLOAT_EQ(drawn.options.source->y, 9.0f * 40.0f);
+    EXPECT_FLOAT_EQ(drawn.dest.x + 21.0f, Screen.width / 2.0f);
 }
