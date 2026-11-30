@@ -22,7 +22,8 @@ namespace world {
 //       .build();
 //
 // build() turns the facts into the Construction and its Blueprint: a SolidInventory (general
-// slots + one filtered section per input or fuel) or a LiquidInventory (tank()), a Producer + BuildingStatus when it
+// slots + one filtered section per solid input or fuel) and/or a LiquidInventory (tank(), plus a
+// filtered tank per liquid input or product), a Producer + BuildingStatus when it
 // produces, Staffing, PowerConsumer, Generator, Housing, Recruiter, Supply and
 // Health + TrainingTarget when given.
 class ConstructionBuilder {
@@ -44,7 +45,10 @@ public:
     ConstructionBuilder& needs_ore(ItemCategory category = ItemCategory::Solid);
     ConstructionBuilder& unique();
 
-    // What it consumes and makes. Each input gets its own filtered section of `slots`.
+    // What it consumes and makes. Each input gets its own filtered section of `slots` (a
+    // liquid: its own tank of `slots` * max_stack units). The first produces() is the
+    // recipe's output, later ones are byproducts of the same craft; a liquid product gets
+    // its own tank of InputSlots * max_stack units (solids go to the general slots).
     ConstructionBuilder& consumes(Item item, int count, std::size_t slots = InputSlots);
     ConstructionBuilder& produces(Item item, int count = 1);
     // Makes an entity of `archetype` (labelled `label`) per craft instead of an item.
@@ -79,6 +83,7 @@ private:
     std::optional<std::size_t> general_slots_;
     std::optional<int> tank_capacity_;
     std::vector<std::pair<std::size_t, ItemType>> sections_;
+    std::vector<std::pair<int, ItemType>> tanks_;
     std::optional<Recipe> recipe_;
     std::optional<int> workers_;
     std::optional<float> power_kw_;
@@ -89,6 +94,7 @@ private:
     std::optional<GeneratorSpec> generator_;
 
     Recipe& recipe();
+    void add_section(Item item, std::size_t slots);
 };
 
 } // namespace world

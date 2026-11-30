@@ -52,14 +52,29 @@ ConstructionBuilder& ConstructionBuilder::unique() {
 
 ConstructionBuilder& ConstructionBuilder::consumes(Item item, int count, std::size_t slots) {
     recipe().inputs.push_back({item, count});
-    sections_.emplace_back(slots, item.type);
+    add_section(item, slots);
     return *this;
 }
 
 ConstructionBuilder& ConstructionBuilder::produces(Item item, int count) {
-    recipe().output = item;
-    recipe().output_count = count;
+    if (!recipe().output) {
+        recipe().output = item;
+        recipe().output_count = count;
+    } else {
+        recipe().byproducts.push_back({item, count});
+    }
+    if (item.category == ItemCategory::Liquid) {
+        add_section(item, InputSlots);
+    }
     return *this;
+}
+
+void ConstructionBuilder::add_section(Item item, std::size_t slots) {
+    if (item.category == ItemCategory::Liquid) {
+        tanks_.emplace_back(static_cast<int>(slots) * item.max_stack, item.type);
+        return;
+    }
+    sections_.emplace_back(slots, item.type);
 }
 
 ConstructionBuilder& ConstructionBuilder::mines_ore() {
@@ -148,8 +163,12 @@ Construction ConstructionBuilder::build() const {
         }
         blueprint.with(inventory);
     }
-    if (tank_capacity_) {
-        blueprint.with(LiquidInventory{*tank_capacity_});
+    if (tank_capacity_ || !tanks_.empty()) {
+        LiquidInventory tanks{tank_capacity_.value_or(0)};
+        for (const auto& [capacity, liquid] : tanks_) {
+            tanks.append(capacity, liquid);
+        }
+        blueprint.with(tanks);
     }
     if (recipe_) {
         blueprint.with(Producer{*recipe_});

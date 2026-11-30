@@ -748,3 +748,76 @@ TEST(BuildingType, TankFactoryRoundTripsThroughItsSaveKey) {
     EXPECT_EQ(key, "TankFactory");
     EXPECT_EQ(parsed, world::BuildingType::TankFactory);
 }
+
+TEST(ConstructionCatalog, RefineryCosts300Steel100ToolsTakes1600WorkNeeds100WorkersOn500Kw) {
+    // Given / When
+    const world::Construction* refinery = world::find_construction(world::BuildingType::Refinery);
+
+    // Then
+    ASSERT_NE(refinery, nullptr);
+    EXPECT_EQ(refinery->name, "Refinery");
+    ASSERT_EQ(refinery->cost.size(), 2u);
+    EXPECT_EQ(refinery->cost[0].item, world::items::Steel);
+    EXPECT_EQ(refinery->cost[0].count, 300);
+    EXPECT_EQ(refinery->cost[1].item, world::items::Tool);
+    EXPECT_EQ(refinery->cost[1].count, 100);
+    EXPECT_FLOAT_EQ(refinery->effort, 1600.0f);
+    ASSERT_NE(refinery->blueprint.find<world::Staffing>(), nullptr);
+    EXPECT_EQ(refinery->blueprint.find<world::Staffing>()->needed, 100);
+    ASSERT_NE(refinery->blueprint.find<world::PowerConsumer>(), nullptr);
+    EXPECT_FLOAT_EQ(refinery->blueprint.find<world::PowerConsumer>()->demand_kw, 500.0f);
+}
+
+TEST(ConstructionCatalog, RefineryTurnsTenOilIntoPlasticFiveGasAndSulfurOncePerSecond) {
+    // Given / When
+    const world::Construction* refinery = world::find_construction(world::BuildingType::Refinery);
+    ASSERT_NE(refinery, nullptr);
+    const world::Recipe& recipe = refinery->blueprint.find<world::Producer>()->recipe;
+
+    // Then
+    ASSERT_EQ(recipe.inputs.size(), 1u);
+    EXPECT_EQ(recipe.inputs[0].item, world::items::Oil);
+    EXPECT_EQ(recipe.inputs[0].count, 10);
+    EXPECT_EQ(recipe.output, world::items::Plastic);
+    EXPECT_EQ(recipe.output_count, 1);
+    ASSERT_EQ(recipe.byproducts.size(), 2u);
+    EXPECT_EQ(recipe.byproducts[0].item, world::items::Gas);
+    EXPECT_EQ(recipe.byproducts[0].count, 5);
+    EXPECT_EQ(recipe.byproducts[1].item, world::items::Sulfur);
+    EXPECT_EQ(recipe.byproducts[1].count, 1);
+    EXPECT_FLOAT_EQ(recipe.rate, 1.0f);
+}
+
+TEST(ConstructionCatalog, RefineryHasAnOilTankAGasTankAndGeneralSlotsForPlasticAndSulfur) {
+    // Given
+    const world::Construction* refinery = world::find_construction(world::BuildingType::Refinery);
+    ASSERT_NE(refinery, nullptr);
+    world::LiquidInventory tanks = *refinery->blueprint.find<world::LiquidInventory>();
+    world::SolidInventory slots = *refinery->blueprint.find<world::SolidInventory>();
+
+    // When
+    const int oil_left = tanks.add(world::items::Oil, 1000);
+    const int gas_left = tanks.add(world::items::Gas, 1000);
+    const int diesel_left = tanks.add(world::items::Diesel, 10);
+    const int plastic_left = slots.add(world::items::Plastic, 600);
+    const int sulfur_left = slots.add(world::items::Sulfur, 600);
+
+    // Then: 500 units per tank, nothing for another liquid, 10 general slots for the solids
+    EXPECT_EQ(oil_left, 500);
+    EXPECT_EQ(gas_left, 500);
+    EXPECT_EQ(diesel_left, 10);
+    EXPECT_EQ(plastic_left, 0);
+    EXPECT_EQ(sulfur_left, 200);
+}
+
+TEST(BuildingType, RefineryRoundTripsThroughItsSaveKey) {
+    // Given
+    const std::string_view key = world::building_type_key(world::BuildingType::Refinery);
+
+    // When
+    const auto parsed = world::parse_building_type(key);
+
+    // Then
+    EXPECT_EQ(key, "Refinery");
+    EXPECT_EQ(parsed, world::BuildingType::Refinery);
+}

@@ -13,8 +13,9 @@ namespace world {
 inline constexpr float PipeThroughput = 50.0f;
 
 // Moves liquid through the pipes: each group carries up to PipeThroughput units/s from its
-// producers (members with a Producer, e.g. an oil pump) to its other members (e.g. a liquid
-// storage), taking turns among them so several producers and consumers share the flow.
+// producers (members with a Producer, e.g. an oil pump; only the liquids that are not their
+// own recipe inputs) to members that take them (a liquid storage takes anything, a producer
+// only its recipe's liquid inputs, e.g. a refinery takes oil), taking turns among them so several producers and consumers share the flow.
 // What a consumer refuses (full, or holding another liquid) stays in the producer. The
 // network is rebuilt on the first update and after any BuildingPlaced or BuildingCompleted.
 class PipeFlowSystem : public System {

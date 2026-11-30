@@ -135,7 +135,8 @@ TEST(WorkerType, WorkersOfTheToolAmmoAndWeaponFactoriesAreToolmakersMunitionersA
         {world::BuildingType::AmmoFactory, "Munitioner"},
         {world::BuildingType::WeaponFactory, "Gunsmith"},
         {world::BuildingType::EngineFactory, "Mechanic"},
-        {world::BuildingType::TankFactory, "Tank Assembler"}};
+        {world::BuildingType::TankFactory, "Tank Assembler"},
+        {world::BuildingType::Refinery, "Refiner"}};
     for (const auto& [building, label] : expected) {
         // Given
         Fixture f;

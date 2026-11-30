@@ -451,3 +451,32 @@ TEST(WorldSerializer, AnOilPumpKeepsTheOilInItsTankThroughASave) {
     ASSERT_NE(tank, nullptr);
     EXPECT_EQ(tank->count(world::items::Oil), 340);
 }
+
+TEST(WorldSerializer, ARefineryKeepsItsOilGasPlasticAndSulfurThroughASave) {
+    // Given
+    Fixture saved;
+    const core::EntityId id =
+        *saved.factory.spawn(saved.registry, world::BuildingArchetype, "Refinery");
+    world::make_building(saved.registry, id,
+                         *world::find_construction(world::BuildingType::Refinery), {30, 2});
+    saved.registry.get<world::LiquidInventory>(id)->add(world::items::Oil, 120);
+    saved.registry.get<world::LiquidInventory>(id)->add(world::items::Gas, 45);
+    saved.registry.get<world::SolidInventory>(id)->add(world::items::Plastic, 7);
+    saved.registry.get<world::SolidInventory>(id)->add(world::items::Sulfur, 3);
+    const auto records = saved.serializer.snapshot(saved.registry);
+
+    // When
+    Fixture loaded;
+    loaded.serializer.restore(loaded.registry, records);
+
+    // Then
+    const core::EntityId refinery = loaded.registry.entities().front().id;
+    const auto* tanks = loaded.registry.get<world::LiquidInventory>(refinery);
+    const auto* slots = loaded.registry.get<world::SolidInventory>(refinery);
+    ASSERT_NE(tanks, nullptr);
+    ASSERT_NE(slots, nullptr);
+    EXPECT_EQ(tanks->count(world::items::Oil), 120);
+    EXPECT_EQ(tanks->count(world::items::Gas), 45);
+    EXPECT_EQ(slots->count(world::items::Plastic), 7);
+    EXPECT_EQ(slots->count(world::items::Sulfur), 3);
+}

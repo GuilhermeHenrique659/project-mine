@@ -24,6 +24,40 @@ float crew_share(const Staffing* staffing, int present) {
     }
     return std::min(1.0f, static_cast<float>(present) / static_cast<float>(staffing->needed));
 }
+
+// A building's solid slots and liquid tanks seen as one inventory: each item goes to the
+// one of its category (none = refused).
+class BuildingInventory final : public Inventory {
+public:
+    BuildingInventory(SolidInventory* solid, LiquidInventory* liquid)
+        : solid_(solid), liquid_(liquid) {}
+
+    InventoryType type() const override { return solid_ ? InventoryType::Solid : InventoryType::Liquid; }
+    int add(Item item, int count) override {
+        Inventory* target = of(item);
+        return target ? target->add(item, count) : count;
+    }
+    int remove(Item item, int count) override {
+        Inventory* target = of(item);
+        return target ? target->remove(item, count) : 0;
+    }
+    int count(Item item) const override {
+        const Inventory* target = of(item);
+        return target ? target->count(item) : 0;
+    }
+    bool is_empty() const override {
+        return (!solid_ || solid_->is_empty()) && (!liquid_ || liquid_->is_empty());
+    }
+
+private:
+    Inventory* of(Item item) const {
+        if (item.category == ItemCategory::Liquid) return liquid_;
+        return solid_;
+    }
+
+    SolidInventory* solid_;
+    LiquidInventory* liquid_;
+};
 } // namespace
 
 std::optional<Item> item_from_tile(TileType type) {
@@ -57,15 +91,14 @@ void ProductionSystem::update(float delta_time) {
             if (registry_.has<ConstructionSite>(id) || !handles(producer.recipe)) {
                 return;
             }
-            Inventory* inventory = registry_.get<SolidInventory>(id);
-            if (inventory == nullptr) {
-                inventory = registry_.get<LiquidInventory>(id);
-            }
-            if (inventory == nullptr) {
+            SolidInventory* solid = registry_.get<SolidInventory>(id);
+            LiquidInventory* liquid = registry_.get<LiquidInventory>(id);
+            if (solid == nullptr && liquid == nullptr) {
                 return;
             }
+            BuildingInventory inventory{solid, liquid};
             const IdleReason reason =
-                run(id, building, producer, *inventory, present[id], delta_time);
+                run(id, building, producer, inventory, present[id], delta_time);
             if (BuildingStatus* status = registry_.get<BuildingStatus>(id)) {
                 status->state =
                     reason == IdleReason::None ? BuildingState::Working : BuildingState::Idle;

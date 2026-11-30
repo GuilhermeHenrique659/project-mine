@@ -1,5 +1,7 @@
 #include "scene/world/core/systems/item_production_system.hpp"
 
+#include <vector>
+
 namespace world {
 
 std::optional<Item> ItemProductionSystem::output_of(const Building& building,
@@ -16,20 +18,28 @@ IdleReason ItemProductionSystem::craft(const Building& building, Inventory& inve
     if (!has_inputs(inventory, recipe)) {
         return IdleReason::MissingInput;
     }
-    const Item output = *output_of(building, recipe);
+    std::vector<ItemStack> products{{*output_of(building, recipe), recipe.output_count}};
+    products.insert(products.end(), recipe.byproducts.begin(), recipe.byproducts.end());
     for (const ItemStack& input : recipe.inputs) {
         inventory.remove(input.item, input.count);
     }
-    const int left = inventory.add(output, recipe.output_count);
-    if (left == 0) {
-        return IdleReason::None;
+    std::vector<ItemStack> added;
+    for (const ItemStack& product : products) {
+        const int left = inventory.add(product.item, product.count);
+        added.push_back({product.item, product.count - left});
+        if (left == 0) {
+            continue;
+        }
+        // No room: undo the products that fit and the inputs.
+        for (const ItemStack& made : added) {
+            inventory.remove(made.item, made.count);
+        }
+        for (const ItemStack& input : recipe.inputs) {
+            inventory.add(input.item, input.count);
+        }
+        return IdleReason::OutputFull;
     }
-    // No room: undo the outputs that fit and the inputs.
-    inventory.remove(output, recipe.output_count - left);
-    for (const ItemStack& input : recipe.inputs) {
-        inventory.add(input.item, input.count);
-    }
-    return IdleReason::OutputFull;
+    return IdleReason::None;
 }
 
 } // namespace world

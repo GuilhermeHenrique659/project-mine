@@ -42,11 +42,19 @@ CharacterState parse_state(const std::string& text) {
 }
 
 constexpr std::string_view InventoryPrefix = "inventory.";
-// The content of a LiquidInventory: "<item key>:<amount>".
+// The content of a LiquidInventory's tank: "<item key>:<amount>", under "tank" for the first
+// tank and "tank.<index>" for the others.
 constexpr std::string_view TankField = "tank";
 
+std::string tank_field(std::size_t index) {
+    if (index == 0) {
+        return std::string(TankField);
+    }
+    return std::string(TankField) + "." + text::format(index);
+}
+
 // Save-file names of the item types: stable keys, not the names shown to the player.
-constexpr std::array<std::pair<ItemType, std::string_view>, 11> ItemKeys{{
+constexpr std::array<std::pair<ItemType, std::string_view>, 14> ItemKeys{{
     {ItemType::IronOre, "IronOre"},
     {ItemType::CopperOre, "CopperOre"},
     {ItemType::Coal, "Coal"},
@@ -58,6 +66,9 @@ constexpr std::array<std::pair<ItemType, std::string_view>, 11> ItemKeys{{
     {ItemType::Oil, "Oil"},
     {ItemType::Diesel, "Diesel"},
     {ItemType::Engine, "Engine"},
+    {ItemType::Gas, "Gas"},
+    {ItemType::Plastic, "Plastic"},
+    {ItemType::Sulfur, "Sulfur"},
 }};
 
 std::string_view item_key(ItemType type) {
@@ -271,10 +282,15 @@ void PlayerControlledCodec::read(core::Registry& registry, core::EntityId id,
 
 void InventoryCodec::write(const core::Registry& registry, core::EntityId id,
                            Fields& fields) const {
-    if (const LiquidInventory* tank = registry.get<LiquidInventory>(id); tank && tank->liquid()) {
-        const Item liquid = item_of(*tank->liquid());
-        fields[std::string(TankField)] =
-            std::string(item_key(liquid.type)) + ":" + text::format(tank->count(liquid));
+    if (const LiquidInventory* tanks = registry.get<LiquidInventory>(id)) {
+        for (std::size_t index = 0; index < tanks->tanks().size(); ++index) {
+            const Tank& tank = tanks->tanks()[index];
+            if (!tank.liquid || tank.amount == 0) {
+                continue;
+            }
+            fields[tank_field(index)] =
+                std::string(item_key(tank.liquid->type)) + ":" + text::format(tank.amount);
+        }
     }
     const SolidInventory* inventory = registry.get<SolidInventory>(id);
     if (inventory == nullptr) {
@@ -292,11 +308,13 @@ void InventoryCodec::write(const core::Registry& registry, core::EntityId id,
 
 void InventoryCodec::read(core::Registry& registry, core::EntityId id,
                           const Fields& fields) const {
-    if (LiquidInventory* tank = registry.get<LiquidInventory>(id)) {
-        const auto field = fields.find(std::string(TankField));
-        const auto stack = field == fields.end() ? std::nullopt : parse_amount(field->second);
-        if (stack) {
-            tank->add(stack->item, stack->count);
+    if (LiquidInventory* tanks = registry.get<LiquidInventory>(id)) {
+        for (std::size_t index = 0; index < tanks->tanks().size(); ++index) {
+            const auto field = fields.find(tank_field(index));
+            const auto stack = field == fields.end() ? std::nullopt : parse_amount(field->second);
+            if (stack) {
+                tanks->set_tank(index, stack);
+            }
         }
     }
     SolidInventory* inventory = registry.get<SolidInventory>(id);

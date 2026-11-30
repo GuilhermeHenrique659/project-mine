@@ -1,6 +1,7 @@
 ---
 name: tdd
 description: Test-driven development workflow for this C++/raylib game - write the failing GoogleTest first (red), implement the minimum to pass (green), then refactor. Use this skill whenever the user asks to create new code, add a feature, system, class, function or game rule, change how existing code behaves, or fix a bug, even if they never mention tests or TDD. Any request that results in new or changed behaviour in src/ goes through this skill before the first line of production code is written.
+model: sonnet
 ---
 
 # TDD: red, green, refactor
@@ -35,7 +36,7 @@ Then get to a real red in two moves:
 2. Build and run the test. It has to fail on its assertion, with a message that matches the behaviour that is missing.
 
 ```
-cmake --build build
+cmake --build build --target project-mine-tests
 build/project-mine-tests.exe --gtest_filter=Suite.Case
 ```
 
@@ -43,7 +44,7 @@ Read the failure. If the test passes at this point, it is not testing the new be
 
 ### 3. Green: minimum implementation
 
-Write the simplest production code that makes this test pass. Do not implement behaviours that have no test yet; they get their own cycle. Build and run the whole suite, not just the new test, so regressions show up now:
+Write the simplest production code that makes this test pass. Do not implement behaviours that have no test yet; they get their own cycle. Rebuild the test target and rerun the filtered test (plus its suite, `--gtest_filter=Suite.*`). Run the whole suite once, when the behaviour list is done (and before reporting), so regressions still show up:
 
 ```
 cmake --build build

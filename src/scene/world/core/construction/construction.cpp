@@ -29,6 +29,7 @@ std::string_view building_type_key(BuildingType type) {
         case BuildingType::Pipe: return "Pipe";
         case BuildingType::EngineFactory: return "EngineFactory";
         case BuildingType::TankFactory: return "TankFactory";
+        case BuildingType::Refinery: return "Refinery";
         case BuildingType::Headquarters: break;
     }
     return "Headquarters";
@@ -85,6 +86,9 @@ std::optional<BuildingType> parse_building_type(std::string_view key) {
     }
     if (key == building_type_key(BuildingType::TankFactory)) {
         return BuildingType::TankFactory;
+    }
+    if (key == building_type_key(BuildingType::Refinery)) {
+        return BuildingType::Refinery;
     }
     return std::nullopt;
 }
@@ -191,6 +195,15 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .consumes(items::Steel, 1).consumes(items::Tool, 1)
                  .produces(items::Engine).crafts_per_second(1.0f / 60.0f)
                  .storage(10).workers(50).power(300.0f)
+                 .build(),
+             ConstructionBuilder{"Refinery", "icon_refinery"}
+                 .type(BuildingType::Refinery).size(3, 3)
+                 .cost(items::Steel, 300).cost(items::Tool, 100).effort(1600.0f)
+                 .needs_headquarters()
+                 .consumes(items::Oil, 10)
+                 .produces(items::Plastic).produces(items::Gas, 5).produces(items::Sulfur)
+                 .crafts_per_second(1.0f)
+                 .storage(10).workers(100).power(500.0f)
                  .build(),
              ConstructionBuilder{"Smelter", "icon_smelter"}.build(),
              ConstructionBuilder{"Assembler", "icon_assembler"}.build(),

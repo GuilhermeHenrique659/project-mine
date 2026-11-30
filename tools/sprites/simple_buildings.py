@@ -190,6 +190,45 @@ def oil_pump():
     return frames, anchor
 
 
+def column(canvas, x, y, r, z0, z1, color, rng, bands=(96, 98, 108)):
+    """A distillation column: a tall tower ringed with dark catwalk bands, a cap on top."""
+    top, left, right = lit_faces(color)
+    rings = max(2, (z1 - z0) // 24)
+    band = lambda u, v: bands if (v * rings) % 1.0 < 0.08 else None
+    canvas.box(x - r, y - r, x + r, y + r, z0, z1, top,
+               panels(left, [], [], band, rng), panels(right, [], [], band, rng))
+    canvas.box(x - r * 0.6, y - r * 0.6, x + r * 0.6, y + r * 0.6, z1, z1 + 5, DARK_STEEL,
+               shade(DARK_STEEL, 0.85), shade(DARK_STEEL, 0.65))
+
+
+def refinery():
+    rng = random.Random(91)
+    image, canvas, anchor = frame_for(3, 150)
+    plinth(canvas, 3, rng, color=(96, 94, 90))
+    # back: flare stack with its flame, then the two columns
+    stack(canvas, -1.15, 1.1, 6, 132, (80, 76, 74), rng, cap=RED, r=0.12)
+    canvas.dot((-1.15, 1.1, 138), (255, 150, 40), 4)
+    canvas.dot((-1.15, 1.1, 141), (255, 230, 120), 2)
+    column(canvas, -0.75, -0.75, 0.32, 6, 120, (200, 202, 208), rng)
+    column(canvas, 0.1, -0.85, 0.26, 6, 96, (190, 192, 198), rng)
+    # pipe rack linking the columns to the process block
+    metal = (150, 150, 160)
+    canvas.box(-0.8, -0.2, 0.9, -0.05, 30, 36, metal, shade(metal, 0.85), shade(metal, 0.65))
+    # front left: low process block with lit windows
+    top, left, right = lit_faces((110, 104, 92))
+    canvas.box(-1.3, 0.1, -0.1, 1.3, 6, 34, top,
+               panels(left, [0.5], [], window_grid(AMBER, CYAN, 3, 1, 91), rng),
+               panels(right, [], [], door((60, 56, 50)), rng))
+    # front right: the gas sphere (stacked boxes) on legs
+    for leg in ((0.35, 0.35), (1.05, 0.35), (0.35, 1.05), (1.05, 1.05)):
+        canvas.line((leg[0], leg[1], 6), (leg[0], leg[1], 24), (70, 70, 76), 2)
+    gas = (150, 200, 230)
+    for z0, z1, r in ((20, 26, 0.28), (26, 34, 0.38), (34, 46, 0.42), (46, 54, 0.38), (54, 60, 0.28)):
+        top, left, right = lit_faces(gas)
+        canvas.box(0.7 - r, 0.7 - r, 0.7 + r, 0.7 + r, z0, z1, top, left, right)
+    return [image], anchor
+
+
 BUILDINGS = {
     "storage": storage((120, 100, 70), (150, 120, 80), 71),
     "liquid_storage": storage((170, 172, 180), (40, 40, 44), 72, liquid=True),
@@ -201,7 +240,7 @@ BUILDINGS = {
     "engine_factory": factory((96, 64, 56), AMBER, stacks=1, seed=86, tank=(70, 70, 78)),
     "tank_factory": factory((70, 80, 52), HAZARD, stacks=2, seed=87, tank=(90, 100, 64)),
     "house": house, "mine": mine, "coal_generator": coal_generator, "barracks": barracks,
-    "training_target": training_target, "pipe": pipe,
+    "training_target": training_target, "pipe": pipe, "refinery": refinery,
 }
 
 

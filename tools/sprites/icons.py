@@ -190,6 +190,23 @@ def battle_tank():
     return union(treads, hull, turret_, barrel)
 
 
+def refinery():
+    """Two distillation columns joined by a pipe, with a flare flame."""
+    tall = union(rect(6, 5, 13, 28), rect(5, 10, 14, 12), rect(5, 18, 14, 20))
+    short = union(rect(17, 11, 23, 28), rect(16, 16, 24, 18))
+    link = rect(13, 14, 17, 16)
+    flare = union(rect(26, 9, 28, 28), circle(27, 6, 2.5))
+    return union(tall, short, link, flare, rect(3, 27, 30, 30))
+
+
+def flask():
+    return union(circle(16, 21, 8), rect(13, 4, 19, 14))
+
+
+def pellets():
+    return union(circle(10, 12, 4), circle(20, 10, 4), circle(15, 20, 4), circle(23, 21, 4), circle(8, 23, 3.5))
+
+
 # --- catalogue ---------------------------------------------------------------
 
 ICONS = {
@@ -209,6 +226,7 @@ ICONS = {
     "icon_weapon_factory": (factory(), "6a5a8a"),
     "icon_engine_factory": (factory(), "8a4a3c"),
     "icon_tank_factory": (battle_tank(), "5a6a3c"),
+    "icon_refinery": (refinery(), "b8bcc4"),
     "icon_smelter": (factory(), "d06a30"),
     "icon_assembler": (gear(), "6a8ab0"),
     "icon_barracks": (house(), "5a7a40"),
@@ -232,6 +250,9 @@ ICONS = {
     "item_oil": (droplet(), "2a2a30"),
     "item_diesel": (droplet(), "d8b030"),
     "item_engine": (engine(), "8c463c"),
+    "item_gas": (droplet(), "96c8e6"),
+    "item_plastic": (pellets(), "ebebe1"),
+    "item_sulfur": (rocks(), "e6d732"),
     # title menu buttons
     "menu_new_game": (triangle_play(), "50c060"),
     "menu_load_game": (folder(), "d0a840"),

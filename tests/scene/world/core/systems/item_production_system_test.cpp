@@ -481,3 +481,54 @@ TEST(ItemProductionSystem, AnOilPumpWithAFullTankIsIdleForAFullOutput) {
     EXPECT_EQ(tank->count(world::items::Oil), tank->capacity());
     EXPECT_EQ(f.status(pump).reason, world::IdleReason::OutputFull);
 }
+
+namespace {
+
+// A finished, fully staffed catalog refinery on grass.
+core::EntityId staffed_refinery(Fixture& f) {
+    const world::Construction* refinery = world::find_construction(world::BuildingType::Refinery);
+    EXPECT_NE(refinery, nullptr);
+    const core::EntityId id = f.registry.create("Refinery");
+    world::make_building(f.registry, id, *refinery, {1, 1});
+    f.registry.remove<world::ConstructionSite>(id);
+    f.staff(id, refinery->blueprint.find<world::Staffing>()->needed);
+    return id;
+}
+
+} // namespace
+
+TEST(ItemProductionSystem, AStaffedRefineryTurnsTenOilIntoFiveGasOnePlasticAndOneSulfurPerSecond) {
+    // Given
+    Fixture f;
+    const core::EntityId id = staffed_refinery(f);
+    auto* tanks = f.registry.get<world::LiquidInventory>(id);
+    tanks->add(world::items::Oil, 25);
+
+    // When
+    f.system.update(1.0f);
+
+    // Then
+    const auto* slots = f.registry.get<world::SolidInventory>(id);
+    EXPECT_EQ(tanks->count(world::items::Oil), 15);
+    EXPECT_EQ(tanks->count(world::items::Gas), 5);
+    EXPECT_EQ(slots->count(world::items::Plastic), 1);
+    EXPECT_EQ(slots->count(world::items::Sulfur), 1);
+    EXPECT_EQ(f.status(id).state, world::BuildingState::Working);
+}
+
+TEST(ItemProductionSystem, ARefineryWithAFullGasTankStopsAndKeepsItsOil) {
+    // Given
+    Fixture f;
+    const core::EntityId id = staffed_refinery(f);
+    auto* tanks = f.registry.get<world::LiquidInventory>(id);
+    tanks->add(world::items::Oil, 20);
+    tanks->add(world::items::Gas, 500);
+
+    // When
+    f.system.update(1.0f);
+
+    // Then: nothing consumed, no solid made
+    EXPECT_EQ(tanks->count(world::items::Oil), 20);
+    EXPECT_EQ(f.registry.get<world::SolidInventory>(id)->count(world::items::Plastic), 0);
+    EXPECT_EQ(f.status(id).reason, world::IdleReason::OutputFull);
+}

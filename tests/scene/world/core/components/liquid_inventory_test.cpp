@@ -104,3 +104,26 @@ TEST(LiquidInventory, TransferMovesOnlyWhatTheDestinationTankHoldsRoomFor) {
     EXPECT_EQ(from.count(items::Diesel), 200);
     EXPECT_EQ(to.count(items::Diesel), 100);
 }
+
+TEST(LiquidInventory, AFilteredTankHoldsOnlyItsLiquidAndThatLiquidGoesNowhereElse) {
+    // Given: a 100 unit general tank plus a 50 unit tank for gas
+    LiquidInventory inventory{100};
+    inventory.append(50, ItemType::Gas);
+
+    // When
+    const int gas_left = inventory.add(items::Gas, 80);
+    const int oil_left = inventory.add(items::Oil, 30);
+
+    // Then: gas fills only its tank, oil takes the general one
+    EXPECT_EQ(gas_left, 30);
+    EXPECT_EQ(oil_left, 0);
+    EXPECT_EQ(inventory.count(items::Gas), 50);
+    EXPECT_EQ(inventory.count(items::Oil), 30);
+}
+
+TEST(ItemCategory, GasIsALiquidAndPlasticAndSulfurAreSolid) {
+    // Given / When / Then
+    EXPECT_EQ(items::Gas.category, ItemCategory::Liquid);
+    EXPECT_EQ(items::Plastic.category, ItemCategory::Solid);
+    EXPECT_EQ(items::Sulfur.category, ItemCategory::Solid);
+}

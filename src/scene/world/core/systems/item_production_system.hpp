@@ -10,7 +10,7 @@ namespace world {
 
 // Production into the building's inventory (see ProductionSystem for the shared loop): the
 // recipes without a UnitOutput. Each craft consumes every input stack and adds
-// output_count of the output, all or nothing (MissingInput / OutputFull). A recipe without
+// output_count of the output plus every byproduct, all or nothing (MissingInput / OutputFull). A recipe without
 // an output makes the ore under the building (NoResource off ore). The registry and
 // terrain must outlive it.
 class ItemProductionSystem : public ProductionSystem {
