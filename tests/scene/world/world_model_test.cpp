@@ -25,6 +25,7 @@
 
 #include <cmath>
 #include <optional>
+#include <set>
 #include <string>
 
 namespace {
@@ -266,6 +267,32 @@ TEST(WorldModel, ANewGameFoundsTheAiBasesWithTheirWorkersFarFromThePlayer) {
             EXPECT_GT(std::hypot(building->tile.x, building->tile.y), ::world::StartingAreaRadius);
         }
     }
+}
+
+TEST(WorldModel, EachAiBaseBuildsAnIronMineOfItsOwnWithinAMinute) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", 0, 1}, AlwaysHit);
+
+    // When: one minute of play
+    for (int second = 0; second < 60; ++second) {
+        model.update(1.0f);
+    }
+
+    // Then: a finished mine on iron ore for every AI faction
+    const core::Registry& registry = model.registry();
+    std::set<std::uint16_t> with_mine;
+    for (const core::Entity& entity : registry.entities()) {
+        const auto* building = registry.get<::world::Building>(entity.id);
+        const ::world::FactionId faction = ::world::owner_of(registry, entity.id);
+        if (building != nullptr && building->type == ::world::BuildingType::Mine &&
+            !registry.has<::world::ConstructionSite>(entity.id) && faction != ::world::PlayerFaction &&
+            model.terrain().tile_at(building->tile) == ::world::TileType::IronOre) {
+            with_mine.insert(static_cast<std::uint16_t>(faction));
+        }
+    }
+    EXPECT_EQ(with_mine.size(), static_cast<std::size_t>(::world::AiBaseCount));
 }
 
 TEST(WorldModel, ALoadedGameKeepsItsAiBasesAndFoundsNoNewOnes) {

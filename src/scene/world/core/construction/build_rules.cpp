@@ -45,9 +45,8 @@ BuildResult check_unlocked(const core::Registry& registry, const Construction& c
     return BuildResult::Ok;
 }
 
-BuildResult can_build(const core::Registry& registry, const Construction& construction,
-                      TileCoord tile, const Terrain& terrain, FactionId faction,
-                      const SolidInventory* payer) {
+BuildResult can_place(const core::Registry& registry, const Construction& construction,
+                      TileCoord tile, const Terrain& terrain, FactionId faction) {
     const BuildResult unlocked = check_unlocked(registry, construction, faction);
     if (unlocked != BuildResult::Ok) {
         return unlocked;
@@ -61,10 +60,17 @@ BuildResult can_build(const core::Registry& registry, const Construction& constr
             return result;
         }
     }
-    if (!can_pay(construction.cost, payer)) {
-        return BuildResult::NotEnoughResources;
-    }
     return BuildResult::Ok;
+}
+
+BuildResult can_build(const core::Registry& registry, const Construction& construction,
+                      TileCoord tile, const Terrain& terrain, FactionId faction,
+                      const SolidInventory* payer) {
+    const BuildResult placed = can_place(registry, construction, tile, terrain, faction);
+    if (placed != BuildResult::Ok) {
+        return placed;
+    }
+    return can_pay(construction.cost, payer) ? BuildResult::Ok : BuildResult::NotEnoughResources;
 }
 
 BuildResult build(core::Registry& registry, const EntityFactory& factory,

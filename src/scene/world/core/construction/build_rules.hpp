@@ -16,9 +16,14 @@ namespace world {
 BuildResult check_unlocked(const core::Registry& registry, const Construction& construction,
                            FactionId faction);
 
-// Every rule, for `faction` placing `construction` on `tile` paid from `payer` (null = pays
-// nothing, so only an empty cost passes), in order: check_unlocked(), TileBlocked, the
-// check_site() of each of its rules, NotEnoughResources.
+// Every rule but the cost, for `faction` placing `construction` on `tile`, in order:
+// check_unlocked(), TileBlocked, the check_site() of each of its rules. Where it could stand
+// once paid for (the AI looks for sites with it).
+BuildResult can_place(const core::Registry& registry, const Construction& construction,
+                      TileCoord tile, const Terrain& terrain, FactionId faction);
+
+// can_place(), then NotEnoughResources when `payer` (null = pays nothing, so only an empty
+// cost passes) lacks part of the cost.
 BuildResult can_build(const core::Registry& registry, const Construction& construction,
                       TileCoord tile, const Terrain& terrain, FactionId faction,
                       const SolidInventory* payer);

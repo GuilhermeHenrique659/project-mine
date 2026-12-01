@@ -1,0 +1,136 @@
+#include <gtest/gtest.h>
+
+#include <optional>
+
+#include "core/registry.hpp"
+#include "scene/world/core/ai/ai_economy.hpp"
+#include "scene/world/core/components/ai_commander.hpp"
+#include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/solid_inventory.hpp"
+#include "scene/world/core/construction/build_rules.hpp"
+#include "scene/world/core/construction/construction.hpp"
+#include "scene/world/core/faction.hpp"
+#include "scene/world/core/occupancy.hpp"
+#include "scene/world/core/terrain/terrain.hpp"
+
+namespace {
+
+constexpr world::FactionId Rival{2};
+
+// A rival base: its headquarters on (-2, -2) (5x5 around the spawn clearing), so its mines
+// may be placed.
+struct Base {
+    core::Registry registry;
+    world::Terrain terrain{7};
+
+    Base() {
+        world::track_buildings(registry);
+        const core::EntityId hq = registry.create("Headquarters");
+        registry.add(hq, world::Building{world::BuildingType::Headquarters, {-2, -2}, {5, 5}});
+        world::set_owner(registry, hq, Rival);
+    }
+
+    const world::Construction& mine() const { return *world::find_construction(world::BuildingType::Mine); }
+
+    core::EntityId holder(world::FactionId faction, int iron_ore, bool commander = false) {
+        const core::EntityId id = registry.create(commander ? "Commander" : "Building");
+        registry.add(id, world::SolidInventory{10});
+        registry.get<world::SolidInventory>(id)->add(world::items::IronOre, iron_ore);
+        world::set_owner(registry, id, faction);
+        if (commander) {
+            registry.add(id, world::AiCommander{});
+        } else {
+            registry.add(id, world::Building{world::BuildingType::Mine, {40, 40}, {2, 2}});
+        }
+        return id;
+    }
+};
+
+bool on_iron(const world::Terrain& terrain, world::TileCoord tile) {
+    return terrain.tile_at(tile) == world::TileType::IronOre;
+}
+
+} // namespace
+
+TEST(NearestSite, IsAPlaceableTileOfTheWantedOre) {
+    // Given
+    Base base;
+
+    // When
+    const auto site = world::nearest_site(base.registry, base.terrain, base.mine(), Rival, {0, 0}, 64,
+                                          [&](world::TileCoord tile) { return on_iron(base.terrain, tile); });
+
+    // Then
+    ASSERT_TRUE(site.has_value());
+    EXPECT_TRUE(on_iron(base.terrain, *site));
+    EXPECT_EQ(world::can_place(base.registry, base.mine(), *site, base.terrain, Rival), world::BuildResult::Ok);
+}
+
+TEST(NearestSite, SkipsASpotAlreadyTaken) {
+    // Given: a building on the nearest iron site
+    Base base;
+    const auto iron = [&](world::TileCoord tile) { return on_iron(base.terrain, tile); };
+    const auto first = world::nearest_site(base.registry, base.terrain, base.mine(), Rival, {0, 0}, 64, iron);
+    ASSERT_TRUE(first.has_value());
+    const core::EntityId taken = base.registry.create("Mine");
+    base.registry.add(taken, world::Building{world::BuildingType::Mine, *first, {2, 2}});
+
+    // When
+    const auto second = world::nearest_site(base.registry, base.terrain, base.mine(), Rival, {0, 0}, 64, iron);
+
+    // Then
+    ASSERT_TRUE(second.has_value());
+    EXPECT_NE(*second, *first);
+    EXPECT_TRUE(on_iron(base.terrain, *second));
+}
+
+TEST(NearestSite, NothingWithinTheRadiusGivesNoSite) {
+    // Given: the spawn clearing has no ore within 3 tiles
+    Base base;
+
+    // When
+    const auto site = world::nearest_site(base.registry, base.terrain, base.mine(), Rival, {0, 0}, 3);
+
+    // Then
+    EXPECT_FALSE(site.has_value());
+}
+
+TEST(AiPayer, TheCommanderPaysWhenItHoldsTheWholeCost) {
+    // Given
+    Base base;
+    const core::EntityId commander = base.holder(Rival, 100, true);
+    base.holder(Rival, 500);
+
+    // When
+    const core::EntityId payer = world::ai_payer(base.registry, Rival, base.mine().cost);
+
+    // Then
+    EXPECT_EQ(payer, commander);
+}
+
+TEST(AiPayer, OtherwiseABuildingOfItsOwnFactionHoldingTheWholeCostPays) {
+    // Given: a short commander, another faction's rich building and its own rich mine
+    Base base;
+    base.holder(Rival, 99, true);
+    base.holder(world::PlayerFaction, 500);
+    const core::EntityId own = base.holder(Rival, 100);
+
+    // When
+    const core::EntityId payer = world::ai_payer(base.registry, Rival, base.mine().cost);
+
+    // Then
+    EXPECT_EQ(payer, own);
+}
+
+TEST(AiPayer, NobodyPaysWhenNoInventoryOfTheFactionHoldsTheWholeCost) {
+    // Given: 99 + 99, never 100 in one place
+    Base base;
+    base.holder(Rival, 99, true);
+    base.holder(Rival, 99);
+
+    // When
+    const core::EntityId payer = world::ai_payer(base.registry, Rival, base.mine().cost);
+
+    // Then
+    EXPECT_EQ(payer, 0u);
+}

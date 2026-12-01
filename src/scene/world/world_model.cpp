@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "scene/world/core/ai/ai_bases.hpp"
+#include "scene/world/core/ai/ai_system.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/components/builder.hpp"
 #include "scene/world/core/components/building.hpp"
@@ -93,6 +94,9 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     // Workers spawn with the headquarters and take free construction sites, then follow
     // the route to them.
     systems_.push_back(std::make_unique<::world::WorkerSystem>(registry_, bus_, factory_, terrain_));
+    // The AI decides on this tick's routes and workers; its requests are applied at once by
+    // their systems' subscribers, like the player's queued ones.
+    systems_.push_back(std::make_unique<::world::AiSystem>(registry_, bus_, terrain_, routes_));
     systems_.push_back(std::make_unique<::world::RecruitSystem>(registry_, bus_, factory_, terrain_));
     // Switches what a factory makes before production runs this tick.
     systems_.push_back(std::make_unique<::world::ProductionMethodSystem>(registry_, bus_));
