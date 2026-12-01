@@ -21,7 +21,10 @@ namespace scene::world {
 // Clicking a filled slot moves that whole stack to the other inventory (as much as fits,
 // through WorldModel::request_transfer()); the red X closes it. A building that recruits
 // (a barracks) shows a "Recruit" button under its inventory: one soldier per click
-// (WorldModel::request_recruit()). Visible while a transfer
+// (WorldModel::request_recruit()). A building with production methods (the Vehicle
+// Factory) shows a "Production" section with one button per method: the selected one
+// highlighted, a method not available yet disabled and marked "(soon)"; clicking another
+// asks for it (WorldModel::request_production_method()). Visible while a transfer
 // is open and the game is not paused. It reads the mouse itself in update(), using the
 // bounds of the last layout. The model must outlive it.
 class BuildingPanel : public Renderer {
@@ -44,6 +47,11 @@ public:
     ui::Rect recruit_bounds() const;
     // Whether the current building recruits soldiers (the Recruit button is shown).
     bool recruit_visible() const;
+    // The current building's production methods (0 = no Production section), the bounds of
+    // one's button (empty when out of range) and the button itself (index < method_count()).
+    std::size_t method_count() const;
+    ui::Rect method_bounds(std::size_t index) const;
+    const ui::Button& method_button(std::size_t index) const;
 
 private:
     // Moves the stack in `slot` of `from` to `to`; nothing when the slot is empty.
@@ -51,12 +59,15 @@ private:
     // The grid of the current target, recreated when the target changes.
     InventoryGrid& building_grid() const;
     // Brings the widget tree up to date with the current target: it is built once per
-    // building (and again only when its number of detail lines changes); every other frame
-    // just updates the texts and shows or hides the grid, details and Recruit button.
+    // building (and again only when its number of detail lines or methods changes); every
+    // other frame just updates the texts and shows or hides the grid, details, methods and
+    // Recruit button.
     void sync_tree() const;
     // A tree with `detail_lines` empty detail labels. It points at building_grid_, so
     // building_grid() drops it whenever it replaces that grid.
-    std::unique_ptr<ui::Box> build_tree(std::size_t detail_lines) const;
+    std::unique_ptr<ui::Box> build_tree(std::size_t detail_lines, std::size_t methods) const;
+    // Brings each method button's text, style and enabled state up to date.
+    void sync_methods() const;
 
     WorldModel& model_;
     std::shared_ptr<const input::Pointer> pointer_;
@@ -72,6 +83,8 @@ private:
     mutable std::vector<ui::Label*> detail_labels_;
     mutable ui::Widget* details_ = nullptr;
     mutable ui::Widget* recruit_row_ = nullptr;
+    mutable ui::Widget* methods_section_ = nullptr;
+    mutable std::vector<ui::Button*> method_buttons_;
     // Shows four rows of the building's grid at most (a storage scrolls).
     mutable ui::ScrollBox* building_view_ = nullptr;
 };

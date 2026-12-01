@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 #include "core/entity.hpp"
 #include "scene/world/core/construction/construction.hpp"
 #include "scene/world/core/isometric.hpp"
@@ -22,6 +24,13 @@ struct BuildingPlaced {
 // building (a building with no effort is finished at once and publishes nothing).
 struct BuildingCompleted {
     core::EntityId entity = 0;
+};
+
+// The player sets a building to make its production method `method` (an index into its
+// ProductionMethods). The ProductionMethodSystem applies it when the method is available.
+struct ProductionMethodRequested {
+    core::EntityId building = 0;
+    std::size_t method = 0;
 };
 
 } // namespace world

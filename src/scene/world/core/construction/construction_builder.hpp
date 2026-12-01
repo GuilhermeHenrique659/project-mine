@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "scene/world/core/components/power.hpp"
+#include "scene/world/core/components/production_methods.hpp"
 #include "scene/world/core/construction/construction.hpp"
 
 namespace world {
@@ -56,6 +57,11 @@ public:
     // Produces the ore under the building (a mine).
     ConstructionBuilder& mines_ore();
     ConstructionBuilder& crafts_per_second(float rate);
+    // Names the recipe given so far as a production method the player can select
+    // (ProductionMethods); the first method is the one a new building makes.
+    ConstructionBuilder& method(std::string name);
+    // Lists a method that is not available yet (no recipe, cannot be selected).
+    ConstructionBuilder& planned_method(std::string name);
 
     // What it runs on.
     ConstructionBuilder& storage(std::size_t general_slots);
@@ -88,6 +94,7 @@ private:
     std::vector<std::pair<std::size_t, ItemType>> sections_;
     std::vector<std::pair<int, ItemType>> tanks_;
     std::optional<Recipe> recipe_;
+    std::vector<ProductionMethod> methods_;
     std::optional<int> workers_;
     std::optional<float> power_kw_;
     std::optional<int> houses_;

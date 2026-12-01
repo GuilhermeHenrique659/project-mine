@@ -23,6 +23,7 @@
 #include "scene/world/core/systems/pipe_flow_system.hpp"
 #include "scene/world/core/systems/item_production_system.hpp"
 #include "scene/world/core/systems/unit_production_system.hpp"
+#include "scene/world/core/systems/production_method_system.hpp"
 #include "scene/world/core/systems/recruit_system.hpp"
 #include "scene/world/core/systems/shoot_system.hpp"
 #include "scene/world/core/events/combat_events.hpp"
@@ -85,6 +86,8 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     // the route to them.
     systems_.push_back(std::make_unique<::world::WorkerSystem>(registry_, bus_, factory_, terrain_));
     systems_.push_back(std::make_unique<::world::RecruitSystem>(registry_, bus_, factory_, terrain_));
+    // Switches what a factory makes before production runs this tick.
+    systems_.push_back(std::make_unique<::world::ProductionMethodSystem>(registry_, bus_));
     systems_.push_back(std::make_unique<::world::ShootSystem>(registry_, bus_, std::move(roll)));
     // Move orders give the soldiers a path of their own, walked like a route.
     systems_.push_back(std::make_unique<::world::MoveOrderSystem>(registry_, bus_, terrain_));
@@ -242,6 +245,10 @@ void WorldModel::request_workers(core::EntityId building, int count) {
 
 void WorldModel::request_recruit(core::EntityId building) {
     enqueue(::world::SoldierRecruitRequested{building});
+}
+
+void WorldModel::request_production_method(core::EntityId building, std::size_t method) {
+    enqueue(::world::ProductionMethodRequested{building, method});
 }
 
 void WorldModel::request_haulers(::world::RouteKey route, ::world::HaulMode mode, int count) {

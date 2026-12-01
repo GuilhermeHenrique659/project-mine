@@ -12,6 +12,7 @@ The world code is built so that the common additions are one new piece in one kn
 |---|---|---|
 | A new building (or change its numbers) | Follow the `new-building` skill | world-logic.md, Construction |
 | A new building feature (power, storage, recruiting...) | A component + a `.with()` on the catalog entry; `Construction` and `make_building()` do not change | world-logic.md, Construction |
+| A new production method (another vehicle at the Vehicle Factory) | Its recipe + `.method(name)` on the catalog entry (or turn a `.planned_method(name)` into one); the panel, `ProductionMethodSystem` and the save do not change | world-logic.md, Construction |
 | A new placement condition | A `BuildRule` subclass (`construction/build_rule.hpp`) | world-logic.md |
 | A new production building's worker type | A `WorkerType` value, `to_string()`, a case in `type_at()` (`worker_type.cpp`) | world-logic.md |
 | A new saved component | One codec, listed in `make_world_serializer()` (`save/`) | world-logic.md, persistence.md |

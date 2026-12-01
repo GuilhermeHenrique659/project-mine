@@ -17,24 +17,24 @@
 
 namespace {
 
-// A finished, fully staffed Tank Factory on (1, 1) holding the parts of `tanks` tanks, run
+// A finished, fully staffed Vehicle Factory on (1, 1) holding the parts of `tanks` tanks, run
 // by a production system that can spawn entities.
-struct TankFactoryFixture {
+struct VehicleFactoryFixture {
     core::Registry registry;
     world::Terrain terrain{7};
     world::EntityFactory factory = world::make_entity_factory();
     world::UnitProductionSystem spawning{registry, terrain, factory};
     core::EntityId id = 0;
 
-    explicit TankFactoryFixture(int tanks, bool walled_in = false) {
+    explicit VehicleFactoryFixture(int tanks, bool walled_in = false) {
         world::track_buildings(registry);
         if (walled_in) {
             // A wall over every tile the factory could spawn on; the factory sits inside it.
             const core::EntityId wall = registry.create("Wall");
             registry.add(wall, world::Building{world::BuildingType::Storage, {-9, -9}, {21, 21}});
         }
-        const world::Construction& entry = *world::find_construction(world::BuildingType::TankFactory);
-        id = registry.create("Tank Factory");
+        const world::Construction& entry = *world::find_construction(world::BuildingType::VehicleFactory);
+        id = registry.create("Vehicle Factory");
         world::make_building(registry, id, entry, {1, 1});
         registry.remove<world::ConstructionSite>(id);
         staff(id, entry.blueprint.find<world::Staffing>()->needed);
@@ -79,9 +79,9 @@ struct TankFactoryFixture {
 
 } // namespace
 
-TEST(UnitProductionSystem, AStaffedTankFactoryRollsOutABattleTankBesideItAfterTwoMinutes) {
+TEST(UnitProductionSystem, AStaffedVehicleFactoryRollsOutABattleTankBesideItAfterTwoMinutes) {
     // Given
-    TankFactoryFixture f(1);
+    VehicleFactoryFixture f(1);
 
     // When: 119 s is not quite a tank, 120 s is
     f.run(119);
@@ -105,9 +105,9 @@ TEST(UnitProductionSystem, AStaffedTankFactoryRollsOutABattleTankBesideItAfterTw
     EXPECT_EQ(f.count(f.id, world::items::Tool), 0);
 }
 
-TEST(UnitProductionSystem, ATankFactoryWithNoFreeTileAroundItStopsAndKeepsItsParts) {
+TEST(UnitProductionSystem, AVehicleFactoryWithNoFreeTileAroundItStopsAndKeepsItsParts) {
     // Given
-    TankFactoryFixture f(1, true);
+    VehicleFactoryFixture f(1, true);
 
     // When
     f.run(240);
@@ -118,9 +118,9 @@ TEST(UnitProductionSystem, ATankFactoryWithNoFreeTileAroundItStopsAndKeepsItsPar
     EXPECT_EQ(f.registry.get<world::BuildingStatus>(f.id)->reason, world::IdleReason::OutputFull);
 }
 
-TEST(UnitProductionSystem, ATankFactoryMissingAPartMakesNoTank) {
+TEST(UnitProductionSystem, AVehicleFactoryMissingAPartMakesNoTank) {
     // Given
-    TankFactoryFixture f(1);
+    VehicleFactoryFixture f(1);
     f.registry.get<world::SolidInventory>(f.id)->remove(world::items::Weapon, 1);
 
     // When

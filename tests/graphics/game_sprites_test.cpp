@@ -190,7 +190,7 @@ TEST(GameSprites, TheLastBuildingTypesFindTheirSpritesToo) {
     // Given
     SpriteLibrary library;
     library.add("buildings/engine_factory", headquarters(), graphics::TextureId{});
-    library.add("buildings/tank_factory", headquarters(), graphics::TextureId{});
+    library.add("buildings/vehicle_factory", headquarters(), graphics::TextureId{});
     library.add("buildings/refinery", headquarters(), graphics::TextureId{});
 
     // When
@@ -198,7 +198,7 @@ TEST(GameSprites, TheLastBuildingTypesFindTheirSpritesToo) {
 
     // Then
     EXPECT_TRUE(sprites.building(BuildingType::EngineFactory, 0.0f));
-    EXPECT_TRUE(sprites.building(BuildingType::TankFactory, 0.0f));
+    EXPECT_TRUE(sprites.building(BuildingType::VehicleFactory, 0.0f));
     EXPECT_TRUE(sprites.building(BuildingType::Refinery, 0.0f));
 }
 

@@ -231,7 +231,7 @@ ICONS = {
     "icon_ammo_factory": (factory(), "b05050"),
     "icon_weapon_factory": (factory(), "6a5a8a"),
     "icon_engine_factory": (factory(), "8a4a3c"),
-    "icon_tank_factory": (battle_tank(), "5a6a3c"),
+    "icon_vehicle_factory": (battle_tank(), "5a6a3c"),
     "icon_refinery": (refinery(), "b8bcc4"),
     "icon_smelter": (factory(), "d06a30"),
     "icon_assembler": (gear(), "6a8ab0"),

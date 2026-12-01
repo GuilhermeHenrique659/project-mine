@@ -4,6 +4,8 @@
 
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/military.hpp"
+#include "scene/world/core/components/production_methods.hpp"
+#include "ui/grid.hpp"
 #include "scene/world/render/building_details.hpp"
 #include "scene/world/render/entity_name.hpp"
 #include "ui/theme.hpp"
@@ -20,6 +22,8 @@ constexpr int DetailFontSize = 16;
 constexpr float DetailGap = 4.0f;
 // Rows of a building's inventory shown at once; a bigger one (a storage) scrolls.
 constexpr std::size_t BuildingVisibleRows = 4;
+// Production method buttons per row.
+constexpr std::size_t MethodColumns = 2;
 
 ui::Rect slot_or_empty(const InventoryGrid& grid, std::size_t index) {
     const auto& slots = grid.slot_bounds();
@@ -42,6 +46,22 @@ BuildingPanel::BuildingPanel(WorldModel& model, std::shared_ptr<const input::Poi
 
 bool BuildingPanel::recruit_visible() const {
     return model_.registry().has<::world::Recruiter>(model_.transfer_target());
+}
+
+std::size_t BuildingPanel::method_count() const {
+    const auto* methods = model_.registry().get<::world::ProductionMethods>(model_.transfer_target());
+    return methods != nullptr ? methods->methods.size() : 0;
+}
+
+ui::Rect BuildingPanel::method_bounds(std::size_t index) const {
+    if (index >= method_count() || index >= method_buttons_.size()) {
+        return {};
+    }
+    return method_buttons_[index]->bounds();
+}
+
+const ui::Button& BuildingPanel::method_button(std::size_t index) const {
+    return *method_buttons_.at(index);
 }
 
 bool BuildingPanel::visible() const { return model_.transfer_target() != 0 && !model_.is_paused(); }
@@ -98,8 +118,9 @@ void BuildingPanel::sync_tree() const {
     const core::EntityId target = model_.transfer_target();
     building_grid(); // drops the tree when the target changed
     const auto lines = building_details(model_.registry(), target);
-    if (!root_ || lines.size() != detail_labels_.size()) {
-        root_ = build_tree(lines.size());
+    const std::size_t methods = method_count();
+    if (!root_ || lines.size() != detail_labels_.size() || methods != method_buttons_.size()) {
+        root_ = build_tree(lines.size(), methods);
     }
     const core::Entity* building = model_.registry().find(target);
     building_title_->set_text(building != nullptr ? entity_name(building->label, building->id) : "");
@@ -111,11 +132,34 @@ void BuildingPanel::sync_tree() const {
     const auto* inventory = model_.registry().get<::world::SolidInventory>(target);
     building_view_->set_visible(inventory != nullptr && inventory->capacity() > 0);
     recruit_row_->set_visible(recruit_visible());
+    methods_section_->set_visible(methods > 0);
+    sync_methods();
+}
+
+void BuildingPanel::sync_methods() const {
+    const auto* methods = model_.registry().get<::world::ProductionMethods>(model_.transfer_target());
+    if (methods == nullptr) {
+        return;
+    }
+    for (std::size_t i = 0; i < method_buttons_.size(); ++i) {
+        const ::world::ProductionMethod& method = methods->methods[i];
+        ui::Button& button = *method_buttons_[i];
+        button.set_enabled(method.available());
+        if (!method.available()) {
+            button.set_text(method.name + " (soon)");
+            button.set_style(ui::theme::disabled_tab_style());
+            continue;
+        }
+        button.set_text(method.name);
+        button.set_style(i == methods->selected ? ui::theme::active_tab_style()
+                                                : ui::theme::tab_style());
+    }
 }
 
 // Player section (title + X, inventory), then the building section (name, details,
-// inventory) and, for a recruiter, the Recruit button.
-std::unique_ptr<ui::Box> BuildingPanel::build_tree(std::size_t detail_lines) const {
+// inventory), the production methods and, for a recruiter, the Recruit button.
+std::unique_ptr<ui::Box> BuildingPanel::build_tree(std::size_t detail_lines,
+                                                   std::size_t methods) const {
     const auto label = [](int font_size) {
         return ui::label("").style(ui::theme::label_style().with_font_size(font_size)).build();
     };
@@ -142,6 +186,26 @@ std::unique_ptr<ui::Box> BuildingPanel::build_tree(std::size_t detail_lines) con
                                          InventoryGrid::SlotGap)
                              .build();
     building_view_ = building_view.get();
+
+    // Production: one button per method; sync_methods() sets their text and state.
+    ui::GridBuilder method_grid = ui::grid(MethodColumns);
+    method_grid.gap(DetailGap);
+    method_buttons_.clear();
+    for (std::size_t i = 0; i < methods; ++i) {
+        auto button = ui::button("").style(ui::theme::tab_style()).build();
+        button->set_on_click(
+            [this, i] { model_.request_production_method(model_.transfer_target(), i); });
+        method_buttons_.push_back(button.get());
+        method_grid.child(std::move(button));
+    }
+    auto methods_title = label(DetailFontSize);
+    methods_title->set_text("Production");
+    auto methods_section = ui::column()
+                               .gap(TitleGap)
+                               .child(std::move(methods_title))
+                               .child(method_grid.build())
+                               .build();
+    methods_section_ = methods_section.get();
 
     // Wrapped in a row so the stretch of the panel does not widen the button.
     auto recruit_row = ui::row().child_ref(*recruit_button_).build();
@@ -170,6 +234,7 @@ std::unique_ptr<ui::Box> BuildingPanel::build_tree(std::size_t detail_lines) con
                    .child(std::move(details_box))
                    .child(std::move(building_view))
                    .build())
+        .child(std::move(methods_section))
         .child(std::move(recruit_row))
         .build();
 }

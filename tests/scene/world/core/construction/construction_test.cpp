@@ -69,6 +69,14 @@ TEST(BuildingType, AnUnknownSaveKeyParsesToNothing) {
     EXPECT_FALSE(parsed.has_value());
 }
 
+TEST(BuildingType, ASaveFromBeforeTheRenameLoadsTheTankFactoryAsTheVehicleFactory) {
+    // Given / When
+    const auto parsed = world::parse_building_type("TankFactory");
+
+    // Then
+    EXPECT_EQ(parsed, world::BuildingType::VehicleFactory);
+}
+
 TEST(ConstructionCatalog, SteelworksHasGeneralSlotsAndOneSectionForIronOreAndOneForCoal) {
     // Given
     world::SolidInventory inventory =
@@ -220,9 +228,9 @@ TEST(ConstructionCatalog, EngineFactoryKeepsItsInputsOutOfTheGeneralSlots) {
     EXPECT_EQ(engine_left, 1000);
 }
 
-TEST(ConstructionCatalog, TankFactoryHoldsOnlyItsPartsWithRoomForFiveWeapons) {
+TEST(ConstructionCatalog, VehicleFactoryHoldsOnlyItsPartsWithRoomForFiveWeapons) {
     // Given
-    const world::Construction* factory = world::find_construction(world::BuildingType::TankFactory);
+    const world::Construction* factory = world::find_construction(world::BuildingType::VehicleFactory);
     ASSERT_NE(factory, nullptr);
     world::SolidInventory inventory = *factory->blueprint.find<world::SolidInventory>();
 

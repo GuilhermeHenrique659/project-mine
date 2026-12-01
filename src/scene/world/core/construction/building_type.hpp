@@ -9,7 +9,7 @@ namespace world {
 // catalog lists others without a type until they are implemented.
 enum class BuildingType { Headquarters, Mine, Storage, Steelworks, ElectronicFactory, House,
                           CoalGenerator, ToolFactory, AmmoFactory, WeaponFactory, Barracks,
-                          TrainingTarget, OilPump, LiquidStorage, Pipe, EngineFactory, TankFactory,
+                          TrainingTarget, OilPump, LiquidStorage, Pipe, EngineFactory, VehicleFactory,
                           Refinery, StorageOutpost };
 
 // The last BuildingType value: tables indexed by type are sized from it. Move it when a

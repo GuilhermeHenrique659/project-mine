@@ -48,6 +48,7 @@ WorldSerializer make_world_serializer(const EntityFactory& factory) {
     // after it restore the saved data on top.
     codecs.push_back(std::make_unique<BuildingCodec>());
     codecs.push_back(std::make_unique<ConstructionSiteCodec>());
+    codecs.push_back(std::make_unique<ProductionMethodCodec>());
     codecs.push_back(std::make_unique<PositionCodec>());
     codecs.push_back(std::make_unique<CharacterCodec>());
     codecs.push_back(std::make_unique<PlayerControlledCodec>());

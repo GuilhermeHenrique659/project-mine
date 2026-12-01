@@ -28,7 +28,7 @@ std::string_view building_type_key(BuildingType type) {
         case BuildingType::LiquidStorage: return "LiquidStorage";
         case BuildingType::Pipe: return "Pipe";
         case BuildingType::EngineFactory: return "EngineFactory";
-        case BuildingType::TankFactory: return "TankFactory";
+        case BuildingType::VehicleFactory: return "VehicleFactory";
         case BuildingType::Refinery: return "Refinery";
         case BuildingType::StorageOutpost: return "StorageOutpost";
         case BuildingType::Headquarters: break;
@@ -85,8 +85,9 @@ std::optional<BuildingType> parse_building_type(std::string_view key) {
     if (key == building_type_key(BuildingType::EngineFactory)) {
         return BuildingType::EngineFactory;
     }
-    if (key == building_type_key(BuildingType::TankFactory)) {
-        return BuildingType::TankFactory;
+    // "TankFactory": its key in saves written before it became the Vehicle Factory.
+    if (key == building_type_key(BuildingType::VehicleFactory) || key == "TankFactory") {
+        return BuildingType::VehicleFactory;
     }
     if (key == building_type_key(BuildingType::Refinery)) {
         return BuildingType::Refinery;
@@ -227,14 +228,17 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .supplies(20)
                  .stores(items::Diesel, 50)
                  .build(),
-             ConstructionBuilder{"Tank Factory", "icon_tank_factory"}
-                 .type(BuildingType::TankFactory).size(3, 3)
+             ConstructionBuilder{"Vehicle Factory", "icon_vehicle_factory"}
+                 .type(BuildingType::VehicleFactory).size(3, 3)
                  .cost(items::Steel, 300).cost(items::Tool, 100).cost(items::Electronics, 100)
                  .effort(1200.0f).needs_headquarters()
                  .consumes(items::Engine, 12).consumes(items::Weapon, 5)
                  .consumes(items::Steel, 200).consumes(items::Electronics, 200)
                  .consumes(items::Tool, 100)
                  .spawns(BattleTankArchetype, "Battle Tank").crafts_per_second(1.0f / 120.0f)
+                 .method("Battle Tank")
+                 .planned_method("Cargo Truck").planned_method("Liquid Cargo Truck")
+                 .planned_method("Mobile Artillery")
                  .storage(0).workers(50).power(400.0f)
                  .build(),
              ConstructionBuilder{"Training Target", "icon_training_target"}

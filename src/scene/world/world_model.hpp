@@ -110,6 +110,9 @@ public:
     void request_workers(core::EntityId building, int count);
     // Asks to recruit one soldier at a barracks (::world::SoldierRecruitRequested, next tick).
     void request_recruit(core::EntityId building);
+    // Asks to set a building to make its production method `method`
+    // (::world::ProductionMethodRequested, next tick).
+    void request_production_method(core::EntityId building, std::size_t method);
     // Selects the soldiers drawn inside the screen rectangle spanned by `a` and `b` (in the
     // given projection), replacing the previous selection (::world::Selected).
     void select_units(const ::world::IsoProjection& projection, ::world::ScreenPoint a,

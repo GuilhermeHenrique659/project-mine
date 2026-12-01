@@ -20,7 +20,7 @@ WorkerType type_at(BuildingType building) {
         case BuildingType::AmmoFactory: return WorkerType::Munitioner;
         case BuildingType::WeaponFactory: return WorkerType::Gunsmith;
         case BuildingType::EngineFactory: return WorkerType::Mechanic;
-        case BuildingType::TankFactory: return WorkerType::TankAssembler;
+        case BuildingType::VehicleFactory: return WorkerType::VehicleAssembler;
         case BuildingType::Refinery: return WorkerType::Refiner;
         case BuildingType::Headquarters:
         case BuildingType::Storage:

@@ -8,7 +8,7 @@
 namespace world {
 
 // Production of entities (see ProductionSystem for the shared loop): the recipes with a
-// UnitOutput, like the Tank Factory's Battle Tank. Each craft consumes every input stack
+// UnitOutput, like the Vehicle Factory's Battle Tank. Each craft consumes every input stack
 // and spawns the archetype through `factory` on the nearest free tile around the building
 // (spawn_tile(), like a recruit); with no free tile it waits (OutputFull) and keeps the
 // inputs. Everything passed must outlive it.

@@ -9,6 +9,7 @@
 #include "scene/world/core/components/builder.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/hauler.hpp"
+#include "scene/world/core/components/production_methods.hpp"
 #include "scene/world/core/components/route_follower.hpp"
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/components/liquid_inventory.hpp"
@@ -384,6 +385,27 @@ void ConstructionSiteCodec::read(core::Registry& registry, core::EntityId id,
     }
     if (ConstructionSite* site = registry.get<ConstructionSite>(id)) {
         site->progress = *progress;
+    }
+}
+
+void ProductionMethodCodec::write(const core::Registry& registry, core::EntityId id,
+                                  Fields& fields) const {
+    const auto* methods = registry.get<ProductionMethods>(id);
+    if (methods == nullptr || methods->selected >= methods->methods.size()) {
+        return;
+    }
+    fields["production.method"] = methods->methods[methods->selected].name;
+}
+
+void ProductionMethodCodec::read(core::Registry& registry, core::EntityId id,
+                                 const Fields& fields) const {
+    const auto* methods = registry.get<ProductionMethods>(id);
+    const auto name = fields.find("production.method");
+    if (methods == nullptr || name == fields.end()) {
+        return;
+    }
+    if (const auto index = find_production_method(*methods, name->second)) {
+        select_production_method(registry, id, *index);
     }
 }
 

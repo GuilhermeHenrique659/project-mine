@@ -1,11 +1,13 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <vector>
 
 #include "event/event_bus.hpp"
 #include "graphics/texture_manager.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/military.hpp"
+#include "scene/world/core/events/building_events.hpp"
 #include "scene/world/render/building_panel.hpp"
 #include "support/fake_canvas.hpp"
 #include "support/fake_input.hpp"
@@ -300,4 +302,94 @@ TEST_F(BuildingPanel, IsModalCapturingThePointerEvenOutsideThePanel) {
 
     // When / Then: nothing below it (the build bar, the world) gets the click
     EXPECT_TRUE(panel.captures_pointer(corner));
+}
+
+namespace {
+
+// A finished Vehicle Factory next to the player, with the panel open on it.
+struct VehicleFactoryPanel {
+    event::EventBus bus;
+    FakeInput input;
+    FakeCanvas canvas;
+    std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
+    scene::world::WorldModel model;
+    scene::world::BuildingPanel panel;
+    std::vector<::world::ProductionMethodRequested> requests;
+    event::ScopedSubscription subscription;
+
+    VehicleFactoryPanel()
+        : model(bus, input.handler, save_with_factory()),
+          panel(model, pointer),
+          subscription(event::subscribe_scoped<::world::ProductionMethodRequested>(
+              bus, [this](const ::world::ProductionMethodRequested& request) {
+                  requests.push_back(request);
+              })) {
+        graphics::TextureManager::instance().reset();
+        graphics::TextureManager::instance().set_loader(std::make_unique<FakeTextureLoader>());
+        model.open_transfer(MineTile);
+        panel.layout(canvas, Screen);
+    }
+    ~VehicleFactoryPanel() { graphics::TextureManager::instance().reset(); }
+
+    static game::SaveGame save_with_factory() {
+        game::SaveGame save{"Alpha", 0};
+        save.entities.push_back({"building", "Vehicle Factory",
+                                 {{"building.type", "VehicleFactory"},
+                                  {"building.x", "1"},
+                                  {"building.y", "0"}}});
+        return save;
+    }
+
+    void click_method(std::size_t index) {
+        const ui::Point at = centre_of(panel.method_bounds(index));
+        pointer->at = {at.x, at.y};
+        pointer->release = true;
+        panel.update();
+        pointer->release = false;
+        model.update(scene::world::SimulationTick);
+    }
+};
+
+} // namespace
+
+TEST(BuildingPanelProduction, AVehicleFactoryListsItsMethodsWithOnlyTheBattleTankAvailable) {
+    // Given / When
+    VehicleFactoryPanel f;
+
+    // Then
+    ASSERT_EQ(f.panel.method_count(), 4u);
+    EXPECT_TRUE(f.panel.method_button(0).enabled());
+    for (std::size_t i = 1; i < 4; ++i) {
+        EXPECT_FALSE(f.panel.method_button(i).enabled()) << i;
+        EXPECT_NE(f.panel.method_button(i).text().find("soon"), std::string::npos) << i;
+    }
+}
+
+TEST(BuildingPanelProduction, ClickingAnAvailableMethodRequestsIt) {
+    // Given
+    VehicleFactoryPanel f;
+
+    // When
+    f.click_method(0);
+
+    // Then
+    ASSERT_EQ(f.requests.size(), 1u);
+    EXPECT_EQ(f.requests[0].building, f.model.transfer_target());
+    EXPECT_EQ(f.requests[0].method, 0u);
+}
+
+TEST(BuildingPanelProduction, ClickingAVehicleNotAvailableYetRequestsNothing) {
+    // Given
+    VehicleFactoryPanel f;
+
+    // When
+    f.click_method(1);
+
+    // Then
+    EXPECT_TRUE(f.requests.empty());
+}
+
+TEST_F(BuildingPanel, AMineHasNoProductionMethods) {
+    // Given / When / Then
+    EXPECT_EQ(panel.method_count(), 0u);
 }

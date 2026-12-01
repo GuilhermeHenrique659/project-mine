@@ -97,6 +97,16 @@ ConstructionBuilder& ConstructionBuilder::crafts_per_second(float rate) {
     return *this;
 }
 
+ConstructionBuilder& ConstructionBuilder::method(std::string name) {
+    methods_.push_back({std::move(name), recipe()});
+    return *this;
+}
+
+ConstructionBuilder& ConstructionBuilder::planned_method(std::string name) {
+    methods_.push_back({std::move(name), std::nullopt});
+    return *this;
+}
+
 ConstructionBuilder& ConstructionBuilder::storage(std::size_t general_slots) {
     general_slots_ = general_slots;
     return *this;
@@ -177,6 +187,9 @@ Construction ConstructionBuilder::build() const {
     }
     if (recipe_) {
         blueprint.with(Producer{*recipe_});
+    }
+    if (!methods_.empty()) {
+        blueprint.with(ProductionMethods{methods_});
     }
     if (generator_) {
         blueprint.with(Generator{*generator_});
