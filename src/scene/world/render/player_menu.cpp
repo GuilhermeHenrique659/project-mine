@@ -31,13 +31,13 @@ PlayerMenu::PlayerMenu(WorldModel& model, std::shared_ptr<const input::Pointer> 
       close_button_(std::make_unique<ui::Button>("X", ui::theme::close_button_style(), true)) {
     close_button_->set_on_click([&model] { model.close_player_menu(); });
     pages_.push_back(std::make_unique<InventoryGrid>(model.registry(), model.player_id()));
-    pages_.push_back(std::make_unique<EnergyPage>(model.registry()));
+    pages_.push_back(std::make_unique<EnergyPage>(model.registry(), model.faction()));
     pages_.push_back(std::make_unique<WorkersPage>(
-        model.registry(),
+        model.registry(), model.faction(),
         [&model](core::EntityId building, int count) { model.request_workers(building, count); }));
     pages_.push_back(nullptr); // Statistics: not available yet
     pages_.push_back(std::make_unique<LogisticsPage>(
-        model.registry(), model.routes(),
+        model.registry(), model.routes(), model.faction(),
         [&model](::world::RouteKey route, ::world::HaulMode mode, int count) {
             model.request_haulers(route, mode, count);
         },

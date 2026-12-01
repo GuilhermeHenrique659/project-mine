@@ -10,6 +10,7 @@
 #include "core/registry.hpp"
 #include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/construction/building_type.hpp"
+#include "scene/world/core/components/owner.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
 #include "scene/world/render/grouped_list.hpp"
 #include "ui/button.hpp"
@@ -30,7 +31,7 @@ namespace scene::world {
 // unchecked), then "-" and "+" (ask to release / assign one hauler in that mode through
 // `on_assign`). A route with haulers shows their mode; one without shows the mode last
 // chosen here (Take at first). A hint to build a storage when there is no route. A widget
-// tree kept between frames: rebuilt only when the lines change (a route added or removed, a
+// tree kept between frames, listing only `faction`'s routes: rebuilt only when the lines change (a route added or removed, a
 // group hidden or shown), otherwise only texts and checkboxes are updated. The registry and
 // the network must outlive it.
 class LogisticsPage : public ui::Composite {
@@ -39,7 +40,7 @@ public:
     using ModeHandler = std::function<void(::world::RouteKey, ::world::HaulMode)>;
 
     LogisticsPage(const core::Registry& registry, const ::world::RouteNetwork& network,
-                  AssignHandler on_assign, ModeHandler on_mode);
+                  ::world::FactionId faction, AssignHandler on_assign, ModeHandler on_mode);
 
     // The i-th shown group's heading button (valid after layout()).
     const ui::Button& heading_button(std::size_t group) const { return *headings_[group]; }
@@ -74,6 +75,7 @@ private:
 
     const core::Registry& registry_;
     const ::world::RouteNetwork& network_;
+    ::world::FactionId faction_;
     AssignHandler on_assign_;
     ModeHandler on_mode_;
     // Page-local UI state, changed by the controls' handlers.

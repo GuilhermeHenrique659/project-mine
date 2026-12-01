@@ -16,6 +16,7 @@
 #include "scene/world/core/entities/cargo_truck.hpp"
 #include "scene/world/core/entities/building.hpp"
 #include "scene/world/core/entities/entity_factory.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
 #include "scene/world/core/systems/unit_production_system.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
@@ -111,6 +112,20 @@ TEST(UnitProductionSystem, AStaffedVehicleFactoryRollsOutABattleTankBesideItAfte
     EXPECT_EQ(f.count(f.id, world::items::Steel), 0);
     EXPECT_EQ(f.count(f.id, world::items::Electronics), 0);
     EXPECT_EQ(f.count(f.id, world::items::Tool), 0);
+}
+
+TEST(UnitProductionSystem, ARolledOutVehicleBelongsToTheFactionOfItsFactory) {
+    // Given
+    VehicleFactoryFixture f(1);
+    constexpr world::FactionId Rival{2};
+    world::set_owner(f.registry, f.id, Rival);
+
+    // When
+    f.run(120);
+
+    // Then
+    ASSERT_EQ(f.tanks().size(), 1u);
+    EXPECT_EQ(world::owner_of(f.registry, f.tanks()[0]), Rival);
 }
 
 TEST(UnitProductionSystem, AVehicleFactoryWithNoFreeTileAroundItStopsAndKeepsItsParts) {

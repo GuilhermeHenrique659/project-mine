@@ -17,7 +17,7 @@ namespace {
 struct Page {
     core::Registry registry;
     std::vector<std::pair<core::EntityId, int>> requests;
-    scene::world::WorkersPage page{registry, [this](core::EntityId id, int count) {
+    scene::world::WorkersPage page{registry, ::world::NoFaction, [this](core::EntityId id, int count) {
                                        requests.emplace_back(id, count);
                                    }};
     FakeCanvas canvas;

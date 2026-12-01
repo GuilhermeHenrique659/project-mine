@@ -36,8 +36,9 @@ protected:
     virtual bool handles(const Recipe& recipe) const = 0;
     // Whether the building has anything to make at all (a mine off ore does not).
     virtual bool has_output(const Building&, const Recipe&) const { return true; }
-    // Makes one craft; None = made, otherwise why not (then nothing changed).
-    virtual IdleReason craft(const Building& building, Inventory& inventory,
+    // Makes one craft at the building `id`; None = made, otherwise why not (then nothing
+    // changed).
+    virtual IdleReason craft(core::EntityId id, const Building& building, Inventory& inventory,
                              const Recipe& recipe) = 0;
 
     // Whether every input of the recipe is in the inventory.

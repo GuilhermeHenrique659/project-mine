@@ -8,7 +8,8 @@
 namespace world {
 
 // Pipes that touch each other (4 neighbours, finished only) and the finished buildings with
-// a LiquidInventory whose footprint touches one of them.
+// a LiquidInventory whose footprint touches one of them, all of one faction: pipes and tanks
+// of different factions never connect, even side by side.
 struct PipeGroup {
     std::vector<core::EntityId> pipes;
     std::vector<core::EntityId> members;

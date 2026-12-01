@@ -13,8 +13,8 @@ bool ItemProductionSystem::has_output(const Building& building, const Recipe& re
     return output_of(building, recipe).has_value();
 }
 
-IdleReason ItemProductionSystem::craft(const Building& building, Inventory& inventory,
-                                       const Recipe& recipe) {
+IdleReason ItemProductionSystem::craft(core::EntityId, const Building& building,
+                                       Inventory& inventory, const Recipe& recipe) {
     if (!has_inputs(inventory, recipe)) {
         return IdleReason::MissingInput;
     }

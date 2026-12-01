@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/construction/construction.hpp"
 
@@ -21,10 +22,10 @@ LogisticEnd end_of(const core::Registry& registry, core::EntityId id) {
 } // namespace
 
 std::vector<LogisticEntry> logistics_report(const core::Registry& registry,
-                                            const RouteNetwork& network) {
+                                            const RouteNetwork& network, FactionId faction) {
     std::vector<LogisticEntry> entries;
     for (const Route& route : network.routes()) {
-        if (route.kind != RouteKind::Logistic) {
+        if (route.kind != RouteKind::Logistic || owner_of(registry, route.key.from) != faction) {
             continue;
         }
         LogisticEntry entry{route.key, end_of(registry, route.key.from),

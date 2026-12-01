@@ -8,6 +8,7 @@
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/power.hpp"
 #include "scene/world/core/entities/building.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/systems/power_system.hpp"
 
 namespace {
@@ -90,8 +91,8 @@ TEST(PowerSystem, ConsumersArePoweredWhileDemandDoesNotExceedSupply) {
     f.system.update(1.0f);
 
     // Then
-    EXPECT_FLOAT_EQ(f.system.supply_kw(), 1000.0f);
-    EXPECT_FLOAT_EQ(f.system.demand_kw(), 1000.0f);
+    EXPECT_FLOAT_EQ(f.system.supply_kw(world::NoFaction), 1000.0f);
+    EXPECT_FLOAT_EQ(f.system.demand_kw(world::NoFaction), 1000.0f);
     for (const core::EntityId mine : mines) {
         EXPECT_TRUE(f.powered(mine));
     }
@@ -113,6 +114,27 @@ TEST(PowerSystem, AllConsumersLosePowerWhenDemandExceedsSupply) {
     for (const core::EntityId mine : mines) {
         EXPECT_FALSE(f.powered(mine));
     }
+}
+
+TEST(PowerSystem, EachFactionHasItsOwnNetworkSoAnOverloadStaysInIt) {
+    // Given: the player's 100 kW cover its 50 kW; the rival's 100 kW do not cover its 500 kW
+    Fixture f;
+    constexpr world::FactionId Rival{2};
+    world::set_owner(f.registry, f.solar(100.0f), world::PlayerFaction);
+    const auto player_mine = f.consumer(50.0f);
+    world::set_owner(f.registry, player_mine, world::PlayerFaction);
+    world::set_owner(f.registry, f.solar(100.0f), Rival);
+    const auto rival_mine = f.consumer(500.0f);
+    world::set_owner(f.registry, rival_mine, Rival);
+
+    // When
+    f.system.update(1.0f);
+
+    // Then
+    EXPECT_TRUE(f.powered(player_mine));
+    EXPECT_FALSE(f.powered(rival_mine));
+    EXPECT_FLOAT_EQ(f.system.supply_kw(world::PlayerFaction), 100.0f);
+    EXPECT_FLOAT_EQ(f.system.demand_kw(Rival), 500.0f);
 }
 
 TEST(PowerSystem, ConsumersRegainPowerOnceSupplyCoversDemand) {
@@ -145,8 +167,8 @@ TEST(PowerSystem, ConstructionSitesNeitherGenerateNorConsume) {
     f.system.update(1.0f);
 
     // Then
-    EXPECT_FLOAT_EQ(f.system.supply_kw(), 1000.0f);
-    EXPECT_FLOAT_EQ(f.system.demand_kw(), 100.0f);
+    EXPECT_FLOAT_EQ(f.system.supply_kw(world::NoFaction), 1000.0f);
+    EXPECT_FLOAT_EQ(f.system.demand_kw(world::NoFaction), 100.0f);
     EXPECT_TRUE(f.powered(mine));
 }
 
@@ -182,7 +204,7 @@ TEST(PowerSystem, AFullyFuelledCoalGeneratorBurnsOneCoalPerSecondFor1000Kw) {
     run(f, id, 60.0f, 0.0f);
 
     // Then
-    EXPECT_NEAR(f.system.supply_kw(), 1000.0f, 5.0f); // still finishing its warm-up
+    EXPECT_NEAR(f.system.supply_kw(world::NoFaction), 1000.0f, 5.0f); // still finishing its warm-up
     EXPECT_NEAR(f.registry.get<world::SolidInventory>(id)->count(world::items::Coal), 40, 1);
 }
 
@@ -195,7 +217,7 @@ TEST(PowerSystem, ACoalGeneratorFedHalfItsCoalRateProducesAboutHalfItsPower) {
     run(f, id, 120.0f, 2.0f);
 
     // Then
-    EXPECT_NEAR(f.system.supply_kw(), 500.0f, 100.0f);
+    EXPECT_NEAR(f.system.supply_kw(world::NoFaction), 500.0f, 100.0f);
 }
 
 TEST(PowerSystem, ACoalGeneratorWithoutCoalProducesNothing) {
@@ -208,7 +230,7 @@ TEST(PowerSystem, ACoalGeneratorWithoutCoalProducesNothing) {
     f.system.update(1.0f);
 
     // Then
-    EXPECT_FLOAT_EQ(f.system.supply_kw(), 0.0f);
+    EXPECT_FLOAT_EQ(f.system.supply_kw(world::NoFaction), 0.0f);
     EXPECT_FALSE(f.registry.get<world::Generator>(id)->running);
     EXPECT_FALSE(f.powered(mine));
 }
@@ -224,5 +246,5 @@ TEST(PowerSystem, ACoalGeneratorThatRunsOutOfCoalFadesToNothing) {
 
     // Then
     EXPECT_EQ(f.registry.get<world::SolidInventory>(id)->count(world::items::Coal), 0);
-    EXPECT_LT(f.system.supply_kw(), 50.0f);
+    EXPECT_LT(f.system.supply_kw(world::NoFaction), 50.0f);
 }

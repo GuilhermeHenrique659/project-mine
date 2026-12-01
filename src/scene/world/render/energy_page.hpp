@@ -3,12 +3,14 @@
 #include <vector>
 
 #include "core/registry.hpp"
+#include "scene/world/core/components/owner.hpp"
 #include "ui/composite.hpp"
 #include "ui/label.hpp"
 
 namespace scene::world {
 
-// The Energy page of the player menu, read from ::world::power_report() on every layout:
+// The Energy page of the player menu, read from ::world::power_report() for `faction` (the
+// player's) on every layout:
 // the summary ("Produced: N kW", "Consumed: N kW", plus a warning while overloaded),
 // then "Generators (n)" with one "<name> - N kW" line each (" (stopped)" when not
 // running), then "Consumers (n)" the same way (" (no power)" when unpowered); "None"
@@ -17,7 +19,7 @@ namespace scene::world {
 // outlive it.
 class EnergyPage : public ui::Composite {
 public:
-    explicit EnergyPage(const core::Registry& registry);
+    EnergyPage(const core::Registry& registry, ::world::FactionId faction);
 
 private:
     void sync(const ui::Canvas& canvas) const override;
@@ -30,6 +32,7 @@ private:
     };
 
     const core::Registry& registry_;
+    ::world::FactionId faction_;
     mutable std::vector<Slot> slots_;
     mutable std::vector<ui::Label*> labels_; // owned by the tree, one per line
 };

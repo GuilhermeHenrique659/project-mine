@@ -15,6 +15,7 @@
 #include "scene/world/core/entities/worker.hpp"
 #include "scene/world/core/events/building_events.hpp"
 #include "scene/world/core/events/worker_events.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
 
 namespace world {
@@ -25,24 +26,13 @@ int max_workers(const ConstructionSite& site) {
 
 namespace {
 
-core::EntityId find_headquarters(const core::Registry& registry) {
-    for (const core::Entity& entity : registry.entities()) {
-        const auto* building = registry.get<Building>(entity.id);
-        if (building != nullptr && building->type == BuildingType::Headquarters &&
-            !registry.has<ConstructionSite>(entity.id)) {
-            return entity.id;
-        }
-    }
-    return 0;
-}
-
 core::EntityId building_on(const core::Registry& registry, std::optional<TileCoord> tile) {
     return tile ? building_at(registry, *tile) : 0;
 }
 
 } // namespace
 
-void WorkerSystem::resolve_loaded(core::EntityId headquarters) {
+void WorkerSystem::resolve_loaded() {
     std::vector<core::EntityId> loaded;
     registry_.each<PendingWorkerLinks>(
         [&](core::EntityId id, PendingWorkerLinks&) { loaded.push_back(id); });
@@ -67,6 +57,7 @@ void WorkerSystem::resolve_loaded(core::EntityId headquarters) {
             worker->state = WorkerState::Idle;
         }
         const core::EntityId route_end = building_on(registry_, links.route);
+        const core::EntityId headquarters = find_headquarters(registry_, owner_of(registry_, id));
         if (headquarters == 0 || route_end == 0) {
             continue;
         }
@@ -114,7 +105,7 @@ void WorkerSystem::send(core::EntityId worker, core::EntityId headquarters,
 }
 
 void WorkerSystem::assign(core::EntityId building, int count) {
-    const core::EntityId headquarters = find_headquarters(registry_);
+    const core::EntityId headquarters = find_headquarters(registry_, owner_of(registry_, building));
     const auto* staffing = registry_.get<Staffing>(building);
     if (headquarters == 0 || staffing == nullptr || registry_.has<ConstructionSite>(building)) {
         return;
@@ -126,7 +117,8 @@ void WorkerSystem::assign(core::EntityId building, int count) {
     int wanted = std::min(count, staffing->needed - assigned);
     std::vector<core::EntityId> hired;
     registry_.each<Worker>([&](core::EntityId id, Worker& worker) {
-        if (wanted <= 0 || worker.state != WorkerState::Idle) {
+        if (wanted <= 0 || worker.state != WorkerState::Idle ||
+            !same_faction(registry_, id, building)) {
             return;
         }
         worker.state = WorkerState::Working;
@@ -173,12 +165,12 @@ void WorkerSystem::spawn_workers(core::EntityId building, int count) {
             return;
         }
         registry_.get<Position>(*id)->point = point;
+        inherit_owner(registry_, *id, building);
     }
 }
 
 void WorkerSystem::update(float) {
-    const core::EntityId headquarters = find_headquarters(registry_);
-    resolve_loaded(headquarters);
+    resolve_loaded();
 
     // Finished (or vanished) jobs: back to idle, walking the route back home.
     std::unordered_map<core::EntityId, int> assigned;
@@ -201,9 +193,6 @@ void WorkerSystem::update(float) {
             follower->forward = false;
         }
     });
-    if (headquarters == 0) {
-        return;
-    }
 
     // Sites with room left, in registry order.
     std::vector<core::EntityId> open_sites;
@@ -217,21 +206,31 @@ void WorkerSystem::update(float) {
         return;
     }
 
-    std::vector<core::EntityId> hired;
-    std::size_t next = 0;
+    // Each idle worker takes the first open site of its own faction, when that faction has
+    // a headquarters to walk from.
+    std::vector<std::pair<core::EntityId, core::EntityId>> hired; // worker, headquarters
     registry_.each<Worker, Builder>([&](core::EntityId id, Worker& worker, Builder& builder) {
-        if (worker.state != WorkerState::Idle || next >= open_sites.size()) {
+        if (worker.state != WorkerState::Idle) {
             return;
         }
-        const core::EntityId site = open_sites[next];
+        const auto site = std::find_if(open_sites.begin(), open_sites.end(), [&](core::EntityId open) {
+            return same_faction(registry_, id, open);
+        });
+        if (site == open_sites.end()) {
+            return;
+        }
+        const core::EntityId headquarters = find_headquarters(registry_, owner_of(registry_, id));
+        if (headquarters == 0) {
+            return;
+        }
         worker.state = WorkerState::Working;
-        builder.site = site;
-        hired.push_back(id);
-        if (++assigned[site] >= max_workers(*registry_.get<ConstructionSite>(site))) {
-            ++next;
+        builder.site = *site;
+        hired.emplace_back(id, headquarters);
+        if (++assigned[*site] >= max_workers(*registry_.get<ConstructionSite>(*site))) {
+            open_sites.erase(site);
         }
     });
-    for (const core::EntityId id : hired) {
+    for (const auto& [id, headquarters] : hired) {
         send(id, headquarters, registry_.get<Builder>(id)->site);
     }
 }

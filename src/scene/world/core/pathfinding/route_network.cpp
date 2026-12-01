@@ -8,6 +8,7 @@
 #include "logging/logger.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/power.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
 #include "text/parse.hpp"
 
@@ -36,24 +37,23 @@ bool is_walked(const core::Registry& registry, RouteKey key) {
 } // namespace
 
 std::vector<RouteRequest> HeadquartersRoutePlanner::plan(const core::Registry& registry) const {
-    const auto& entities = registry.entities();
-    const auto hq = std::find_if(entities.begin(), entities.end(), [&](const core::Entity& entity) {
-        const Building* building = registry.get<Building>(entity.id);
-        return building != nullptr && building->type == BuildingType::Headquarters;
-    });
-    if (hq == entities.end()) {
-        return {};
-    }
     std::vector<RouteRequest> keys;
-    for (const core::Entity& entity : entities) {
-        if (entity.id == hq->id || !registry.has<Building>(entity.id)) {
+    for (const core::Entity& hq : registry.entities()) {
+        const Building* headquarters = registry.get<Building>(hq.id);
+        if (headquarters == nullptr || headquarters->type != BuildingType::Headquarters) {
             continue;
         }
-        const RouteKey key{hq->id, entity.id};
-        if (is_finished_pipe(registry, entity.id) && !is_walked(registry, key)) {
-            continue;
+        for (const core::Entity& entity : registry.entities()) {
+            if (entity.id == hq.id || !registry.has<Building>(entity.id) ||
+                !same_faction(registry, hq.id, entity.id)) {
+                continue;
+            }
+            const RouteKey key{hq.id, entity.id};
+            if (is_finished_pipe(registry, entity.id) && !is_walked(registry, key)) {
+                continue;
+            }
+            keys.push_back({key, RouteKind::Worker});
         }
-        keys.push_back({key, RouteKind::Worker});
     }
     return keys;
 }
@@ -69,7 +69,8 @@ std::vector<RouteRequest> LogisticRoutePlanner::plan(const core::Registry& regis
             const Generator* generator = registry.get<Generator>(producer.id);
             const bool fuelled = generator != nullptr && generator->spec.input.has_value();
             if (registry.has<Building>(producer.id) &&
-                (registry.has<Producer>(producer.id) || fuelled)) {
+                (registry.has<Producer>(producer.id) || fuelled) &&
+                same_faction(registry, storage.id, producer.id)) {
                 requests.push_back({{storage.id, producer.id}, RouteKind::Logistic});
             }
         }

@@ -2,13 +2,14 @@
 
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/power.hpp"
+#include "scene/world/core/faction.hpp"
 
 namespace world {
 
-PowerReport power_report(const core::Registry& registry) {
+PowerReport power_report(const core::Registry& registry, FactionId faction) {
     PowerReport report;
     for (const core::Entity& entity : registry.entities()) {
-        if (registry.has<ConstructionSite>(entity.id)) {
+        if (registry.has<ConstructionSite>(entity.id) || owner_of(registry, entity.id) != faction) {
             continue;
         }
         if (const Generator* generator = registry.get<Generator>(entity.id)) {

@@ -28,7 +28,8 @@ core::EntityId spawn_vehicle(core::Registry& registry, std::string label, WorldP
 
 // Puts `passenger` in a free seat of `vehicle`, dropping whatever it was ordered to do and
 // its selection. False (nothing changes) when `vehicle` is not a vehicle, is full, is the
-// passenger itself, or the passenger is a vehicle or already inside one.
+// passenger itself, belongs to another faction, or the passenger is a vehicle or already
+// inside one.
 bool board(core::Registry& registry, core::EntityId vehicle, core::EntityId passenger);
 
 // Takes `passenger` out of its vehicle (it stays on the vehicle's position); nothing for a

@@ -60,11 +60,11 @@ std::vector<Line> page_lines(const ::world::PowerReport& report) {
 
 } // namespace
 
-EnergyPage::EnergyPage(const core::Registry& registry)
-    : ui::Composite(ui::theme::label_style()), registry_(registry) {}
+EnergyPage::EnergyPage(const core::Registry& registry, ::world::FactionId faction)
+    : ui::Composite(ui::theme::label_style()), registry_(registry), faction_(faction) {}
 
 void EnergyPage::sync(const ui::Canvas&) const {
-    const std::vector<Line> lines = page_lines(::world::power_report(registry_));
+    const std::vector<Line> lines = page_lines(::world::power_report(registry_, faction_));
     std::vector<Slot> slots;
     for (const Line& line : lines) {
         slots.push_back({line.indent, line.gap_before});

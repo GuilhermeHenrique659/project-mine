@@ -6,6 +6,7 @@
 
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/liquid_inventory.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
 
 namespace world {
@@ -64,13 +65,16 @@ void PipeNetwork::rebuild(const core::Registry& registry) {
             group.pipes.push_back(pipes.at(key_of(tile)));
             for (const TileCoord offset : Neighbours) {
                 const TileCoord next{tile.x + offset.x, tile.y + offset.y};
-                if (const auto tank = tanks.find(key_of(next)); tank != tanks.end()) {
+                if (const auto tank = tanks.find(key_of(next));
+                    tank != tanks.end() && same_faction(registry, tank->second, entity.id)) {
                     if (std::find(group.members.begin(), group.members.end(), tank->second) ==
                         group.members.end()) {
                         group.members.push_back(tank->second);
                     }
                 }
-                if (pipes.contains(key_of(next)) && !seen[key_of(next)]) {
+                const auto pipe = pipes.find(key_of(next));
+                if (pipe != pipes.end() && !seen[key_of(next)] &&
+                    same_faction(registry, pipe->second, entity.id)) {
                     seen[key_of(next)] = true;
                     pending.push_back(next);
                 }

@@ -15,6 +15,7 @@
 #include "scene/world/core/entities/entity_factory.hpp"
 #include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/events/military_events.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
 #include "scene/world/core/systems/recruit_system.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
@@ -71,6 +72,23 @@ TEST(RecruitSystem, RecruitingAtAFinishedBarracksSpawnsASoldierWithTwoSlots) {
         EXPECT_TRUE(f.registry.has<world::Unit>(id));
         ASSERT_NE(f.registry.get<world::SolidInventory>(id), nullptr);
         EXPECT_EQ(f.registry.get<world::SolidInventory>(id)->capacity(), 2u);
+    });
+}
+
+TEST(RecruitSystem, ARecruitBelongsToTheFactionOfItsBarracks) {
+    // Given
+    Fixture f;
+    constexpr world::FactionId Rival{2};
+    const auto barracks = f.build(world::BuildingType::Barracks, true);
+    world::set_owner(f.registry, barracks, Rival);
+
+    // When
+    f.bus.publish(world::SoldierRecruitRequested{barracks});
+
+    // Then
+    ASSERT_EQ(f.soldiers(), 1);
+    f.registry.each<world::Soldier>([&](core::EntityId id, world::Soldier&) {
+        EXPECT_EQ(world::owner_of(f.registry, id), Rival);
     });
 }
 

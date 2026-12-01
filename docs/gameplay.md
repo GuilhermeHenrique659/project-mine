@@ -47,4 +47,4 @@
 
 ## What a save holds
 
-Name, creation time, world seed and the persistent entities: the Player (position restored; state always saved as `Idle`; inventory) and buildings (type, tile, construction progress, inventory).
+Name, creation time, world seed and the persistent entities: the Player (position restored; state always saved as `Idle`; inventory) and buildings (type, tile, construction progress, inventory), each with the faction it belongs to (a save from before factions loads as entirely the player's).

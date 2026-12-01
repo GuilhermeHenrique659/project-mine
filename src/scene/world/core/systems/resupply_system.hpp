@@ -37,7 +37,9 @@ private:
     // Sends every idle soldier lacking a weapon or ammo to its nearest_supply().
     void seek_supplies();
     // The nearest finished Supply holding something `carried` lacks; 0 = none.
-    core::EntityId nearest_supply(WorldPoint point, const SolidInventory& carried) const;
+    // The nearest finished supply of the soldier's faction holding something it lacks.
+    core::EntityId nearest_supply(core::EntityId soldier, WorldPoint point,
+                                  const SolidInventory& carried) const;
     bool is_blocked(TileCoord tile) const;
 
     core::Registry& registry_;

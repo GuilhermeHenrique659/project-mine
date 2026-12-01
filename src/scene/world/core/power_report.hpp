@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/registry.hpp"
+#include "scene/world/core/components/owner.hpp"
 
 namespace world {
 
@@ -16,8 +17,8 @@ struct PowerEntry {
     bool active = true;
 };
 
-// The state of the power network as the PowerSystem left it in its last update. Only
-// finished buildings (no ConstructionSite) are listed, in registry order.
+// The state of one faction's power network as the PowerSystem left it in its last update.
+// Only the faction's finished buildings (no ConstructionSite) are listed, in registry order.
 struct PowerReport {
     std::vector<PowerEntry> generators;
     std::vector<PowerEntry> consumers;
@@ -28,6 +29,6 @@ struct PowerReport {
     bool overloaded() const { return demand_kw > produced_kw; }
 };
 
-PowerReport power_report(const core::Registry& registry);
+PowerReport power_report(const core::Registry& registry, FactionId faction);
 
 } // namespace world

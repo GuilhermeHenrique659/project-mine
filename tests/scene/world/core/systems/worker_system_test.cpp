@@ -19,6 +19,7 @@
 #include "scene/world/core/entities/worker.hpp"
 #include "scene/world/core/events/building_events.hpp"
 #include "scene/world/core/events/worker_events.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/worker_report.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
 #include "scene/world/core/systems/build_system.hpp"
@@ -180,6 +181,52 @@ TEST(WorkerSystem, WithoutHeadquartersWorkersStayIdle) {
 
     // Then
     EXPECT_EQ(f.workers_in(world::WorkerState::Working), 0);
+}
+
+TEST(WorkerSystem, WorkersOnlyBuildTheSitesOfTheirFactionComingFromItsHeadquarters) {
+    // Given: the player's base and a rival's, the rival placing a site; one worker each
+    Fixture f;
+    constexpr world::FactionId Rival{2};
+    const auto player_hq = f.add_building(world::BuildingType::Headquarters, HqTile);
+    world::set_owner(f.registry, player_hq, world::PlayerFaction);
+    const auto rival_hq = f.add_building(world::BuildingType::Headquarters, {20, 0});
+    world::set_owner(f.registry, rival_hq, Rival);
+    const auto site = f.add_site(SiteTile, 300.0f);
+    world::set_owner(f.registry, site, Rival);
+    const auto player_worker = f.add_worker({0.5f, 0.5f});
+    world::set_owner(f.registry, player_worker, world::PlayerFaction);
+    const auto rival_worker = f.add_worker({20.5f, 0.5f});
+    world::set_owner(f.registry, rival_worker, Rival);
+
+    // When
+    f.system.update(Frame);
+
+    // Then
+    EXPECT_EQ(f.registry.get<world::Worker>(player_worker)->state, world::WorkerState::Idle);
+    EXPECT_EQ(f.registry.get<world::Builder>(rival_worker)->site, site);
+    const auto* follower = f.registry.get<world::RouteFollower>(rival_worker);
+    ASSERT_NE(follower, nullptr);
+    EXPECT_EQ(follower->route, (world::RouteKey{rival_hq, site}));
+}
+
+TEST(WorkerSystem, AnAssignmentOnlySendsWorkersOfTheBuildingsFaction) {
+    // Given: a rival's mine, with one idle worker of the player and one of the rival
+    Fixture f;
+    constexpr world::FactionId Rival{2};
+    world::set_owner(f.registry, f.add_building(world::BuildingType::Headquarters, HqTile), Rival);
+    const auto mine = f.add_workplace(SiteTile, 10);
+    world::set_owner(f.registry, mine, Rival);
+    const auto player_worker = f.add_worker({0.5f, 0.5f});
+    world::set_owner(f.registry, player_worker, world::PlayerFaction);
+    const auto rival_worker = f.add_worker({0.5f, 0.5f});
+    world::set_owner(f.registry, rival_worker, Rival);
+
+    // When
+    f.bus.publish(world::WorkerAssignmentRequested{mine, 2});
+
+    // Then
+    EXPECT_EQ(f.registry.get<world::Worker>(player_worker)->state, world::WorkerState::Idle);
+    EXPECT_EQ(f.registry.get<world::Worker>(rival_worker)->workplace, mine);
 }
 
 TEST(WorkerSystem, AWorkerWhoseSiteIsFinishedTurnsIdleAndWalksBack) {
@@ -358,7 +405,7 @@ TEST(WorkerReport, CountsIdleWorkersAndTheAssignedWorkersOfEachFinishedWorkplace
     f.bus.publish(world::WorkerAssignmentRequested{mine, 2});
 
     // When
-    const world::WorkerReport report = world::worker_report(f.registry);
+    const world::WorkerReport report = world::worker_report(f.registry, world::NoFaction);
 
     // Then
     EXPECT_EQ(report.idle, 3);
@@ -366,6 +413,25 @@ TEST(WorkerReport, CountsIdleWorkersAndTheAssignedWorkersOfEachFinishedWorkplace
     EXPECT_EQ(report.workplaces[0].id, mine);
     EXPECT_EQ(report.workplaces[0].assigned, 2);
     EXPECT_EQ(report.workplaces[0].needed, 10);
+}
+
+TEST(WorkerReport, CountsOnlyTheWorkersAndWorkplacesOfTheGivenFaction) {
+    // Given: an idle worker and a mine for each faction
+    Fixture f;
+    constexpr world::FactionId Rival{2};
+    world::set_owner(f.registry, f.add_workplace(SiteTile, 10), world::PlayerFaction);
+    world::set_owner(f.registry, f.add_worker({0.5f, 0.5f}), world::PlayerFaction);
+    world::set_owner(f.registry, f.add_workplace({8, 0}, 10), Rival);
+    world::set_owner(f.registry, f.add_worker({0.5f, 0.5f}), Rival);
+    world::set_owner(f.registry, f.add_worker({0.5f, 0.5f}), Rival);
+
+    // When
+    const world::WorkerReport report = world::worker_report(f.registry, world::PlayerFaction);
+
+    // Then
+    EXPECT_EQ(report.idle, 1);
+    ASSERT_EQ(report.workplaces.size(), 1u);
+    EXPECT_EQ(report.workplaces[0].tile, SiteTile);
 }
 
 TEST(WorkerAtWork, AWorkerAtItsWorkplaceOrSiteIsAtWorkButNotWhileWalkingOrIdle) {
@@ -402,6 +468,27 @@ TEST(WorkerSystem, CompletingAHouseSpawnsItsFiftyIdleWorkersAroundIt) {
     // Then
     EXPECT_EQ(f.workers_in(world::WorkerState::Idle), 50);
     EXPECT_TRUE(f.workers_spread_outside_buildings());
+}
+
+TEST(WorkerSystem, WorkersComingOutOfAHeadquartersOrHouseBelongToItsFaction) {
+    // Given: a rival's headquarters and house
+    Fixture f;
+    constexpr world::FactionId Rival{2};
+    world::set_owner(f.registry, f.add_building(world::BuildingType::Headquarters, HqTile), Rival);
+    const auto house = f.add_building(world::BuildingType::House, SiteTile);
+    f.registry.add(house, world::Housing{50});
+    world::set_owner(f.registry, house, Rival);
+
+    // When
+    f.bus.publish(world::BuildingPlaced{HqTile});
+    f.bus.publish(world::BuildingCompleted{house});
+
+    // Then
+    int rivals = 0;
+    f.registry.each<world::Worker>([&](core::EntityId id, world::Worker&) {
+        rivals += world::owner_of(f.registry, id) == Rival ? 1 : 0;
+    });
+    EXPECT_EQ(rivals, world::HeadquartersWorkers + 50);
 }
 
 TEST(WorkerSystem, CompletingABuildingWithoutHousingSpawnsNoWorkers) {

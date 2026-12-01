@@ -3,6 +3,8 @@
 #include <optional>
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 
@@ -15,6 +17,7 @@
 #include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/entities/building.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/components/player_controlled.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "text/parse.hpp"
@@ -263,6 +266,23 @@ void CharacterCodec::read(core::Registry& registry, core::EntityId id,
     }
     // The same rule as on write: movement intent is not saved, so nobody loads mid-stride.
     character->state = saved_state(parse_state(found->second));
+}
+
+void OwnerCodec::write(const core::Registry& registry, core::EntityId id, Fields& fields) const {
+    fields["owner"] = text::format(static_cast<int>(owner_of(registry, id)));
+}
+
+void OwnerCodec::read(core::Registry& registry, core::EntityId id, const Fields& fields) const {
+    const auto found = fields.find("owner");
+    if (found == fields.end()) {
+        set_owner(registry, id, PlayerFaction);
+        return;
+    }
+    const auto number = text::parse<int>(found->second);
+    if (!number || *number < 0 || *number > std::numeric_limits<std::uint16_t>::max()) {
+        return;
+    }
+    set_owner(registry, id, static_cast<FactionId>(*number));
 }
 
 void PlayerControlledCodec::write(const core::Registry& registry, core::EntityId id,

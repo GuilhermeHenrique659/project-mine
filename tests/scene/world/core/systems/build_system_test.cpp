@@ -10,6 +10,7 @@
 #include "scene/world/core/construction/build_rules.hpp"
 #include "scene/world/core/entities/building.hpp"
 #include "scene/world/core/events/building_events.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/systems/build_system.hpp"
 
 namespace {
@@ -46,10 +47,10 @@ struct Fixture {
 TEST(BuildSystem, ARequestedHeadquartersStandsFinishedOnItsTile) {
     // Given
     Fixture f;
-    world::BuildSystem system(f.registry, f.bus, f.terrain, f.factory, f.player);
+    world::BuildSystem system(f.registry, f.bus, f.terrain, f.factory);
 
     // When
-    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, Grass});
+    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, Grass, f.player});
 
     // Then
     ASSERT_EQ(f.building_count(), 1u);
@@ -67,11 +68,11 @@ TEST(BuildSystem, ARequestedHeadquartersStandsFinishedOnItsTile) {
 TEST(BuildSystem, ARefusedRequestBuildsNothing) {
     // Given
     Fixture f;
-    world::BuildSystem system(f.registry, f.bus, f.terrain, f.factory, f.player);
-    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, Grass});
+    world::BuildSystem system(f.registry, f.bus, f.terrain, f.factory);
+    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, Grass, f.player});
 
     // When
-    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, {4, 4}});
+    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, {4, 4}, f.player});
 
     // Then
     EXPECT_EQ(f.building_count(), 1u);
@@ -80,29 +81,44 @@ TEST(BuildSystem, ARefusedRequestBuildsNothing) {
 TEST(BuildSystem, APlacedBuildingIsAnnouncedWithItsTile) {
     // Given
     Fixture f;
-    world::BuildSystem system(f.registry, f.bus, f.terrain, f.factory, f.player);
+    world::BuildSystem system(f.registry, f.bus, f.terrain, f.factory);
     std::vector<world::TileCoord> placed;
     f.bus.subscribe<world::BuildingPlaced>(
         [&](const world::BuildingPlaced& event) { placed.push_back(event.tile); });
 
     // When
-    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, Grass});
+    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, Grass, f.player});
 
     // Then
     ASSERT_EQ(placed.size(), 1u);
     EXPECT_EQ(placed.front(), Grass);
 }
 
+TEST(BuildSystem, APlacedBuildingBelongsToTheFactionOfItsPayer) {
+    // Given
+    Fixture f;
+    constexpr world::FactionId Rival{2};
+    world::set_owner(f.registry, f.player, Rival);
+    world::BuildSystem system(f.registry, f.bus, f.terrain, f.factory);
+
+    // When
+    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, Grass, f.player});
+
+    // Then
+    ASSERT_EQ(f.building_count(), 1u);
+    EXPECT_EQ(world::owner_of(f.registry, f.registry.entities().back().id), Rival);
+}
+
 TEST(BuildSystem, ARefusedRequestAnnouncesNothing) {
     // Given: a headquarters already stands, so a second one is refused
     Fixture f;
-    world::BuildSystem system(f.registry, f.bus, f.terrain, f.factory, f.player);
-    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, Grass});
+    world::BuildSystem system(f.registry, f.bus, f.terrain, f.factory);
+    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, Grass, f.player});
     int placed = 0;
     f.bus.subscribe<world::BuildingPlaced>([&](const world::BuildingPlaced&) { ++placed; });
 
     // When
-    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, {4, 4}});
+    f.bus.publish(world::BuildRequested{world::BuildingType::Headquarters, {4, 4}, f.player});
 
     // Then
     EXPECT_EQ(placed, 0);
@@ -179,6 +195,18 @@ TEST(ConstructionWorkSystem, ABuilderInReachAdvancesTheSiteByItsRate) {
 
     // Then
     EXPECT_FLOAT_EQ(f.progress(), 5.0f);
+}
+
+TEST(ConstructionWorkSystem, ABuilderDoesNotAdvanceAnotherFactionsSite) {
+    // Given: a rival's site with the builder in reach
+    WorkFixture f({6.5f, 5.5f});
+    world::set_owner(f.registry, f.site, world::FactionId{2});
+
+    // When
+    f.system.update(0.5f);
+
+    // Then
+    EXPECT_FLOAT_EQ(f.progress(), 0.0f);
 }
 
 TEST(ConstructionWorkSystem, ASiteWithNobodyWorkingOnItDoesNotAdvance) {

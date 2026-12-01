@@ -121,7 +121,7 @@ IdleReason ProductionSystem::run(core::EntityId id, const Building& building, Pr
     }
     producer.progress += producer.recipe.rate * crew * delta_time;
     while (producer.progress >= 1.0f - ProgressEpsilon) {
-        const IdleReason reason = craft(building, inventory, producer.recipe);
+        const IdleReason reason = craft(id, building, inventory, producer.recipe);
         if (reason != IdleReason::None) {
             // Waiting: keep one output ready, do not bank more.
             producer.progress = 1.0f;

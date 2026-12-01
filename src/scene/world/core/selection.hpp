@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/registry.hpp"
+#include "scene/world/core/components/owner.hpp"
 #include "scene/world/core/isometric.hpp"
 #include "scene/world/core/pathfinding/pathfinder.hpp"
 
@@ -17,7 +18,7 @@ bool takes_orders(const core::Registry& registry, core::EntityId id);
 // the two corners `a` and `b` (in any order, edges included). Only soldiers can be selected.
 std::vector<core::EntityId> soldiers_in(const core::Registry& registry,
                                         const IsoProjection& projection, ScreenPoint a,
-                                        ScreenPoint b);
+                                        ScreenPoint b, FactionId faction);
 
 // `count` distinct walkable tiles to send a group to, nearest to `goal` first (`goal`
 // itself when it is free), so units ordered together do not all stand on one tile. Fewer

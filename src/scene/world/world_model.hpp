@@ -8,6 +8,7 @@
 
 #include "scene/world/core/systems/shoot_system.hpp"
 #include "core/registry.hpp"
+#include "scene/world/core/components/owner.hpp"
 #include "event/event_bus.hpp"
 #include "game/fixed_step.hpp"
 #include "game/save_game.hpp"
@@ -95,7 +96,8 @@ public:
     void work_on(std::optional<::world::TileCoord> tile);
 
     // Opens the item transfer with the finished building on `tile` when it has an
-    // inventory and is within ::world::TransferReach of the player; otherwise nothing.
+    // inventory, belongs to the player's faction and is within ::world::TransferReach of the
+    // player; otherwise nothing.
     void open_transfer(::world::TileCoord tile);
     // The building the transfer is open with, 0 when closed. It closes by itself when the
     // player walks out of reach or the building is gone.
@@ -124,11 +126,13 @@ public:
     // Orders the selected units to walk to `goal` (::world::UnitsMoveRequested, next tick);
     // nothing without a selection.
     void order_move(::world::TileCoord goal);
-    // Right-click order for the selection: when `tile` holds something to shoot (not one of
-    // them, not the player), every selected unit keeps shooting it until it is destroyed
-    // (::world::UnitsAttackRequested, next tick; only the armed ones fire); onto a Supply building
-    // (the barracks) they go take a weapon and an ammo stack (::world::UnitsResupplyRequested);
-    // otherwise they walk there (order_move()).
+    // Right-click order for the selection: onto a vehicle of the player's faction the others
+    // get in (::world::UnitsBoardRequested); onto one of its Supply buildings (the barracks)
+    // they go take a weapon and an ammo stack (::world::UnitsResupplyRequested); when `tile`
+    // holds something to shoot (not one of them, not the player; a rival's vehicle or
+    // building too), every selected unit keeps shooting it until it is destroyed
+    // (::world::UnitsAttackRequested, next tick; only the armed ones fire); otherwise they
+    // walk there (order_move()).
     void order_units(::world::TileCoord tile);
     // F: gets the player out of the vehicle it sits in (::world::VehicleExitRequested), or
     // into the nearest vehicle within ::world::BoardReach (::world::VehicleBoardRequested);
@@ -171,6 +175,10 @@ public:
     // Read-only access to the simulation for the view.
     const core::Registry& registry() const { return registry_; }
     core::EntityId player_id() const { return player_; }
+    // The faction this model plays: the player character's. What the screen lists (power,
+    // workers, logistics) and what the player may select or use belongs to it; nothing in
+    // the simulation assumes which faction that is.
+    ::world::FactionId faction() const;
 
     // The ground of this world, generated from the save's seed.
     const ::world::Terrain& terrain() const { return terrain_; }

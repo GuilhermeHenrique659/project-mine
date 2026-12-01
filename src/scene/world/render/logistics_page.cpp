@@ -40,16 +40,16 @@ std::pair<core::EntityId, core::EntityId> key_of(::world::RouteKey route) {
 } // namespace
 
 LogisticsPage::LogisticsPage(const core::Registry& registry, const ::world::RouteNetwork& network,
-                             AssignHandler on_assign, ModeHandler on_mode)
+                             ::world::FactionId faction, AssignHandler on_assign, ModeHandler on_mode)
     : ui::Composite(ui::theme::label_style()), registry_(registry), network_(network),
-      on_assign_(std::move(on_assign)), on_mode_(std::move(on_mode)) {}
+      faction_(faction), on_assign_(std::move(on_assign)), on_mode_(std::move(on_mode)) {}
 
 ::world::HaulMode LogisticsPage::chosen_mode(::world::RouteKey route) const {
     const auto chosen = modes_.find(key_of(route));
     if (chosen != modes_.end()) {
         return chosen->second;
     }
-    for (const auto& entry : ::world::logistics_report(registry_, network_)) {
+    for (const auto& entry : ::world::logistics_report(registry_, network_, faction_)) {
         if (entry.key == route && entry.mode) {
             return *entry.mode;
         }
@@ -117,7 +117,7 @@ void LogisticsPage::build_tree(const std::vector<Line>& lines) const {
 }
 
 void LogisticsPage::sync(const ui::Canvas& canvas) const {
-    const auto report = ::world::logistics_report(registry_, network_);
+    const auto report = ::world::logistics_report(registry_, network_, faction_);
     // Every line top to bottom: a group's heading, then its rows unless the group is folded.
     std::vector<Line> lines;
     for (std::size_t i = 0; i < report.size(); ++i) {

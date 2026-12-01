@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/registry.hpp"
+#include "scene/world/core/faction.hpp"
 #include "event/event_bus.hpp"
 #include "scene/world/core/components/player_controlled.hpp"
 #include "scene/world/core/components/position.hpp"
@@ -67,6 +68,22 @@ TEST(VehicleSystem, ACharacterWithinReachGetsIn) {
     // Then
     ASSERT_NE(f.registry.get<world::Passenger>(player), nullptr);
     EXPECT_EQ(f.registry.get<world::Passenger>(player)->vehicle, tank);
+}
+
+TEST(VehicleSystem, NobodyGetsIntoAnotherFactionsVehicle) {
+    // Given: a rival's tank within reach of a soldier who is told to get in
+    Fixture f;
+    const core::EntityId tank = world::spawn_battle_tank(f.registry, "Tank", {1.5f, 0.5f});
+    world::set_owner(f.registry, tank, world::FactionId{2});
+    const core::EntityId soldier = world::spawn_soldier(f.registry, "Soldier", {0.5f, 0.5f});
+
+    // When
+    f.bus.publish(world::VehicleBoardRequested{soldier, tank});
+    f.bus.publish(world::UnitsBoardRequested{{soldier}, tank});
+
+    // Then
+    EXPECT_FALSE(f.registry.has<world::Passenger>(soldier));
+    EXPECT_FALSE(f.registry.has<world::BoardOrder>(soldier));
 }
 
 TEST(VehicleSystem, ACharacterOutOfReachStaysOut) {

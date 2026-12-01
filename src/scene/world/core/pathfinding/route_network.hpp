@@ -51,15 +51,16 @@ public:
     virtual std::vector<RouteRequest> plan(const core::Registry& registry) const = 0;
 };
 
-// One Worker route from the headquarters to every other building (none without a
-// headquarters), except finished pipes nobody is walking to or from.
+// One Worker route from each faction's headquarters to every other building of that
+// faction (none for a faction without a headquarters), except finished pipes nobody is
+// walking to or from.
 class HeadquartersRoutePlanner : public RoutePlanner {
 public:
     std::vector<RouteRequest> plan(const core::Registry& registry) const override;
 };
 
-// One Logistic route from every storage to every production building (one with a
-// Producer, finished or not).
+// One Logistic route from every storage to every production building of its faction (one
+// with a Producer or a fuelled Generator, finished or not).
 class LogisticRoutePlanner : public RoutePlanner {
 public:
     std::vector<RouteRequest> plan(const core::Registry& registry) const override;

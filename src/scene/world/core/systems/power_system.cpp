@@ -5,6 +5,7 @@
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/power.hpp"
+#include "scene/world/core/faction.hpp"
 
 namespace world {
 
@@ -46,24 +47,29 @@ void run_generator(Generator& generator, SolidInventory* inventory, float delta_
 
 PowerSystem::PowerSystem(core::Registry& registry) : registry_(registry) {}
 
+PowerSystem::Balance PowerSystem::balance(FactionId faction) const {
+    const auto found = balances_.find(faction);
+    return found == balances_.end() ? Balance{} : found->second;
+}
+
 void PowerSystem::update(float delta_time) {
-    supply_kw_ = 0.0f;
-    demand_kw_ = 0.0f;
+    balances_.clear();
     registry_.each<Generator>([&](core::EntityId id, Generator& generator) {
         if (registry_.has<ConstructionSite>(id)) {
             return;
         }
         run_generator(generator, registry_.get<SolidInventory>(id), delta_time);
-        supply_kw_ += generator.output_kw;
+        balances_[owner_of(registry_, id)].supply_kw += generator.output_kw;
     });
     registry_.each<PowerConsumer>([&](core::EntityId id, PowerConsumer& consumer) {
         if (!registry_.has<ConstructionSite>(id)) {
-            demand_kw_ += consumer.demand_kw;
+            balances_[owner_of(registry_, id)].demand_kw += consumer.demand_kw;
         }
     });
-    const bool powered = demand_kw_ <= supply_kw_;
-    registry_.each<PowerConsumer>(
-        [&](core::EntityId, PowerConsumer& consumer) { consumer.powered = powered; });
+    registry_.each<PowerConsumer>([&](core::EntityId id, PowerConsumer& consumer) {
+        const Balance network = balance(owner_of(registry_, id));
+        consumer.powered = network.demand_kw <= network.supply_kw;
+    });
 }
 
 } // namespace world

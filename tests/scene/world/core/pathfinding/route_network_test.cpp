@@ -5,6 +5,7 @@
 #include "core/registry.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/route_follower.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
 
@@ -46,6 +47,30 @@ TEST(RouteNetwork, HeadquartersGetsOneRouteToEveryOtherBuilding) {
     EXPECT_EQ(to_a->tiles.front(), (TileCoord{0, 0}));
     EXPECT_EQ(to_a->tiles.back(), (TileCoord{5, 0}));
     EXPECT_EQ(to_b->tiles.back(), (TileCoord{0, -6}));
+}
+
+TEST(RouteNetwork, EachHeadquartersGetsRoutesOnlyToTheBuildingsOfItsFaction) {
+    // Given: two bases, each a headquarters and a mine
+    Fixture f;
+    constexpr world::FactionId Rival{2};
+    const auto player_hq = f.add(world::BuildingType::Headquarters, {0, 0});
+    const auto player_mine = f.add(world::BuildingType::Mine, {5, 0});
+    const auto rival_hq = f.add(world::BuildingType::Headquarters, {0, 8});
+    const auto rival_mine = f.add(world::BuildingType::Mine, {5, 8});
+    for (const auto id : {player_hq, player_mine}) {
+        world::set_owner(f.registry, id, world::PlayerFaction);
+    }
+    for (const auto id : {rival_hq, rival_mine}) {
+        world::set_owner(f.registry, id, Rival);
+    }
+
+    // When
+    f.network.rebuild(f.registry, f.terrain);
+
+    // Then
+    EXPECT_EQ(f.network.routes().size(), 2u);
+    EXPECT_NE(f.network.find({player_hq, player_mine}), nullptr);
+    EXPECT_NE(f.network.find({rival_hq, rival_mine}), nullptr);
 }
 
 TEST(RouteNetwork, WithoutHeadquartersThereAreNoRoutes) {

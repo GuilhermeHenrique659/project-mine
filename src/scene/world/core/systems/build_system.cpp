@@ -12,22 +12,22 @@
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/construction/build_rules.hpp"
 #include "scene/world/core/events/building_events.hpp"
+#include "scene/world/core/faction.hpp"
 
 namespace world {
 
 BuildSystem::BuildSystem(core::Registry& registry, event::EventBus& bus, const Terrain& terrain,
-                         const EntityFactory& factory, core::EntityId payer)
+                         const EntityFactory& factory)
     : registry_(registry),
       bus_(bus),
       terrain_(terrain),
       factory_(factory),
-      payer_(payer),
       subscription_(event::subscribe_scoped<BuildRequested>(bus, [this](const BuildRequested& request) {
           const Construction* construction = find_construction(request.type);
           if (construction == nullptr) {
               return;
           }
-          if (build(registry_, factory_, *construction, request.tile, terrain_, payer_) !=
+          if (build(registry_, factory_, *construction, request.tile, terrain_, request.payer) !=
               BuildResult::Ok) {
               return;
           }
@@ -41,10 +41,10 @@ ConstructionWorkSystem::ConstructionWorkSystem(core::Registry& registry, event::
 
 void ConstructionWorkSystem::update(float delta_time) {
     std::vector<core::EntityId> finished;
-    registry_.each<Builder, Position>([&](core::EntityId, Builder& builder, Position& at) {
+    registry_.each<Builder, Position>([&](core::EntityId id, Builder& builder, Position& at) {
         ConstructionSite* site = registry_.get<ConstructionSite>(builder.site);
         const Position* site_at = registry_.get<Position>(builder.site);
-        if (site == nullptr || site_at == nullptr) {
+        if (site == nullptr || site_at == nullptr || !same_faction(registry_, id, builder.site)) {
             return;
         }
         if (distance_to_building(registry_, builder.site, at.point) > BuildReach || site->progress >= site->effort) {

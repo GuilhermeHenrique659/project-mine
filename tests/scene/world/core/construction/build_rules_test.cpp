@@ -6,6 +6,7 @@
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/construction/build_rules.hpp"
+#include "scene/world/core/faction.hpp"
 
 namespace {
 
@@ -33,9 +34,13 @@ std::optional<world::TileCoord> find_water(const world::Terrain& terrain) {
     return std::nullopt;
 }
 
-void place(core::Registry& registry, world::BuildingType type, world::TileCoord tile) {
+constexpr world::FactionId Rival{2};
+
+void place(core::Registry& registry, world::BuildingType type, world::TileCoord tile,
+           world::FactionId faction = world::NoFaction) {
     const core::EntityId id = registry.create("building");
     registry.add(id, world::Building{type, tile});
+    world::set_owner(registry, id, faction);
 }
 
 } // namespace
@@ -46,7 +51,7 @@ TEST(BuildRules, TheFirstHeadquartersCanBeBuiltWithoutPaying) {
     const world::Terrain terrain(7);
 
     // When
-    const auto result = world::can_build(registry, headquarters(), Grass, terrain, nullptr);
+    const auto result = world::can_build(registry, headquarters(), Grass, terrain, world::NoFaction, nullptr);
 
     // Then
     EXPECT_EQ(result, world::BuildResult::Ok);
@@ -59,11 +64,41 @@ TEST(BuildRules, ASecondHeadquartersIsRefused) {
     place(registry, world::BuildingType::Headquarters, {5, 5});
 
     // When
-    const auto result = world::can_build(registry, headquarters(), Grass, terrain, nullptr);
+    const auto result = world::can_build(registry, headquarters(), Grass, terrain, world::NoFaction, nullptr);
 
     // Then
-    EXPECT_TRUE(world::has_headquarters(registry));
+    EXPECT_TRUE(world::has_headquarters(registry, world::NoFaction));
     EXPECT_EQ(result, world::BuildResult::AlreadyExists);
+}
+
+TEST(BuildRules, EachFactionMayBuildItsOwnHeadquarters) {
+    // Given: the player's headquarters stands, away from Grass
+    core::Registry registry;
+    const world::Terrain terrain(7);
+    place(registry, world::BuildingType::Headquarters, {10, 10}, world::PlayerFaction);
+
+    // When
+    const auto rival = world::can_build(registry, headquarters(), Grass, terrain, Rival, nullptr);
+    const auto player = world::can_build(registry, headquarters(), Grass, terrain,
+                                         world::PlayerFaction, nullptr);
+
+    // Then
+    EXPECT_EQ(rival, world::BuildResult::Ok);
+    EXPECT_EQ(player, world::BuildResult::AlreadyExists);
+}
+
+TEST(BuildRules, AnotherFactionsHeadquartersDoesNotUnlockBuildings) {
+    // Given
+    core::Registry registry;
+    place(registry, world::BuildingType::Headquarters, {5, 5}, world::PlayerFaction);
+
+    // When
+    const auto rival = world::check_unlocked(registry, mine(), Rival);
+    const auto player = world::check_unlocked(registry, mine(), world::PlayerFaction);
+
+    // Then
+    EXPECT_EQ(rival, world::BuildResult::NeedsHeadquarters);
+    EXPECT_EQ(player, world::BuildResult::Ok);
 }
 
 TEST(BuildRules, EntriesWithoutATypeCannotBeBuilt) {
@@ -72,7 +107,7 @@ TEST(BuildRules, EntriesWithoutATypeCannotBeBuilt) {
     place(registry, world::BuildingType::Headquarters, {5, 5});
 
     // When
-    const auto result = world::check_unlocked(registry, world::Construction{"Storage", "icon"});
+    const auto result = world::check_unlocked(registry, world::Construction{"Storage", "icon"}, world::NoFaction);
 
     // Then
     EXPECT_EQ(result, world::BuildResult::NotBuildable);
@@ -83,9 +118,9 @@ TEST(BuildRules, OtherBuildingsNeedAHeadquartersFirst) {
     core::Registry registry;
 
     // When
-    const auto before = world::check_unlocked(registry, mine());
+    const auto before = world::check_unlocked(registry, mine(), world::NoFaction);
     place(registry, world::BuildingType::Headquarters, {5, 5});
-    const auto after = world::check_unlocked(registry, mine());
+    const auto after = world::check_unlocked(registry, mine(), world::NoFaction);
 
     // Then
     EXPECT_EQ(before, world::BuildResult::NeedsHeadquarters);
@@ -103,8 +138,8 @@ TEST(BuildRules, WaterAndOccupiedTilesAreBlocked) {
     inventory.add(world::items::IronOre, 10);
 
     // When
-    const auto on_water = world::can_build(registry, mine(), *water, terrain, &inventory);
-    const auto on_building = world::can_build(registry, mine(), Grass, terrain, &inventory);
+    const auto on_water = world::can_build(registry, mine(), *water, terrain, world::NoFaction, &inventory);
+    const auto on_building = world::can_build(registry, mine(), Grass, terrain, world::NoFaction, &inventory);
 
     // Then
     EXPECT_EQ(on_water, world::BuildResult::TileBlocked);
@@ -120,10 +155,10 @@ TEST(BuildRules, TheCostMustBeInThePayersInventory) {
     inventory.add(world::items::IronOre, 9);
 
     // When
-    const auto short_by_one = world::can_build(registry, mine(), Grass, terrain, &inventory);
+    const auto short_by_one = world::can_build(registry, mine(), Grass, terrain, world::NoFaction, &inventory);
     inventory.add(world::items::IronOre, 1);
-    const auto enough = world::can_build(registry, mine(), Grass, terrain, &inventory);
-    const auto no_payer = world::can_build(registry, mine(), Grass, terrain, nullptr);
+    const auto enough = world::can_build(registry, mine(), Grass, terrain, world::NoFaction, &inventory);
+    const auto no_payer = world::can_build(registry, mine(), Grass, terrain, world::NoFaction, nullptr);
 
     // Then
     EXPECT_EQ(short_by_one, world::BuildResult::NotEnoughResources);
@@ -170,8 +205,8 @@ TEST(BuildRules, AMineMustStandOnAnOreTile) {
     ASSERT_TRUE(ore);
 
     // When
-    const auto on_grass = world::can_build(registry, catalog_mine(), Grass, terrain, &inventory);
-    const auto on_ore = world::can_build(registry, catalog_mine(), *ore, terrain, &inventory);
+    const auto on_grass = world::can_build(registry, catalog_mine(), Grass, terrain, world::NoFaction, &inventory);
+    const auto on_ore = world::can_build(registry, catalog_mine(), *ore, terrain, world::NoFaction, &inventory);
 
     // Then
     EXPECT_EQ(on_grass, world::BuildResult::NeedsOre);
@@ -188,8 +223,8 @@ TEST(BuildRules, AMultiTileBuildingIsBlockedByABuildingUnderAnyOfItsTiles) {
     big.size = {2, 2};
 
     // When
-    const auto overlapping = world::can_build(registry, big, Grass, terrain, nullptr);
-    const auto beside = world::can_build(registry, big, {Grass.x - 2, Grass.y}, terrain, nullptr);
+    const auto overlapping = world::can_build(registry, big, Grass, terrain, world::NoFaction, nullptr);
+    const auto beside = world::can_build(registry, big, {Grass.x - 2, Grass.y}, terrain, world::NoFaction, nullptr);
 
     // Then
     EXPECT_EQ(overlapping, world::BuildResult::TileBlocked);
@@ -215,7 +250,7 @@ TEST(BuildRules, AMultiTileBuildingIsBlockedByWaterUnderAnyOfItsTiles) {
     big.size = {2, 2};
 
     // When: the origin is dry, the footprint's far corner is water
-    const auto result = world::can_build(registry, big, *origin, terrain, nullptr);
+    const auto result = world::can_build(registry, big, *origin, terrain, world::NoFaction, nullptr);
 
     // Then
     EXPECT_EQ(result, world::BuildResult::TileBlocked);
@@ -255,9 +290,9 @@ TEST(BuildRules, AnOilPumpMustStandOnCrudeOilNotOnSolidOre) {
     const auto& pump = *world::find_construction(world::BuildingType::OilPump);
 
     // When
-    const auto on_oil = world::can_build(registry, pump, *oil, terrain, &payer);
-    const auto on_iron = world::can_build(registry, pump, *iron, terrain, &payer);
-    const auto on_grass = world::can_build(registry, pump, Grass, terrain, &payer);
+    const auto on_oil = world::can_build(registry, pump, *oil, terrain, world::NoFaction, &payer);
+    const auto on_iron = world::can_build(registry, pump, *iron, terrain, world::NoFaction, &payer);
+    const auto on_grass = world::can_build(registry, pump, Grass, terrain, world::NoFaction, &payer);
 
     // Then
     EXPECT_EQ(on_oil, world::BuildResult::Ok);
@@ -276,7 +311,7 @@ TEST(BuildRules, AMineCannotStandOnCrudeOil) {
 
     // When
     const auto result = world::can_build(
-        registry, *world::find_construction(world::BuildingType::Mine), *oil, terrain, &payer);
+        registry, *world::find_construction(world::BuildingType::Mine), *oil, terrain, world::NoFaction, &payer);
 
     // Then
     EXPECT_EQ(result, world::BuildResult::NeedsOre);

@@ -15,7 +15,7 @@ namespace {
 struct Page {
     core::Registry registry;
     world::PowerSystem system{registry};
-    scene::world::EnergyPage page{registry};
+    scene::world::EnergyPage page{registry, ::world::NoFaction};
     FakeCanvas canvas;
 
     void build(world::BuildingType type, std::string name, world::TileCoord tile) {

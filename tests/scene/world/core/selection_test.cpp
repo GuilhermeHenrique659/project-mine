@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/registry.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/entities/worker.hpp"
 #include "scene/world/core/selection.hpp"
@@ -30,10 +31,27 @@ TEST(Selection, ABoxSelectsOnlyTheSoldiersDrawnInsideIt) {
 
     // When
     const auto selected =
-        world::soldiers_in(registry, Projection, {at.x - 10, at.y - 10}, {at.x + 10, at.y + 10});
+        world::soldiers_in(registry, Projection, {at.x - 10, at.y - 10}, {at.x + 10, at.y + 10}, world::NoFaction);
 
     // Then
     EXPECT_EQ(selected, std::vector<core::EntityId>{inside});
+}
+
+TEST(Selection, ABoxSelectsOnlyTheSoldiersOfTheGivenFaction) {
+    // Given: two soldiers on the same spot, one of them a rival's
+    core::Registry registry;
+    const core::EntityId own = world::spawn_soldier(registry, "Soldier", {2.0f, 2.0f});
+    world::set_owner(registry, own, world::PlayerFaction);
+    const core::EntityId rival = world::spawn_soldier(registry, "Soldier", {2.0f, 2.0f});
+    world::set_owner(registry, rival, world::FactionId{2});
+    const world::ScreenPoint at = on_screen({2.0f, 2.0f});
+
+    // When
+    const auto selected = world::soldiers_in(registry, Projection, {at.x - 10, at.y - 10},
+                                             {at.x + 10, at.y + 10}, world::PlayerFaction);
+
+    // Then
+    EXPECT_EQ(selected, std::vector<core::EntityId>{own});
 }
 
 TEST(Selection, TheBoxCornersCanBeGivenInAnyOrder) {
@@ -44,7 +62,7 @@ TEST(Selection, TheBoxCornersCanBeGivenInAnyOrder) {
 
     // When: dragged from bottom right to top left
     const auto selected =
-        world::soldiers_in(registry, Projection, {at.x + 10, at.y + 10}, {at.x - 10, at.y - 10});
+        world::soldiers_in(registry, Projection, {at.x + 10, at.y + 10}, {at.x - 10, at.y - 10}, world::NoFaction);
 
     // Then
     EXPECT_EQ(selected, std::vector<core::EntityId>{soldier});
@@ -58,7 +76,7 @@ TEST(Selection, WorkersInsideTheBoxAreNotSelected) {
 
     // When
     const auto selected =
-        world::soldiers_in(registry, Projection, {at.x - 10, at.y - 10}, {at.x + 10, at.y + 10});
+        world::soldiers_in(registry, Projection, {at.x - 10, at.y - 10}, {at.x + 10, at.y + 10}, world::NoFaction);
 
     // Then
     EXPECT_TRUE(selected.empty());
@@ -114,7 +132,7 @@ TEST(Selection, ABoxSelectsTanksButNotTheSoldiersInsideThem) {
 
     // When
     const auto selected =
-        world::soldiers_in(registry, Projection, {at.x - 10, at.y - 10}, {at.x + 10, at.y + 10});
+        world::soldiers_in(registry, Projection, {at.x - 10, at.y - 10}, {at.x + 10, at.y + 10}, world::NoFaction);
 
     // Then
     EXPECT_EQ(selected, std::vector<core::EntityId>{tank});
@@ -130,7 +148,7 @@ TEST(Selection, ABoxLeavesOutEmptyVehiclesThatCannotTakeOrders) {
 
     // When
     const auto selected =
-        world::soldiers_in(registry, Projection, {a.x - 40, a.y - 40}, {b.x + 40, b.y + 40});
+        world::soldiers_in(registry, Projection, {a.x - 40, a.y - 40}, {b.x + 40, b.y + 40}, world::NoFaction);
 
     // Then
     EXPECT_EQ(selected, std::vector<core::EntityId>{soldier});
