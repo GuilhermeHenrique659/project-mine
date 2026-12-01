@@ -18,6 +18,7 @@
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/entities/worker.hpp"
 #include "scene/world/core/components/hauler.hpp"
+#include "scene/world/core/entities/cargo_truck.hpp"
 
 namespace {
 
@@ -405,7 +406,7 @@ TEST_F(EntityRendererTexture, AHeadquartersStillBeingBuiltStaysACube) {
 
 TEST_F(EntityRendererTexture, AHaulingWorkerIsDrawnAsAForkliftTurnedToItsFacing) {
     // Given: the forklift sheet loads; a hauler facing east
-    const graphics::GameSprites sprites = sprites_with(graphics::ForkliftSpriteName, forklift());
+    const graphics::GameSprites sprites = sprites_with(graphics::vehicle_sprite_name(graphics::ForkliftSprite), forklift());
     core::Registry registry;
     const core::EntityId id = world::spawn_worker(registry, "Worker", {0.0f, 0.0f});
     registry.add(id, world::Hauler{});
@@ -424,4 +425,25 @@ TEST_F(EntityRendererTexture, AHaulingWorkerIsDrawnAsAForkliftTurnedToItsFacing)
     ASSERT_TRUE(drawn.options.source);
     EXPECT_FLOAT_EQ(drawn.options.source->y, 9.0f * 40.0f);
     EXPECT_FLOAT_EQ(drawn.dest.x + 21.0f, Screen.width / 2.0f);
+}
+
+TEST_F(EntityRendererTexture, AVehicleIsDrawnWithTheSheetOfItsOwnKindTurnedToItsFacing) {
+    // Given: a cargo truck sheet loads; a cargo truck facing east
+    const graphics::GameSprites sprites =
+        sprites_with(graphics::vehicle_sprite_name("cargo_truck"), forklift());
+    core::Registry registry;
+    const core::EntityId id = world::spawn_cargo_truck(registry, "Cargo Truck", {0.0f, 0.0f});
+    registry.get<world::Facing>(id)->degrees = 90.0f;
+    const world::Camera camera;
+    const scene::world::EntityRenderer renderer(registry, camera, sprites);
+    FakeCanvas canvas;
+
+    // When
+    renderer.draw(canvas, Screen);
+
+    // Then: no box, row 9 (east) of its sheet
+    EXPECT_TRUE(canvas.triangles.empty());
+    ASSERT_EQ(canvas.textures.size(), 1u);
+    ASSERT_TRUE(canvas.textures.front().options.source);
+    EXPECT_FLOAT_EQ(canvas.textures.front().options.source->y, 9.0f * 40.0f);
 }

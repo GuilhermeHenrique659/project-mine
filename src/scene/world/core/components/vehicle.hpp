@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "core/entity.hpp"
@@ -15,10 +16,12 @@ inline constexpr float BoardReach = 2.0f;
 
 // Something characters ride in (see spawn_vehicle): `seats` passengers at most, listed in
 // boarding order. A vehicle moves and shoots only while someone is inside (is_crewed).
-// The passengers are not saved: a loaded vehicle is empty.
+// The passengers are not saved: a loaded vehicle is empty. `sprite` names the sheet it is
+// drawn with (graphics::vehicle_sprite_name: "battle_tank" = units/battle_tank).
 struct Vehicle {
     std::size_t seats = 0;
     std::vector<core::EntityId> passengers;
+    std::string sprite;
 };
 
 // A character sitting in `vehicle`: it is not drawn, does not walk, collide, shoot or get
@@ -40,8 +43,5 @@ struct BoardOrder {
 struct MountedWeapon {
     WeaponStats stats;
 };
-
-// Marks a Battle Tank (see spawn_battle_tank).
-struct BattleTank {};
 
 } // namespace world

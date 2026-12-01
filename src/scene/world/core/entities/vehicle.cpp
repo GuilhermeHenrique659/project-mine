@@ -22,7 +22,7 @@ core::EntityId spawn_vehicle(core::Registry& registry, std::string label, WorldP
     const core::EntityId id = spawn_unit(registry, std::move(label), position);
     // A vehicle carries people, it does not build.
     registry.remove<Builder>(id);
-    registry.add(id, Vehicle{spec.seats, {}});
+    registry.add(id, Vehicle{spec.seats, {}, spec.sprite});
     registry.add(id, Mover{spec.speed});
     registry.add(id, DriveControl{});
     registry.add(id, Health{spec.health});

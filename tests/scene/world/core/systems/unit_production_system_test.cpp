@@ -1,14 +1,19 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <vector>
 
 #include "core/registry.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/persistent.hpp"
+#include "scene/world/core/components/production_methods.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/construction/construction.hpp"
+#include "scene/world/core/entities/battle_tank.hpp"
+#include "scene/world/core/entities/cargo_truck.hpp"
 #include "scene/world/core/entities/building.hpp"
 #include "scene/world/core/entities/entity_factory.hpp"
 #include "scene/world/core/occupancy.hpp"
@@ -60,15 +65,18 @@ struct VehicleFactoryFixture {
         return registry.get<world::SolidInventory>(building)->count(item);
     }
 
-    std::vector<core::EntityId> tanks() const {
+    std::vector<core::EntityId> spawned(const std::string& archetype) const {
         std::vector<core::EntityId> found;
         for (const core::Entity& entity : registry.entities()) {
-            if (registry.has<world::BattleTank>(entity.id)) {
+            const auto* persistent = registry.get<world::Persistent>(entity.id);
+            if (persistent != nullptr && persistent->archetype == archetype) {
                 found.push_back(entity.id);
             }
         }
         return found;
     }
+
+    std::vector<core::EntityId> tanks() const { return spawned(world::BattleTankArchetype); }
 
     void run(int seconds) {
         for (int second = 0; second < seconds; ++second) {
@@ -129,4 +137,23 @@ TEST(UnitProductionSystem, AVehicleFactoryMissingAPartMakesNoTank) {
     // Then
     EXPECT_TRUE(f.tanks().empty());
     EXPECT_EQ(f.registry.get<world::BuildingStatus>(f.id)->reason, world::IdleReason::MissingInput);
+}
+
+TEST(UnitProductionSystem, AVehicleFactorySwitchedToCargoTrucksRollsOutACargoTruck) {
+    // Given: no tank parts, switched to Cargo Truck and stocked with one truck's parts
+    VehicleFactoryFixture f(0);
+    const auto& methods = *f.registry.get<world::ProductionMethods>(f.id);
+    ASSERT_TRUE(world::select_production_method(
+        f.registry, f.id, *world::find_production_method(methods, "Cargo Truck")));
+    const world::Recipe& recipe = f.registry.get<world::Producer>(f.id)->recipe;
+    for (const world::ItemStack& input : recipe.inputs) {
+        f.registry.get<world::SolidInventory>(f.id)->add(input.item, input.count);
+    }
+
+    // When
+    f.run(static_cast<int>(std::lround(1.0f / recipe.rate)));
+
+    // Then
+    EXPECT_EQ(f.spawned(world::CargoTruckArchetype).size(), 1u);
+    EXPECT_TRUE(f.tanks().empty());
 }

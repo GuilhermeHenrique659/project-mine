@@ -1,5 +1,6 @@
 #include "scene/world/core/systems/vehicle_drive_system.hpp"
 
+#include "scene/world/core/components/character.hpp"
 #include "scene/world/core/components/drive.hpp"
 #include "scene/world/core/components/facing.hpp"
 #include "scene/world/core/components/mover.hpp"
@@ -26,6 +27,11 @@ void VehicleDriveSystem::update(float delta_time) {
         vehicle.step(control, delta_time);
         if (Facing* facing = registry_.get<Facing>(id)) {
             facing->degrees = facing_of(vehicle.forward());
+        }
+        // Its sheet plays "drive" while it rolls and "idle" once parked.
+        if (Character* character = registry_.get<Character>(id)) {
+            character->state = length(vehicle.velocity()) > RollingSpeed ? CharacterState::Moving
+                                                                          : CharacterState::Idle;
         }
     });
 }

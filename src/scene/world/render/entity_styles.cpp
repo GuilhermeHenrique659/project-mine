@@ -106,17 +106,19 @@ public:
         return registry.has<::world::Vehicle>(id);
     }
 
-    // Its sprite turned to its facing (treads rolling while it moves); the box without one.
+    // Its own sheet (Vehicle::sprite) turned to its facing (wheels or treads rolling while
+    // it moves); the box without one.
     EntityLook look(const core::Registry& registry, core::EntityId id,
                     const LookContext& context) const override {
         const Cube box(VehicleCubeSize * context.scale, VehicleFront, VehicleTop);
         const auto* character = registry.get<::world::Character>(id);
-        if (!registry.has<::world::BattleTank>(id) || character == nullptr) {
+        if (character == nullptr) {
             return {box, std::nullopt, std::nullopt};
         }
         return {box,
-                context.sprites.battle_tank(facing_degrees(registry, id), character->state,
-                                            context.seconds),
+                context.sprites.vehicle(registry.get<::world::Vehicle>(id)->sprite,
+                                        facing_degrees(registry, id), character->state,
+                                        context.seconds),
                 std::nullopt};
     }
 
@@ -142,7 +144,7 @@ public:
         if (!registry.has<::world::Hauler>(id)) {
             return look;
         }
-        if (auto forklift = context.sprites.forklift(facing_degrees(registry, id),
+        if (auto forklift = context.sprites.vehicle(graphics::ForkliftSprite, facing_degrees(registry, id),
                                                      registry.get<::world::Character>(id)->state,
                                                      context.seconds)) {
             look.sprite = forklift;

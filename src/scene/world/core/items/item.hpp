@@ -65,13 +65,19 @@ enum class FireMode { SemiAutomatic, Automatic };
 
 // What a weapon item does when fired: `range` in tiles, `damage` in hit points,
 // `cooldown` in seconds between shots, its fire mode and `accuracy`, the chance (0 to 1) a
-// shot by a shooter without experience hits (see hit_chance).
+// shot by a shooter without experience hits (see hit_chance). A gun lobbing shells
+// (artillery) also has a `min_range` (tiles) it cannot fire within, a `blast_radius`
+// (tiles) around the target its hit damages everything in, and `fires_stationary`: it
+// fires only while its vehicle stands still.
 struct WeaponStats {
     float range;
     int damage;
     float cooldown;
     FireMode mode;
     float accuracy;
+    float min_range = 0.0f;
+    float blast_radius = 0.0f;
+    bool fires_stationary = false;
 };
 
 // The stats of an item type that can be fired; empty for anything that is not a weapon.

@@ -1,6 +1,9 @@
 #include "scene/world/core/construction/construction.hpp"
 
 #include "scene/world/core/entities/battle_tank.hpp"
+#include "scene/world/core/entities/cargo_truck.hpp"
+#include "scene/world/core/entities/liquid_cargo_truck.hpp"
+#include "scene/world/core/entities/mobile_artillery.hpp"
 
 #include "scene/world/core/construction/construction_builder.hpp"
 
@@ -237,8 +240,21 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .consumes(items::Tool, 100)
                  .spawns(BattleTankArchetype, "Battle Tank").crafts_per_second(1.0f / 120.0f)
                  .method("Battle Tank")
-                 .planned_method("Cargo Truck").planned_method("Liquid Cargo Truck")
-                 .planned_method("Mobile Artillery")
+                 .consumes(items::Engine, 4).consumes(items::Steel, 80)
+                 .consumes(items::Electronics, 30).consumes(items::Tool, 30)
+                 .spawns(CargoTruckArchetype, "Cargo Truck").crafts_per_second(1.0f / 60.0f)
+                 .method("Cargo Truck")
+                 .consumes(items::Engine, 4).consumes(items::Steel, 100)
+                 .consumes(items::Electronics, 30).consumes(items::Tool, 30)
+                 .spawns(LiquidCargoTruckArchetype, "Liquid Cargo Truck")
+                 .crafts_per_second(1.0f / 60.0f)
+                 .method("Liquid Cargo Truck")
+                 .consumes(items::Engine, 6).consumes(items::Weapon, 4)
+                 .consumes(items::Steel, 150).consumes(items::Electronics, 120)
+                 .consumes(items::Tool, 60)
+                 .spawns(MobileArtilleryArchetype, "Mobile Artillery")
+                 .crafts_per_second(1.0f / 90.0f)
+                 .method("Mobile Artillery")
                  .storage(0).workers(50).power(400.0f)
                  .build(),
              ConstructionBuilder{"Training Target", "icon_training_target"}

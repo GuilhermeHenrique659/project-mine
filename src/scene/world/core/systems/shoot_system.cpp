@@ -6,8 +6,10 @@
 #include <optional>
 #include <random>
 #include <utility>
+#include <vector>
 
 #include "scene/world/core/components/combat.hpp"
+#include "scene/world/core/components/drive.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/mover.hpp"
 #include "scene/world/core/components/path_follower.hpp"
@@ -84,8 +86,11 @@ void ShootSystem::update(float delta_time) {
             registry_.remove<AttackOrder>(id);
             return;
         }
-        const auto reach = in_range(id, target);
-        if (reach && !*reach) {
+        const auto reach = reach_of(id, target);
+        if (reach == Reach::TooClose) {
+            return; // it cannot fire this close, nor would walking up help: it holds
+        }
+        if (reach == Reach::TooFar) {
             const TileCoord goal = tile_containing(registry_.get<Position>(target)->point);
             if (order.approach_goal == goal) {
                 return;
@@ -109,8 +114,8 @@ void ShootSystem::update(float delta_time) {
     });
 }
 
-std::optional<bool> ShootSystem::in_range(core::EntityId shooter_id,
-                                          core::EntityId target) const {
+std::optional<ShootSystem::Reach> ShootSystem::reach_of(core::EntityId shooter_id,
+                                                       core::EntityId target) const {
     const auto* from = registry_.get<Position>(shooter_id);
     const auto* to = registry_.get<Position>(target);
     if (from == nullptr || to == nullptr) {
@@ -121,7 +126,18 @@ std::optional<bool> ShootSystem::in_range(core::EntityId shooter_id,
         return std::nullopt;
     }
     const float away = distance(from->point, to->point);
-    return away <= weapon->range;
+    if (away > weapon->range) {
+        return Reach::TooFar;
+    }
+    if (away < weapon->min_range) {
+        return Reach::TooClose;
+    }
+    return Reach::InRange;
+}
+
+bool ShootSystem::is_moving(core::EntityId id) const {
+    const auto* drive = registry_.get<Drive>(id);
+    return drive != nullptr && length(drive->strategy->velocity()) > StandingSpeed;
 }
 
 void ShootSystem::shoot(core::EntityId shooter_id, core::EntityId target) {
@@ -138,20 +154,47 @@ void ShootSystem::shoot(core::EntityId shooter_id, core::EntityId target) {
         (registry_.has<Vehicle>(shooter_id) && !is_crewed(registry_, shooter_id))) {
         return;
     }
-    if (in_range(shooter_id, target) != true) {
+    if (reach_of(shooter_id, target) != Reach::InRange) {
         return;
     }
     const auto weapon = weapon_of(registry_, shooter_id);
+    if (weapon->fires_stationary && is_moving(shooter_id)) {
+        return;
+    }
     inventory->remove(items::Ammo, 1);
     shooter->cooldown = weapon->cooldown;
     const bool hit = roll_() < hit_chance(*weapon, shooter->experience);
     ++shooter->experience;
     bus_.publish(ShotFired{shooter_id, target, hit});
-    auto* health = registry_.get<Health>(target);
-    if (!hit || health == nullptr) {
+    if (!hit) {
         return;
     }
-    health->current -= weapon->damage;
+    if (weapon->blast_radius <= 0.0f) {
+        damage(target, weapon->damage);
+        return;
+    }
+    // The shell bursts on the target: everything within the blast is hurt, not only it.
+    const WorldPoint impact = to->point;
+    std::vector<core::EntityId> caught;
+    registry_.each<Health>([&](core::EntityId id, Health&) {
+        const auto* at = registry_.get<Position>(id);
+        if (id == shooter_id || at == nullptr || registry_.has<Passenger>(id) ||
+            distance(at->point, impact) > weapon->blast_radius) {
+            return;
+        }
+        caught.push_back(id);
+    });
+    for (const core::EntityId id : caught) {
+        damage(id, weapon->damage);
+    }
+}
+
+void ShootSystem::damage(core::EntityId target, int amount) {
+    auto* health = registry_.get<Health>(target);
+    if (health == nullptr) {
+        return;
+    }
+    health->current -= amount;
     if (health->current > 0) {
         return;
     }

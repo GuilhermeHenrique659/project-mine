@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <functional>
+#include <string>
 #include <vector>
 
 #include "core/registry.hpp"
@@ -9,6 +11,9 @@
 #include "scene/world/core/components/path_follower.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/entities/battle_tank.hpp"
+#include "scene/world/core/entities/cargo_truck.hpp"
+#include "scene/world/core/entities/liquid_cargo_truck.hpp"
+#include "scene/world/core/entities/mobile_artillery.hpp"
 #include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
 #include "scene/world/core/systems/character_move_system.hpp"
@@ -18,8 +23,17 @@
 
 namespace {
 
-// A crewed Battle Tank at the centre of tile (0, 0), pointing along world +x, and the
-// systems that walk a path with it, in the game's order.
+using Spawner = std::function<core::EntityId(core::Registry&, std::string, world::WorldPoint)>;
+
+// The vehicles on wheels: they cannot turn on the spot and back up to turn round.
+const std::vector<std::pair<const char*, Spawner>> WheeledVehicles{
+    {"Cargo Truck", world::spawn_cargo_truck},
+    {"Liquid Cargo Truck", world::spawn_liquid_cargo_truck},
+    {"Mobile Artillery", world::spawn_mobile_artillery},
+};
+
+// A crewed vehicle (a Battle Tank unless said otherwise) at the centre of tile (0, 0),
+// pointing along world +x, and the systems that walk a path with it, in the game's order.
 struct Fixture {
     core::Registry registry;
     event::EventBus bus;
@@ -27,9 +41,12 @@ struct Fixture {
     world::VehicleDriveSystem drive{registry};
     world::CharacterMoveSystem walk{registry, bus};
     world::VehicleMoveSystem roll{registry};
-    core::EntityId tank = world::spawn_battle_tank(registry, "Tank", {0.5f, 0.5f});
+    core::EntityId tank = 0;
 
-    Fixture() { world::board(registry, tank, world::spawn_soldier(registry, "Crew", {0.5f, 0.5f})); }
+    explicit Fixture(const Spawner& spawn = world::spawn_battle_tank) {
+        tank = spawn(registry, "Vehicle", {0.5f, 0.5f});
+        world::board(registry, tank, world::spawn_soldier(registry, "Crew", {0.5f, 0.5f}));
+    }
 
     // Runs at 60 ticks a second until the path is done or `seconds` pass.
     void run(float seconds) {
@@ -121,3 +138,54 @@ TEST(VehiclePath, ATankArrivingIsNotTeleportedOntoTheTileCentre) {
     // Then: never more than a tick of its top speed
     EXPECT_LE(biggest_jump, world::BattleTankSpeed / 60.0f + 0.001f);
 }
+
+TEST(VehiclePath, AWheeledVehicleDrivesAStraightPathToItsEnd) {
+    for (const auto& [name, spawn] : WheeledVehicles) {
+        SCOPED_TRACE(name);
+        // Given
+        Fixture f(spawn);
+        f.registry.add(f.tank, world::PathFollower{line({1, 0}, {8, 0})});
+
+        // When
+        f.run(20.0f);
+
+        // Then
+        EXPECT_FALSE(f.registry.has<world::PathFollower>(f.tank));
+        EXPECT_LT(f.distance_to({8, 0}), 1.0f);
+    }
+}
+
+TEST(VehiclePath, AWheeledVehicleRoundsACornerAndGetsThere) {
+    for (const auto& [name, spawn] : WheeledVehicles) {
+        SCOPED_TRACE(name);
+        // Given: along +x, then a right angle to +y
+        Fixture f(spawn);
+        std::vector<world::TileCoord> path = line({1, 0}, {6, 0});
+        for (const world::TileCoord tile : line({6, 1}, {6, 6})) path.push_back(tile);
+        f.registry.add(f.tank, world::PathFollower{path});
+
+        // When
+        f.run(20.0f);
+
+        // Then
+        EXPECT_FALSE(f.registry.has<world::PathFollower>(f.tank));
+        EXPECT_LT(f.distance_to({6, 6}), 1.0f);
+    }
+}
+
+TEST(VehiclePath, AWheeledVehicleBacksUpAndTurnsForAGoalBehindIt) {
+    for (const auto& [name, spawn] : WheeledVehicles) {
+        SCOPED_TRACE(name);
+        // Given: the goal is behind it
+        Fixture f(spawn);
+        f.registry.add(f.tank, world::PathFollower{line({-1, 0}, {-5, 0})});
+
+        // When
+        f.run(20.0f);
+
+        // Then
+        EXPECT_FALSE(f.registry.has<world::PathFollower>(f.tank));
+        EXPECT_LT(f.distance_to({-5, 0}), 1.0f);
+    }
+}
+

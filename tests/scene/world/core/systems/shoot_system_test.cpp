@@ -20,10 +20,17 @@
 #include "scene/world/core/systems/shoot_system.hpp"
 #include "scene/world/core/entities/battle_tank.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
+#include "scene/world/core/components/vehicle.hpp"
+#include "support/fake_drive.hpp"
 
 namespace {
 
 const world::WeaponStats Gun = *world::weapon_stats(world::ItemType::Weapon);
+
+// A gun lobbing shells: 20 tiles but not within 6, every shot hits, its blast hurting
+// everything within 2 tiles of where it lands, fired only while standing still.
+constexpr world::WeaponStats Mortar{20.0f, 30, 1.0f, world::FireMode::SemiAutomatic, 1.0f,
+                                    6.0f, 2.0f, true};
 
 struct Fixture {
     core::Registry registry;
@@ -39,6 +46,13 @@ struct Fixture {
         auto& inventory = registry.add(id, world::SolidInventory{2});
         inventory.add(world::items::Weapon, weapons);
         inventory.add(world::items::Ammo, ammo);
+        return id;
+    }
+
+    // A shooter with the Mortar mounted and `ammo` shells.
+    core::EntityId mortar(int ammo) {
+        const core::EntityId id = shooter(0, ammo);
+        registry.add(id, world::MountedWeapon{Mortar});
         return id;
     }
 
@@ -529,4 +543,72 @@ TEST(ShootSystem, APassengerCannotShootFromInsideAVehicle) {
     // Then
     EXPECT_EQ(f.ammo(shooter), 5);
     EXPECT_EQ(f.health(target), world::MaxHealth);
+}
+
+TEST(ShootSystem, AWeaponDoesNotFireAtATargetInsideItsMinimumRange) {
+    // Given
+    Fixture f;
+    const auto shooter = f.mortar(5);
+    const auto target = f.target(Mortar.min_range - 1.0f);
+
+    // When
+    f.shoot(shooter, target);
+
+    // Then
+    EXPECT_EQ(f.ammo(shooter), 5);
+    EXPECT_EQ(f.health(target), world::MaxHealth);
+}
+
+TEST(ShootSystem, AnAttackOrderOnATargetTooCloseNeitherFiresNorApproaches) {
+    // Given
+    Fixture f;
+    const auto shooter = f.mortar(5);
+    const auto target = f.target(Mortar.min_range - 1.0f);
+    int approaches = 0;
+    const auto subscription = event::subscribe_scoped<world::UnitsApproachRequested>(
+        f.bus, [&](const world::UnitsApproachRequested&) { ++approaches; });
+    f.bus.publish(world::UnitsAttackRequested{{shooter}, target});
+
+    // When
+    f.system.update(0.1f);
+
+    // Then
+    EXPECT_EQ(f.ammo(shooter), 5);
+    EXPECT_EQ(approaches, 0);
+}
+
+TEST(ShootSystem, ABlastDamagesEverythingWithinItsRadiusOfTheTargetAndNothingBeyond) {
+    // Given: a target 10 tiles away, one 1.5 tiles past it, one 3 tiles past it
+    Fixture f;
+    const auto shooter = f.mortar(5);
+    const auto target = f.target(10.0f);
+    const auto near = f.target(11.5f);
+    const auto far = f.target(13.0f);
+
+    // When
+    f.shoot(shooter, target);
+
+    // Then
+    EXPECT_EQ(f.health(target), world::MaxHealth - Mortar.damage);
+    EXPECT_EQ(f.health(near), world::MaxHealth - Mortar.damage);
+    EXPECT_EQ(f.health(far), world::MaxHealth);
+}
+
+TEST(ShootSystem, AWeaponFiredStandingStillHoldsFireWhileItsVehicleMoves) {
+    // Given: rolling along
+    Fixture f;
+    const auto shooter = f.mortar(5);
+    FakeDrive& drive = add_fake_drive(f.registry, shooter);
+    drive.moving = {2.0f, 0.0f};
+    const auto target = f.target(10.0f);
+
+    // When
+    f.shoot(shooter, target);
+    const int while_moving = f.ammo(shooter);
+    drive.moving = {};
+    f.shoot(shooter, target);
+
+    // Then: held while moving, fired once stopped
+    EXPECT_EQ(while_moving, 5);
+    EXPECT_EQ(f.ammo(shooter), 4);
 }

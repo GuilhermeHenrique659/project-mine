@@ -4,72 +4,51 @@
 #include <cmath>
 #include <numbers>
 
+#include "scene/world/core/drive/drive_math.hpp"
+
 namespace world {
 
 namespace {
+
+using namespace drive_math;
 
 // Off by more than this (radians) and the driver turns at full lock.
 constexpr float FullSteerAngle = std::numbers::pi_v<float> / 4.0f;
 // Closer than this (radians) counts as straight ahead.
 constexpr float AlignedAngle = 0.02f;
 
-// Moves a track's speed towards `target`: it gains speed at `acceleration` while pushing
-// further the way it goes, and loses it at `braking` otherwise (slowing or reversing).
-float approach(float current, float target, const TrackedDriveSpec& spec, float delta_time) {
-    if (current == target) {
-        return current;
-    }
-    const bool speeding_up = std::abs(target) > std::abs(current) && current * target >= 0.0f;
-    const float rate = speeding_up ? spec.acceleration : spec.braking;
-    const float change = rate * delta_time;
-    if (std::abs(target - current) <= change) {
-        return target;
-    }
-    return current + (target > current ? change : -change);
-}
-
 } // namespace
 
 void TrackedDrive::step(DriveControl control, float delta_time) {
     const float left = std::clamp(control.throttle + control.steer, -1.0f, 1.0f);
     const float right = std::clamp(control.throttle - control.steer, -1.0f, 1.0f);
-    state_.left = approach(state_.left, left * spec_.max_speed, spec_, delta_time);
-    state_.right = approach(state_.right, right * spec_.max_speed, spec_, delta_time);
+    state_.left = approach_speed(state_.left, left * spec_.max_speed, spec_.acceleration, spec_.braking,
+                                 delta_time);
+    state_.right = approach_speed(state_.right, right * spec_.max_speed, spec_.acceleration,
+                                  spec_.braking, delta_time);
     // The turn eases towards what the tracks ask for instead of jumping to it.
     const float wanted_turn = (state_.left - state_.right) / spec_.track_gauge;
     state_.turn_rate +=
         (wanted_turn - state_.turn_rate) * (1.0f - std::exp(-spec_.turn_response * delta_time));
-    state_.heading += state_.turn_rate * delta_time;
-    state_.heading = std::remainder(state_.heading, 2.0f * std::numbers::pi_v<float>);
+    state_.heading = wrap_angle(state_.heading + state_.turn_rate * delta_time);
     // The velocity heads for the tracks' speed along the heading, but their traction
     // changes it only so fast: after a swing at speed it keeps going its old way and
     // bends round (a drift).
     const WorldPoint ahead = forward();
     const float speed = (state_.left + state_.right) / 2.0f;
-    const WorldPoint target{ahead.x * speed, ahead.y * speed};
-    const WorldPoint gap{target.x - state_.velocity.x, target.y - state_.velocity.y};
-    const float gap_length = length(gap);
-    const float change = spec_.grip * delta_time;
-    if (gap_length <= change) {
-        state_.velocity = target;
-        return;
-    }
-    state_.velocity.x += gap.x / gap_length * change;
-    state_.velocity.y += gap.y / gap_length * change;
+    state_.velocity =
+        pull_velocity(state_.velocity, {ahead.x * speed, ahead.y * speed}, spec_.grip * delta_time);
 }
 
 WorldPoint TrackedDrive::forward() const {
-    return {std::cos(state_.heading), std::sin(state_.heading)};
+    return heading_vector(state_.heading);
 }
 
 DriveControl TrackedDrive::control_towards(WorldPoint direction) const {
     if (direction.x == 0.0f && direction.y == 0.0f) {
         return {};
     }
-    const WorldPoint heading = forward();
-    // Signed angle from the heading to the direction; positive is clockwise on screen.
-    const float off = std::atan2(heading.x * direction.y - heading.y * direction.x,
-                                 heading.x * direction.x + heading.y * direction.y);
+    const float off = signed_angle(forward(), direction);
     // Slow enough to stop within the distance left (its length), braking no harder than
     // the tracks grip, and slower still the further the target is off to the side, so
     // the turn is tight enough to reach it instead of circling it.

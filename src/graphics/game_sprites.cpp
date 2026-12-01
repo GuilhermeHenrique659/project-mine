@@ -71,9 +71,6 @@ GameSprites::GameSprites(SpriteLibrary library) : library_(std::move(library)) {
         tiles_[type] = idle_of(tile_sprite_name(static_cast<::world::TileType>(type)));
     }
 
-    tank_ = facing_sheet(BattleTankSpriteName);
-    forklift_ = facing_sheet(ForkliftSpriteName);
-
     const auto character = library_.find(CharacterSpriteName);
     if (!character) {
         return;
@@ -146,16 +143,18 @@ std::optional<SpriteFrame> GameSprites::facing_frame(const FacingSheet& sheet,
     return library_.frame(*clip, row, seconds);
 }
 
-std::optional<SpriteFrame> GameSprites::battle_tank(float facing_degrees,
-                                                    ::world::CharacterState state,
-                                                    float seconds) const {
-    return facing_frame(tank_, facing_degrees, state, seconds);
+std::optional<SpriteFrame> GameSprites::vehicle(std::string_view sprite, float facing_degrees,
+                                                ::world::CharacterState state,
+                                                float seconds) const {
+    auto found = vehicles_.find(sprite);
+    if (found == vehicles_.end()) {
+        found = vehicles_.emplace(std::string(sprite), facing_sheet(vehicle_sprite_name(sprite))).first;
+    }
+    return facing_frame(found->second, facing_degrees, state, seconds);
 }
 
-std::optional<SpriteFrame> GameSprites::forklift(float facing_degrees,
-                                                 ::world::CharacterState state,
-                                                 float seconds) const {
-    return facing_frame(forklift_, facing_degrees, state, seconds);
+std::string vehicle_sprite_name(std::string_view sprite) {
+    return "units/" + std::string(sprite);
 }
 
 } // namespace graphics

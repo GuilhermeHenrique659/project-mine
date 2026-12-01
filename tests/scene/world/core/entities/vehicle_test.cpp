@@ -2,11 +2,14 @@
 
 #include "core/registry.hpp"
 #include "scene/world/core/components/combat.hpp"
+#include "scene/world/core/components/liquid_inventory.hpp"
+#include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/mover.hpp"
 #include "scene/world/core/components/player_controlled.hpp"
 #include "scene/world/core/components/selected.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/entities/battle_tank.hpp"
+#include "scene/world/core/entities/liquid_cargo_truck.hpp"
 #include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
 #include "scene/world/core/targeting.hpp"
@@ -159,4 +162,20 @@ TEST(Vehicle, ASoldierInsideATankCannotBeTargetedButTheTankCan) {
 
     // Then
     EXPECT_EQ(target, tank);
+}
+
+TEST(Vehicle, ALiquidCargoTruckCarriesLiquidsButNoSolidCargo) {
+    // Given
+    core::Registry registry;
+    const core::EntityId truck = world::spawn_liquid_cargo_truck(registry, "Truck", {0.5f, 0.5f});
+
+    // When
+    const auto* tanks = registry.get<world::LiquidInventory>(truck);
+    ASSERT_NE(tanks, nullptr);
+    const int diesel_left = registry.get<world::LiquidInventory>(truck)->add(world::items::Diesel, 100);
+    const int steel_left = registry.get<world::SolidInventory>(truck)->add(world::items::Steel, 1);
+
+    // Then
+    EXPECT_EQ(diesel_left, 0);
+    EXPECT_EQ(steel_left, 1);
 }

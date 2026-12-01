@@ -14,12 +14,15 @@ struct VehicleSpec {
     float speed = 1.0f;
     int health = 100;
     std::size_t inventory_slots = 0;
+    // Its sheet (Vehicle::sprite).
+    std::string sprite;
 };
 
 // The base of every vehicle archetype ("abstract": it is never spawned on its own, see
 // spawn_battle_tank): a unit (see spawn_unit, so it moves, collides and takes orders like
 // one) that carries passengers instead of building: a Vehicle of `spec.seats`, Mover at
-// `spec.speed`, Health of `spec.health` and a SolidInventory of `spec.inventory_slots`.
+// `spec.speed`, Health of `spec.health` and a SolidInventory of `spec.inventory_slots`; it is
+// drawn with the sheet `spec.sprite`.
 core::EntityId spawn_vehicle(core::Registry& registry, std::string label, WorldPoint position,
                              const VehicleSpec& spec);
 

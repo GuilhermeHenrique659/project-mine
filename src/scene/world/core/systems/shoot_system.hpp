@@ -41,7 +41,11 @@ float hit_chance(const WeaponStats& weapon, int experience);
 // UnitsAttackRequested gives each unit an AttackOrder: update() then fires it at the target
 // whenever it can; while the target is beyond the weapon's range it publishes
 // UnitsApproachRequested to the target's tile (only when that tile differs from the last
-// one asked, AttackOrder::approach_goal) and, once in range, stops the walk to fire. It drops the order once the target is gone or the ammo runs out;
+// one asked, AttackOrder::approach_goal) and, once in range, stops the walk to fire; a
+// target inside the weapon's min_range is held (neither fired at nor approached). A
+// weapon with a blast_radius damages everything with Health within it of the target on a
+// hit (passengers and the shooter excepted); one that fires_stationary holds fire while its
+// vehicle moves. It drops the order once the target is gone or the ammo runs out;
 // UnitsMoveRequested drops it too. update() also counts the cooldowns down. Everything passed must outlive it.
 class ShootSystem : public System {
 public:
@@ -51,9 +55,21 @@ public:
     void update(float delta_time) override;
 
 private:
+    // Where the target is for the shooter's weapon: beyond its range, inside its minimum
+    // range, or where it can be fired at.
+    enum class Reach { TooFar, TooClose, InRange };
+
+    // Below this speed (tiles/s) a vehicle counts as standing still (fires_stationary).
+    static constexpr float StandingSpeed = 0.05f;
+
     void shoot(core::EntityId shooter, core::EntityId target);
-    // Whether the shooter's weapon reaches the target; empty when either cannot be measured.
-    std::optional<bool> in_range(core::EntityId shooter, core::EntityId target) const;
+    // Takes `amount` from the target's Health, destroying it at 0 (a TrainingTarget is
+    // restored instead).
+    void damage(core::EntityId target, int amount);
+    // Where the target is for the shooter's weapon; empty when either cannot be measured.
+    std::optional<Reach> reach_of(core::EntityId shooter, core::EntityId target) const;
+    // Whether the entity is a vehicle on the move.
+    bool is_moving(core::EntityId id) const;
 
     core::Registry& registry_;
     event::EventBus& bus_;

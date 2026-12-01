@@ -205,13 +205,13 @@ TEST(GameSprites, TheLastBuildingTypesFindTheirSpritesToo) {
 TEST(GameSprites, AParkedBattleTankUsesTheRowNearestItsFacingAngle) {
     // Given: a row every 10 degrees
     SpriteLibrary library;
-    library.add(graphics::BattleTankSpriteName, battle_tank(), graphics::TextureId{});
+    library.add(graphics::vehicle_sprite_name("battle_tank"), battle_tank(), graphics::TextureId{});
     const GameSprites sprites(std::move(library));
 
     // When
-    const auto east = sprites.battle_tank(90.0f, CharacterState::Idle, 3.0f);
-    const auto just_under = sprites.battle_tank(94.0f, CharacterState::Idle, 3.0f);
-    const auto just_over = sprites.battle_tank(96.0f, CharacterState::Idle, 3.0f);
+    const auto east = sprites.vehicle("battle_tank", 90.0f, CharacterState::Idle, 3.0f);
+    const auto just_under = sprites.vehicle("battle_tank", 94.0f, CharacterState::Idle, 3.0f);
+    const auto just_over = sprites.vehicle("battle_tank", 96.0f, CharacterState::Idle, 3.0f);
 
     // Then: the parked column of rows 9, 9 and 10
     ASSERT_TRUE(east && just_under && just_over);
@@ -223,11 +223,11 @@ TEST(GameSprites, AParkedBattleTankUsesTheRowNearestItsFacingAngle) {
 TEST(GameSprites, ABattleTankFacingJustLeftOfNorthWrapsToTheFirstRow) {
     // Given
     SpriteLibrary library;
-    library.add(graphics::BattleTankSpriteName, battle_tank(), graphics::TextureId{});
+    library.add(graphics::vehicle_sprite_name("battle_tank"), battle_tank(), graphics::TextureId{});
     const GameSprites sprites(std::move(library));
 
     // When
-    const auto frame = sprites.battle_tank(356.0f, CharacterState::Idle, 0.0f);
+    const auto frame = sprites.vehicle("battle_tank", 356.0f, CharacterState::Idle, 0.0f);
 
     // Then
     ASSERT_TRUE(frame);
@@ -237,11 +237,11 @@ TEST(GameSprites, ABattleTankFacingJustLeftOfNorthWrapsToTheFirstRow) {
 TEST(GameSprites, ABattleTankSheetWithFewerRowsSpreadsThemOverTheTurn) {
     // Given: an older sheet, 8 facings (45 degrees apart)
     SpriteLibrary library;
-    library.add(graphics::BattleTankSpriteName, battle_tank(8), graphics::TextureId{});
+    library.add(graphics::vehicle_sprite_name("battle_tank"), battle_tank(8), graphics::TextureId{});
     const GameSprites sprites(std::move(library));
 
     // When
-    const auto frame = sprites.battle_tank(100.0f, CharacterState::Idle, 0.0f);
+    const auto frame = sprites.vehicle("battle_tank", 100.0f, CharacterState::Idle, 0.0f);
 
     // Then: East, row 2
     ASSERT_TRUE(frame);
@@ -251,11 +251,11 @@ TEST(GameSprites, ABattleTankSheetWithFewerRowsSpreadsThemOverTheTurn) {
 TEST(GameSprites, AMovingBattleTankPlaysTheDriveCycle) {
     // Given
     SpriteLibrary library;
-    library.add(graphics::BattleTankSpriteName, battle_tank(), graphics::TextureId{});
+    library.add(graphics::vehicle_sprite_name("battle_tank"), battle_tank(), graphics::TextureId{});
     const GameSprites sprites(std::move(library));
 
     // When: 0.25 s at 8 fps is the third drive frame
-    const auto driving = sprites.battle_tank(180.0f, CharacterState::Moving, 0.25f);
+    const auto driving = sprites.vehicle("battle_tank", 180.0f, CharacterState::Moving, 0.25f);
 
     // Then: the cycle starts at column 1, row 18 (South)
     ASSERT_TRUE(driving);
@@ -267,7 +267,7 @@ TEST(GameSprites, NoBattleTankSheetKeepsItsBox) {
     const GameSprites sprites{SpriteLibrary{}};
 
     // When
-    const auto frame = sprites.battle_tank(0.0f, CharacterState::Idle, 0.0f);
+    const auto frame = sprites.vehicle("battle_tank", 0.0f, CharacterState::Idle, 0.0f);
 
     // Then
     EXPECT_FALSE(frame);
@@ -276,11 +276,11 @@ TEST(GameSprites, NoBattleTankSheetKeepsItsBox) {
 TEST(GameSprites, AForkliftUsesTheRowNearestItsFacingAngle) {
     // Given: a forklift sheet with a row every 10 degrees
     SpriteLibrary library;
-    library.add(graphics::ForkliftSpriteName, battle_tank(), graphics::TextureId{});
+    library.add(graphics::vehicle_sprite_name(graphics::ForkliftSprite), battle_tank(), graphics::TextureId{});
     const GameSprites sprites(std::move(library));
 
     // When
-    const auto frame = sprites.forklift(96.0f, CharacterState::Idle, 0.0f);
+    const auto frame = sprites.vehicle(graphics::ForkliftSprite, 96.0f, CharacterState::Idle, 0.0f);
 
     // Then: row 10, parked column
     ASSERT_TRUE(frame);
@@ -292,7 +292,7 @@ TEST(GameSprites, NoForkliftSheetHasNoForkliftFrame) {
     const GameSprites sprites{SpriteLibrary{}};
 
     // When
-    const auto frame = sprites.forklift(0.0f, CharacterState::Moving, 0.0f);
+    const auto frame = sprites.vehicle(graphics::ForkliftSprite, 0.0f, CharacterState::Moving, 0.0f);
 
     // Then
     EXPECT_FALSE(frame);

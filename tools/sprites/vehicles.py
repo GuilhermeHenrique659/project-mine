@@ -132,12 +132,15 @@ def frange(a, b, step):
     return [a + (i + 0.5) * (b - a) / n for i in range(n)]
 
 
-def voxelize():
-    """The surface voxels: (f, r, z, material, normal) with normals in the tank frame."""
-    fs = frange(-0.52, 0.72, STEP)
-    rs = frange(-0.37, 0.37, STEP)
-    zs = frange(0.0, 0.54, ZSTEP)
-    grid = [[[material(f, r, z) for z in zs] for r in rs] for f in fs]
+def voxelize(fill=material, bounds=((-0.52, 0.72), (-0.37, 0.37), (0.0, 0.54))):
+    """The surface voxels of the solid `fill` (f, r, z -> material or None) within `bounds`
+    ((f range), (r range), (z range), in tiles): (f, r, z, material, normal) with normals in
+    the vehicle's frame. Defaults to the tank."""
+    (f0, f1), (r0, r1), (z0, z1) = bounds
+    fs = frange(f0, f1, STEP)
+    rs = frange(r0, r1, STEP)
+    zs = frange(z0, z1, ZSTEP)
+    grid = [[[fill(f, r, z) for z in zs] for r in rs] for f in fs]
     nf, nr, nz = len(fs), len(rs), len(zs)
 
     def filled(i, j, k):

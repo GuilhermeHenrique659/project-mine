@@ -1,0 +1,31 @@
+#pragma once
+
+#include <cstddef>
+#include <string>
+
+#include "core/registry.hpp"
+#include "scene/world/core/drive/wheeled_drive.hpp"
+#include "scene/world/core/isometric.hpp"
+
+namespace world {
+
+// Archetype name of a liquid cargo truck in the entity factory and in saves.
+inline constexpr const char* LiquidCargoTruckArchetype = "liquid_cargo_truck";
+
+inline constexpr std::size_t LiquidCargoTruckSeats = 2;
+inline constexpr float LiquidCargoTruckSpeed = 15.0f;
+// Handles like the cargo truck (a WheeledDrive), a little slower and longer with its load
+// sloshing in the tank: a tightest turn of about 1.6 tiles.
+inline constexpr WheeledDriveSpec LiquidCargoTruckDrive{LiquidCargoTruckSpeed, 5.0f, 5.0f, 11.0f,
+                                                        1.1f, 0.61f, 2.5f, 9.0f};
+inline constexpr int LiquidCargoTruckHealth = 200;
+// Its tank: any one liquid at a time (Diesel, Oil...).
+inline constexpr int LiquidCargoTruckCapacity = 3000;
+
+// A liquid cargo truck: a vehicle (see spawn_vehicle) of LiquidCargoTruckSeats seats with
+// no solid slots and a LiquidInventory of one LiquidCargoTruckCapacity tank, on wheels (a
+// Drive whose strategy is a WheeledDrive of LiquidCargoTruckDrive).
+core::EntityId spawn_liquid_cargo_truck(core::Registry& registry, std::string label,
+                                        WorldPoint position);
+
+} // namespace world

@@ -26,8 +26,7 @@ inline constexpr std::size_t BattleTankInventorySlots = 10;
 // The tank's cannon: 8 tiles, 50 damage, one shell every 2 s, semi-automatic, 60%.
 inline constexpr WeaponStats TankCannon{8.0f, 50, 2.0f, FireMode::SemiAutomatic, 0.6f};
 
-// A battle tank: a vehicle (see spawn_vehicle) of BattleTankSeats seats, with the
-// BattleTank marker, a Drive whose strategy is a TrackedDrive of BattleTankDrive (it moves
+// A battle tank: a vehicle (see spawn_vehicle) of BattleTankSeats seats, with a Drive whose strategy is a TrackedDrive of BattleTankDrive (it moves
 // on two tracks, with momentum, instead of walking), a Shooter and the TankCannon mounted (it fires with the Ammo in its
 // own inventory, while crewed).
 core::EntityId spawn_battle_tank(core::Registry& registry, std::string label, WorldPoint position);

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "core/registry.hpp"
+#include "scene/world/core/components/character.hpp"
 #include "scene/world/core/components/drive.hpp"
 #include "scene/world/core/components/facing.hpp"
 #include "scene/world/core/components/mover.hpp"
@@ -14,7 +15,7 @@ namespace {
 // A vehicle whose Mover asks for world +x (where its units want to go).
 core::EntityId spawn_vehicle(core::Registry& registry) {
     const core::EntityId id = registry.create("tank");
-    registry.add(id, world::Vehicle{2, {}});
+    registry.add(id, world::Vehicle{2, {}, {}});
     registry.add(id, world::Mover{10.0f, {1.0f, 0.0f}});
     registry.add(id, world::DriveControl{});
     registry.add(id, world::Facing{});
@@ -100,4 +101,24 @@ TEST(VehicleDriveSystem, TheVehicleFacesWhereItsDrivePoints) {
 
     // Then
     EXPECT_FLOAT_EQ(registry.get<world::Facing>(tank)->degrees, world::facing_of({0.0f, 1.0f}));
+}
+
+TEST(VehicleDriveSystem, AVehicleOnTheMoveIsMovingAndIdleOnceStopped) {
+    // Given: rolling
+    core::Registry registry;
+    world::VehicleDriveSystem system(registry);
+    const core::EntityId tank = spawn_vehicle(registry);
+    registry.add(tank, world::Character{});
+    FakeDrive& drive = add_fake_drive(registry, tank);
+    drive.moving = {3.0f, 0.0f};
+
+    // When
+    system.update(0.25f);
+    const world::CharacterState rolling = registry.get<world::Character>(tank)->state;
+    drive.moving = {};
+    system.update(0.25f);
+
+    // Then: its sheet plays "drive" while it rolls, "idle" once parked
+    EXPECT_EQ(rolling, world::CharacterState::Moving);
+    EXPECT_EQ(registry.get<world::Character>(tank)->state, world::CharacterState::Idle);
 }

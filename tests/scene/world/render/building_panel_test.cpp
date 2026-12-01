@@ -352,16 +352,15 @@ struct VehicleFactoryPanel {
 
 } // namespace
 
-TEST(BuildingPanelProduction, AVehicleFactoryListsItsMethodsWithOnlyTheBattleTankAvailable) {
+TEST(BuildingPanelProduction, AVehicleFactoryListsEveryVehicleItCanMake) {
     // Given / When
     VehicleFactoryPanel f;
 
     // Then
     ASSERT_EQ(f.panel.method_count(), 4u);
-    EXPECT_TRUE(f.panel.method_button(0).enabled());
-    for (std::size_t i = 1; i < 4; ++i) {
-        EXPECT_FALSE(f.panel.method_button(i).enabled()) << i;
-        EXPECT_NE(f.panel.method_button(i).text().find("soon"), std::string::npos) << i;
+    for (std::size_t i = 0; i < 4; ++i) {
+        EXPECT_TRUE(f.panel.method_button(i).enabled()) << i;
+        EXPECT_EQ(f.panel.method_button(i).text().find("soon"), std::string::npos) << i;
     }
 }
 
@@ -376,17 +375,6 @@ TEST(BuildingPanelProduction, ClickingAnAvailableMethodRequestsIt) {
     ASSERT_EQ(f.requests.size(), 1u);
     EXPECT_EQ(f.requests[0].building, f.model.transfer_target());
     EXPECT_EQ(f.requests[0].method, 0u);
-}
-
-TEST(BuildingPanelProduction, ClickingAVehicleNotAvailableYetRequestsNothing) {
-    // Given
-    VehicleFactoryPanel f;
-
-    // When
-    f.click_method(1);
-
-    // Then
-    EXPECT_TRUE(f.requests.empty());
 }
 
 TEST_F(BuildingPanel, AMineHasNoProductionMethods) {

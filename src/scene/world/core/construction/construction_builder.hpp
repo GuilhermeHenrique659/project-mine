@@ -58,7 +58,9 @@ public:
     ConstructionBuilder& mines_ore();
     ConstructionBuilder& crafts_per_second(float rate);
     // Names the recipe given so far as a production method the player can select
-    // (ProductionMethods); the first method is the one a new building makes.
+    // (ProductionMethods); the first method is the one a new building makes. The recipe
+    // facts after it (consumes, produces, spawns, crafts_per_second) start the next
+    // method's recipe; an input several methods consume gets one shared section.
     ConstructionBuilder& method(std::string name);
     // Lists a method that is not available yet (no recipe, cannot be selected).
     ConstructionBuilder& planned_method(std::string name);
@@ -93,7 +95,10 @@ private:
     std::optional<int> tank_capacity_;
     std::vector<std::pair<std::size_t, ItemType>> sections_;
     std::vector<std::pair<int, ItemType>> tanks_;
+    // The recipe being written, and the first method's (what a new building makes).
     std::optional<Recipe> recipe_;
+    std::optional<Recipe> first_method_recipe_;
+    std::vector<ItemType> consumed_;
     std::vector<ProductionMethod> methods_;
     std::optional<int> workers_;
     std::optional<float> power_kw_;

@@ -157,7 +157,7 @@ TEST(PlayerInputSystem, ThePlayerInsideAVehicleDrivesItInsteadOfWalking) {
     const core::EntityId tank = registry.create("tank");
     registry.add(tank, world::Mover{2.0f, {0.0f, 0.0f}});
     registry.add(tank, world::DriveControl{});
-    registry.add(tank, world::Vehicle{6, {player}});
+    registry.add(tank, world::Vehicle{6, {player}, {}});
     registry.add(player, world::Passenger{tank});
     keyboard.down = {input::Key::W};
 
@@ -180,7 +180,7 @@ TEST(PlayerInputSystem, LeftAndRightSteerTheVehicleTheyDrive) {
     const core::EntityId player = spawn_player(registry);
     const core::EntityId tank = registry.create("tank");
     registry.add(tank, world::DriveControl{});
-    registry.add(tank, world::Vehicle{6, {player}});
+    registry.add(tank, world::Vehicle{6, {player}, {}});
     registry.add(player, world::Passenger{tank});
     keyboard.down = {input::Key::S, input::Key::D};
 

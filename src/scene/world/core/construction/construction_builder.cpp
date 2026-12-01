@@ -1,5 +1,7 @@
 #include "scene/world/core/construction/construction_builder.hpp"
 
+#include <algorithm>
+
 #include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/military.hpp"
 
@@ -52,6 +54,11 @@ ConstructionBuilder& ConstructionBuilder::unique() {
 
 ConstructionBuilder& ConstructionBuilder::consumes(Item item, int count, std::size_t slots) {
     recipe().inputs.push_back({item, count});
+    // Another method may consume it already: its section is shared.
+    if (std::ranges::find(consumed_, item.type) != consumed_.end()) {
+        return *this;
+    }
+    consumed_.push_back(item.type);
     add_section(item, slots);
     return *this;
 }
@@ -99,6 +106,10 @@ ConstructionBuilder& ConstructionBuilder::crafts_per_second(float rate) {
 
 ConstructionBuilder& ConstructionBuilder::method(std::string name) {
     methods_.push_back({std::move(name), recipe()});
+    if (!first_method_recipe_) {
+        first_method_recipe_ = recipe();
+    }
+    recipe_.reset(); // the next recipe facts describe the next method
     return *this;
 }
 
@@ -185,8 +196,9 @@ Construction ConstructionBuilder::build() const {
         }
         blueprint.with(tanks);
     }
-    if (recipe_) {
-        blueprint.with(Producer{*recipe_});
+    const std::optional<Recipe>& made = first_method_recipe_ ? first_method_recipe_ : recipe_;
+    if (made) {
+        blueprint.with(Producer{*made});
     }
     if (!methods_.empty()) {
         blueprint.with(ProductionMethods{methods_});
@@ -210,7 +222,7 @@ Construction ConstructionBuilder::build() const {
         blueprint.with(Health{});
         blueprint.with(TrainingTarget{});
     }
-    if (recipe_) {
+    if (made) {
         blueprint.with(BuildingStatus{});
     }
     if (workers_) {

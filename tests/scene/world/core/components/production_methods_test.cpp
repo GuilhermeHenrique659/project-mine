@@ -12,8 +12,9 @@
 
 namespace {
 
-// A Vehicle Factory from the catalog, plus a second available method ("Test Truck": 1 steel
-// each second) so switching can be tested before any other vehicle exists.
+// A Vehicle Factory from the catalog, plus an available method of its own ("Test Truck": 1
+// steel each second, so the test does not hang on a catalog recipe) and one not available
+// yet ("Hover Tank").
 struct Fixture {
     core::Registry registry;
     core::EntityId id = 0;
@@ -28,7 +29,9 @@ struct Fixture {
         truck.inputs = {{world::items::Steel, 1}};
         truck.rate = 1.0f;
         truck.spawns = world::UnitOutput{"test_truck", "Test Truck"};
-        registry.get<world::ProductionMethods>(factory)->methods.push_back({"Test Truck", truck});
+        auto& methods = registry.get<world::ProductionMethods>(factory)->methods;
+        methods.push_back({"Test Truck", truck});
+        methods.push_back({"Hover Tank", std::nullopt});
         return factory;
     }
 
@@ -62,7 +65,7 @@ TEST(ProductionMethods, AVehicleNotAvailableYetCannotBeSelected) {
     f.registry.get<world::Producer>(f.id)->progress = 0.5f;
 
     // When
-    const bool selected = world::select_production_method(f.registry, f.id, f.method("Cargo Truck"));
+    const bool selected = world::select_production_method(f.registry, f.id, f.method("Hover Tank"));
 
     // Then: still on the Battle Tank, progress kept
     EXPECT_FALSE(selected);

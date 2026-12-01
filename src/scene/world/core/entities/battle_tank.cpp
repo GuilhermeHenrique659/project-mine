@@ -13,8 +13,8 @@ namespace world {
 core::EntityId spawn_battle_tank(core::Registry& registry, std::string label, WorldPoint position) {
     const core::EntityId id =
         spawn_vehicle(registry, std::move(label), position,
-                      {BattleTankSeats, BattleTankSpeed, BattleTankHealth, BattleTankInventorySlots});
-    registry.add(id, BattleTank{});
+                      {BattleTankSeats, BattleTankSpeed, BattleTankHealth, BattleTankInventorySlots,
+                       BattleTankArchetype});
     registry.add(id, Drive{std::make_unique<TrackedDrive>(BattleTankDrive)});
     registry.add(id, Shooter{});
     registry.add(id, MountedWeapon{TankCannon});

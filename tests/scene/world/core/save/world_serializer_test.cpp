@@ -6,6 +6,8 @@
 #include "scene/world/core/components/character.hpp"
 #include "scene/world/core/construction/build_rules.hpp"
 #include "scene/world/core/entities/building.hpp"
+#include "scene/world/core/entities/cargo_truck.hpp"
+#include "scene/world/core/entities/liquid_cargo_truck.hpp"
 #include "scene/world/core/save/codecs.hpp"
 #include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
@@ -479,4 +481,27 @@ TEST(WorldSerializer, ARefineryKeepsItsOilGasPlasticAndSulfurThroughASave) {
     EXPECT_EQ(tanks->count(world::items::Gas), 45);
     EXPECT_EQ(slots->count(world::items::Plastic), 7);
     EXPECT_EQ(slots->count(world::items::Sulfur), 3);
+}
+
+TEST(WorldSerializer, TrucksKeepTheirCargoThroughASave) {
+    // Given: a cargo truck with steel and a liquid cargo truck with diesel
+    Fixture saved;
+    const core::EntityId cargo =
+        *saved.factory.spawn(saved.registry, world::CargoTruckArchetype, "Cargo Truck");
+    saved.registry.get<world::SolidInventory>(cargo)->add(world::items::Steel, 150);
+    const core::EntityId tanker =
+        *saved.factory.spawn(saved.registry, world::LiquidCargoTruckArchetype, "Liquid Cargo Truck");
+    saved.registry.get<world::LiquidInventory>(tanker)->add(world::items::Diesel, 900);
+    const auto records = saved.serializer.snapshot(saved.registry);
+
+    // When
+    Fixture loaded;
+    loaded.serializer.restore(loaded.registry, records);
+
+    // Then
+    ASSERT_EQ(loaded.registry.entities().size(), 2u);
+    const core::EntityId cargo_loaded = loaded.registry.entities()[0].id;
+    const core::EntityId tanker_loaded = loaded.registry.entities()[1].id;
+    EXPECT_EQ(loaded.registry.get<world::SolidInventory>(cargo_loaded)->count(world::items::Steel), 150);
+    EXPECT_EQ(loaded.registry.get<world::LiquidInventory>(tanker_loaded)->count(world::items::Diesel), 900);
 }

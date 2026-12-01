@@ -829,7 +829,7 @@ namespace {
 
 core::EntityId first_tank(const scene::world::WorldModel& model) {
     for (const core::Entity& entity : model.registry().entities()) {
-        if (model.registry().has<::world::BattleTank>(entity.id)) {
+        if (model.registry().has<::world::Vehicle>(entity.id)) {
             return entity.id;
         }
     }

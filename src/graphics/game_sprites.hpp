@@ -1,8 +1,11 @@
 #pragma once
 
 #include <array>
+#include <functional>
+#include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "graphics/compass.hpp"
@@ -22,12 +25,15 @@ namespace graphics {
 //                                            variant, picked per tile
 //   units/character                          one row per Direction (enum order),
 //                                            clips "idle", "walk", "run"
-//   units/battle_tank                        rows split the turn evenly from North,
-//                                            clockwise (36 = one per 10 degrees),
-//                                            clips "idle" (parked) and "drive" (moving)
-//   units/forklift                           a hauling worker; same layout as the tank
+//   units/<vehicle sprite>                   a vehicle (world::Vehicle::sprite:
+//                                            battle_tank, cargo_truck...) or the
+//                                            hauling worker's forklift: rows split the
+//                                            turn evenly from North, clockwise (36 = one
+//                                            per 10 degrees), clips "idle" (parked) and
+//                                            "drive" (moving)
 //
-// Names are resolved once, in the constructor; the lookups below only index arrays.
+// Names are resolved once, in the constructor (a vehicle sheet the first time it is
+// asked for); the lookups below only index arrays.
 class GameSprites {
 public:
     // No sprite at all: everything keeps its plain shape.
@@ -46,14 +52,12 @@ public:
     std::optional<SpriteFrame> character(Direction facing,
                                          ::world::CharacterState state, float seconds) const;
 
-    // None without a battle tank sprite (it keeps its box). Moving or running = "drive".
-    // `facing_degrees` is the model's angle (world::Facing: 0 = North, clockwise); the
-    // sheet's rows split the turn evenly from North and the nearest row is used.
-    std::optional<SpriteFrame> battle_tank(float facing_degrees,
-                                           ::world::CharacterState state, float seconds) const;
-    // A hauling worker's forklift, rows and clips as the battle tank. None without a sheet.
-    std::optional<SpriteFrame> forklift(float facing_degrees,
-                                        ::world::CharacterState state, float seconds) const;
+    // The vehicle sheet `sprite` (vehicle_sprite_name), none without one (it keeps its
+    // box). Moving or running = "drive". `facing_degrees` is the model's angle
+    // (world::Facing: 0 = North, clockwise); the sheet's rows split the turn evenly from
+    // North and the nearest row is used.
+    std::optional<SpriteFrame> vehicle(std::string_view sprite, float facing_degrees,
+                                       ::world::CharacterState state, float seconds) const;
 
 private:
     // A sheet whose rows split the turn evenly from North: "idle" and "drive" (or idle).
@@ -76,15 +80,17 @@ private:
     std::array<std::optional<ClipHandle>, BuildingTypes> buildings_;
     std::array<std::optional<ClipHandle>, TileTypes> tiles_;
     std::array<std::optional<ClipHandle>, CharacterStates> character_;
-    FacingSheet tank_;
-    FacingSheet forklift_;
+    // Vehicle sheets by sprite, resolved the first time each is drawn.
+    mutable std::map<std::string, FacingSheet, std::less<>> vehicles_;
 };
 
 // The sprite names GameSprites looks for: "buildings/electronic_factory", "environment/iron_ore".
 std::string building_sprite_name(::world::BuildingType type);
 std::string tile_sprite_name(::world::TileType type);
 inline constexpr const char* CharacterSpriteName = "units/character";
-inline constexpr const char* BattleTankSpriteName = "units/battle_tank";
-inline constexpr const char* ForkliftSpriteName = "units/forklift";
+// The sheet of a vehicle sprite: "units/battle_tank".
+std::string vehicle_sprite_name(std::string_view sprite);
+// The hauling worker's forklift (drawn through GameSprites::vehicle).
+inline constexpr const char* ForkliftSprite = "forklift";
 
 } // namespace graphics
