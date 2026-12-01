@@ -6,6 +6,7 @@
 #include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/military.hpp"
+#include "scene/world/core/components/power.hpp"
 #include "scene/world/core/construction/construction.hpp"
 
 TEST(ConstructionCatalog, HasSpecialMinesFactoriesAndMilitaryInThatOrder) {
@@ -256,4 +257,30 @@ TEST(ConstructionCatalog, RefineryHasAnOilTankAGasTankAndGeneralSlotsForPlasticA
     EXPECT_EQ(diesel_left, 10);
     EXPECT_EQ(plastic_left, 0);
     EXPECT_EQ(sulfur_left, 200);
+}
+
+TEST(ConstructionCatalog, StorageOutpostIsAnUnpoweredSupplyHoldingOnlyWeaponsAmmoAndDiesel) {
+    // Given
+    const world::Construction* outpost = world::find_construction(world::BuildingType::StorageOutpost);
+    ASSERT_NE(outpost, nullptr);
+    ASSERT_NE(outpost->blueprint.find<world::SolidInventory>(), nullptr);
+    ASSERT_NE(outpost->blueprint.find<world::LiquidInventory>(), nullptr);
+    world::SolidInventory stock = *outpost->blueprint.find<world::SolidInventory>();
+    world::LiquidInventory tank = *outpost->blueprint.find<world::LiquidInventory>();
+
+    // When
+    const int weapons_left = stock.add(world::items::Weapon, 100);
+    const int ammo_left = stock.add(world::items::Ammo, 3000);
+    const int steel_left = stock.add(world::items::Steel, 10);
+    const int diesel_left = tank.add(world::items::Diesel, 6000);
+    const int oil_left = tank.add(world::items::Oil, 10);
+
+    // Then
+    EXPECT_NE(outpost->blueprint.find<world::Supply>(), nullptr);
+    EXPECT_EQ(outpost->blueprint.find<world::PowerConsumer>(), nullptr);
+    EXPECT_EQ(weapons_left, 80);
+    EXPECT_EQ(ammo_left, 1000);
+    EXPECT_EQ(steel_left, 10);
+    EXPECT_EQ(diesel_left, 1000);
+    EXPECT_EQ(oil_left, 10);
 }

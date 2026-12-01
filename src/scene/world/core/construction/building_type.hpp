@@ -10,11 +10,11 @@ namespace world {
 enum class BuildingType { Headquarters, Mine, Storage, Steelworks, ElectronicFactory, House,
                           CoalGenerator, ToolFactory, AmmoFactory, WeaponFactory, Barracks,
                           TrainingTarget, OilPump, LiquidStorage, Pipe, EngineFactory, TankFactory,
-                          Refinery };
+                          Refinery, StorageOutpost };
 
 // The last BuildingType value: tables indexed by type are sized from it. Move it when a
 // new type is appended to the enum.
-inline constexpr BuildingType LastBuildingType = BuildingType::Refinery;
+inline constexpr BuildingType LastBuildingType = BuildingType::StorageOutpost;
 
 // Stable save-file name of a building type ("Headquarters").
 std::string_view building_type_key(BuildingType type);

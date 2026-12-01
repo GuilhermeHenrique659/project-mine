@@ -77,6 +77,11 @@ void ConstructionBuilder::add_section(Item item, std::size_t slots) {
     sections_.emplace_back(slots, item.type);
 }
 
+ConstructionBuilder& ConstructionBuilder::stores(Item item, std::size_t slots) {
+    add_section(item, slots);
+    return *this;
+}
+
 ConstructionBuilder& ConstructionBuilder::mines_ore() {
     recipe().output = std::nullopt;
     return *this;

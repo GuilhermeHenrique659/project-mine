@@ -66,6 +66,9 @@ public:
     ConstructionBuilder& houses(int workers);
     // Soldiers can be recruited at it (Recruiter).
     ConstructionBuilder& recruits();
+    // Holds only `item`, kept apart from any other stock: a filtered section of `slots` (a
+    // liquid: a filtered tank of `slots` * max_stack units). Unlike consumes(), no recipe.
+    ConstructionBuilder& stores(Item item, std::size_t slots);
     // Soldiers resupply at it (Supply): a filtered section of `slots` for Weapon and one for Ammo.
     ConstructionBuilder& supplies(std::size_t slots = InputSlots);
     // It can be shot for practice: Health + TrainingTarget, never destroyed.

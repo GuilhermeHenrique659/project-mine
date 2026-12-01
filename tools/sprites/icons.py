@@ -203,6 +203,12 @@ def flask():
     return union(circle(16, 21, 8), rect(13, 4, 19, 14))
 
 
+def supply_crate():
+    """A strapped crate with a small flag on top: a frontline supply point."""
+    crate = minus(rect(4, 13, 28, 28), union(rect(4, 19, 28, 21), rect(15, 13, 17, 28)))
+    return union(crate, rect(7, 3, 9, 13), polygon([(9, 3), (18, 6), (9, 9)]))
+
+
 def pellets():
     return union(circle(10, 12, 4), circle(20, 10, 4), circle(15, 20, 4), circle(23, 21, 4), circle(8, 23, 3.5))
 
@@ -230,6 +236,7 @@ ICONS = {
     "icon_smelter": (factory(), "d06a30"),
     "icon_assembler": (gear(), "6a8ab0"),
     "icon_barracks": (house(), "5a7a40"),
+    "icon_storage_outpost": (supply_crate(), "7a8a44"),
     "icon_training_target": (target(), "d04040"),
     "icon_turret": (turret(), "707a50"),
     "icon_wall": (bricks(), "9a8a7a"),

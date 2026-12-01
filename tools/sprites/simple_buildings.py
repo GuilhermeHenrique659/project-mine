@@ -150,6 +150,29 @@ def barracks():
     return [image], anchor
 
 
+def storage_outpost():
+    """A cheap frontline depot: ammo crates, diesel drums and a flag on a packed-earth pad."""
+    rng = random.Random(52)
+    image, canvas, anchor = frame_for(2, 90)
+    plinth(canvas, 2, rng, color=(104, 96, 74), z=4)
+    olive = (92, 104, 60)
+    for x0, y0, z0, z1 in ((-0.85, -0.85, 4, 22), (-0.85, -0.25, 4, 22), (-0.85, -0.85, 22, 40),
+                           (-0.25, -0.85, 4, 22)):
+        top, left, right = lit_faces(olive)
+        canvas.box(x0, y0, x0 + 0.55, y0 + 0.55, z0, z1, panels(top, [0.5], [], rng=rng),
+                   panels(left, [], [0.5], rng=rng), panels(right, [], [0.5], rng=rng))
+    drum = (190, 150, 40)
+    for x, y in ((0.55, -0.15), (0.1, 0.6), (0.6, 0.4)):
+        top, left, right = lit_faces(drum)
+        canvas.box(x - 0.16, y - 0.16, x + 0.16, y + 0.16, 4, 26, top, left, right)
+        canvas.box(x - 0.17, y - 0.17, x + 0.17, y + 0.17, 14, 16, (60, 50, 30),
+                   (50, 42, 26), (40, 34, 20))
+    canvas.line((0.75, -0.75, 4), (0.75, -0.75, 80), (190, 190, 200), 2)
+    for z in range(64, 80):  # flag
+        canvas.line((0.75, -0.75, z), (0.75, -0.3, z - 4), RED, 1)
+    return [image], anchor
+
+
 def training_target():
     image, canvas, anchor = frame_for(1, 60)
     canvas.box(-0.45, -0.45, 0.45, 0.45, 0, 4, (120, 90, 60), (100, 74, 50), (80, 58, 40))
@@ -240,6 +263,7 @@ BUILDINGS = {
     "engine_factory": factory((96, 64, 56), AMBER, stacks=1, seed=86, tank=(70, 70, 78)),
     "tank_factory": factory((70, 80, 52), HAZARD, stacks=2, seed=87, tank=(90, 100, 64)),
     "house": house, "mine": mine, "coal_generator": coal_generator, "barracks": barracks,
+    "storage_outpost": storage_outpost,
     "training_target": training_target, "pipe": pipe, "refinery": refinery,
 }
 
