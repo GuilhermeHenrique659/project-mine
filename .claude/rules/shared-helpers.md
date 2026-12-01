@@ -19,7 +19,7 @@ Most quality fixes in this codebase so far were the same small helper written ag
 | A player-menu page listing entries grouped under foldable headings | `scene::world::grouped_list` | `scene/world/render/grouped_list.hpp` |
 | The colour a faction is shown in to the local player | `scene::world::faction_color(faction, viewer)` | `scene/world/render/faction_color.hpp` |
 | How panels name an entity ("Mine #3") | `entity_name(name, id)` | `scene/world/render/entity_name.hpp` |
-| An entity's faction, whether two are allies, giving a spawned unit its building's faction, a faction's headquarters | `world::owner_of()`, `world::same_faction()`, `world::inherit_owner()`, `world::find_headquarters()` | `scene/world/core/faction.hpp` |
+| An entity's faction, whether two are allies, giving a spawned unit its building's faction, a faction's headquarters | `world::owner_of()`, `world::same_faction()`, `world::are_enemies()`, `world::inherit_owner()`, `world::find_headquarters()` | `scene/world/core/faction.hpp` |
 | The nearest vehicle within reach, the player entity | `world::nearest_vehicle()`, `world::find_player()` | `scene/world/core/entities/` |
 | Numbers read from or written to a file | `text::parse<T>()` / `text::format()`, never `std::sto*` / `std::to_string` | `text/parse.hpp` |
 | Draw a texture in a loop | by `TextureId` / `SpriteFrame` (`graphics::draw_frame`), never by name | `graphics/sprite.hpp` |

@@ -91,6 +91,11 @@ void ShootSystem::update(float delta_time) {
             return; // it cannot fire this close, nor would walking up help: it holds
         }
         if (reach == Reach::TooFar) {
+            // An enemy it engaged on its own got away: back to guarding, no chase.
+            if (!order.chase) {
+                registry_.remove<AttackOrder>(id);
+                return;
+            }
             const TileCoord goal = tile_containing(registry_.get<Position>(target)->point);
             if (order.approach_goal == goal) {
                 return;

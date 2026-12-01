@@ -6,6 +6,7 @@
 
 #include "scene/world/core/ai/ai_bases.hpp"
 #include "scene/world/core/ai/ai_system.hpp"
+#include "scene/world/core/systems/guard_system.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/components/builder.hpp"
 #include "scene/world/core/components/building.hpp"
@@ -100,6 +101,8 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     systems_.push_back(std::make_unique<::world::RecruitSystem>(registry_, bus_, factory_, terrain_));
     // Switches what a factory makes before production runs this tick.
     systems_.push_back(std::make_unique<::world::ProductionMethodSystem>(registry_, bus_));
+    // Guards pick their targets just before the shots of this tick are fired.
+    systems_.push_back(std::make_unique<::world::GuardSystem>(registry_));
     systems_.push_back(std::make_unique<::world::ShootSystem>(registry_, bus_, std::move(roll)));
     // Move orders give the soldiers a path of their own, walked like a route.
     systems_.push_back(std::make_unique<::world::MoveOrderSystem>(registry_, bus_, terrain_));

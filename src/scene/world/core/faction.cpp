@@ -13,6 +13,12 @@ bool same_faction(const core::Registry& registry, core::EntityId a, core::Entity
     return owner_of(registry, a) == owner_of(registry, b);
 }
 
+bool are_enemies(const core::Registry& registry, core::EntityId a, core::EntityId b) {
+    const FactionId first = owner_of(registry, a);
+    const FactionId second = owner_of(registry, b);
+    return first != NoFaction && second != NoFaction && first != second;
+}
+
 core::EntityId find_headquarters(const core::Registry& registry, FactionId faction) {
     for (const core::Entity& entity : registry.entities()) {
         const auto* building = registry.get<Building>(entity.id);

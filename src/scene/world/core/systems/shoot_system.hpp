@@ -41,7 +41,8 @@ float hit_chance(const WeaponStats& weapon, int experience);
 // UnitsAttackRequested gives each unit an AttackOrder: update() then fires it at the target
 // whenever it can; while the target is beyond the weapon's range it publishes
 // UnitsApproachRequested to the target's tile (only when that tile differs from the last
-// one asked, AttackOrder::approach_goal) and, once in range, stops the walk to fire; a
+// one asked, AttackOrder::approach_goal; an order that does not chase is dropped instead)
+// and, once in range, stops the walk to fire; a
 // target inside the weapon's min_range is held (neither fired at nor approached). A
 // weapon with a blast_radius damages everything with Health within it of the target on a
 // hit (passengers and the shooter excepted); one that fires_stationary holds fire while its

@@ -1217,3 +1217,20 @@ TEST(WorldModel, SoldiersBoxedTogetherWithAnEmptyTankCanBeSentIntoIt) {
     // Then
     EXPECT_TRUE(is_inside(model, soldier, tank));
 }
+
+TEST(WorldModel, AnArmedEnemySoldierNearThePlayerShootsThem) {
+    // Given: an armed rival soldier 3.5 tiles from the player (the starting tank is further)
+    event::EventBus bus;
+    FakeInput input;
+    game::SaveGame save{"Alpha", 0};
+    save.entities.push_back({"soldier", "Soldier",
+                             {{"position.x", "-3.5"}, {"position.y", "0.5"}, {"owner", "2"},
+                              {"inventory.0", "Weapon:1"}, {"inventory.1", "Ammo:100"}}});
+    scene::world::WorldModel model(bus, input.handler, save, AlwaysHit);
+
+    // When: a second of play
+    model.update(1.0f);
+
+    // Then
+    EXPECT_LT(model.registry().get<::world::Health>(model.player_id())->current, ::world::MaxHealth);
+}

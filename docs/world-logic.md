@@ -8,7 +8,7 @@ Every side of the game (the player, later AI bases and other players over the ne
 
 `faction.hpp`: `owner_of(registry, id)` (`NoFaction` without an `Owner`), `same_faction(registry, a, b)` (two entities of no faction count as one group), `set_owner()` (`NoFaction` removes the component), `inherit_owner(registry, entity, source)`, `find_headquarters(registry, faction)` (its finished headquarters, 0 for none).
 
-Who owns what: a building belongs to the faction of the `BuildRequested::payer`; workers (from a headquarters or a house), recruits and factory vehicles to the building they come out of (`inherit_owner()`); `spawn_new_player(registry, factory, faction)` gives the character and its starting tank `faction`. Everything that only works among allies checks `same_faction()`: building a site, worker and logistic routes, workers built or staffed, haulers, power networks, pipes, resupply, boarding, item transfers and box selection. Shooting does not: anything with `Health` can be attacked, and a right click on another faction's vehicle or supply orders an attack instead of boarding or resupplying.
+Who owns what: a building belongs to the faction of the `BuildRequested::payer`; workers (from a headquarters or a house), recruits and factory vehicles to the building they come out of (`inherit_owner()`); `spawn_new_player(registry, factory, faction)` gives the character and its starting tank `faction`. Everything that only works among allies checks `same_faction()`: building a site, worker and logistic routes, workers built or staffed, haulers, power networks, pipes, resupply, boarding, item transfers and box selection. Shooting does not: anything with `Health` can be attacked (`are_enemies(registry, a, b)`: both owned and of different factions, is what units engage on their own, see the `GuardSystem`), and a right click on another faction's vehicle or supply orders an attack instead of boarding or resupplying.
 
 ## AI bases
 
@@ -33,6 +33,8 @@ Helpers (`ai_economy.hpp`): `nearest_site(registry, terrain, construction, facti
 Mines are claimed the way the player claims them: a tile under someone's building cannot be built on, so whoever builds first on a node gets it. Bases are founded next to ore their workers can reach (see `ai_base_sites`); should one still find none, it keeps its starting ore and waits.
 
 ## Systems
+
+`systems/guard_system.hpp`: `GuardSystem(registry)` (just before the `ShootSystem`): every `GuardInterval` (0.5 s) each unit on guard (a `Unit` with a weapon and Ammo, crewed if a vehicle, not a `Passenger`, not `PlayerControlled`, with no `PathFollower`, `BoardOrder` or `AttackOrder`) gets an `AttackOrder{target, -, chase = false}` on the nearest enemy (`are_enemies()`) `Character` with `Health` within its weapon's range and beyond its `min_range`, for every faction alike (buildings are not engaged). The `ShootSystem` fires it like any order, but drops an order that does not chase once its target is out of range instead of walking after it.
 
 `system.hpp`: the `System` base class (`update(dt)`; a system gets the registry and bus in its constructor). Order in `WorldModel`'s list is order of execution:
 

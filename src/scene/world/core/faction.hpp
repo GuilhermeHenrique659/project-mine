@@ -13,6 +13,10 @@ FactionId owner_of(const core::Registry& registry, core::EntityId id);
 // workers, routes, supplies, boarding, transfers) checks this.
 bool same_faction(const core::Registry& registry, core::EntityId a, core::EntityId b);
 
+// Whether the two are enemies: both belong to a faction, and not the same one (what belongs
+// to nobody is nobody's enemy).
+bool are_enemies(const core::Registry& registry, core::EntityId a, core::EntityId b);
+
 // Gives the entity to `faction`; NoFaction removes its Owner.
 void set_owner(core::Registry& registry, core::EntityId id, FactionId faction);
 
