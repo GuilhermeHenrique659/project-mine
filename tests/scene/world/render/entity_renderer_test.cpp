@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <map>
+#include <string>
+
 #include <memory>
 #include <string>
 
@@ -8,6 +11,8 @@
 #include "graphics/texture_manager.hpp"
 #include "scene/world/core/components/facing.hpp"
 #include "scene/world/core/camera.hpp"
+#include "scene/world/core/faction.hpp"
+#include "ui/theme.hpp"
 #include "scene/world/render/entity_renderer.hpp"
 #include "support/fake_canvas.hpp"
 #include "support/fake_texture_loader.hpp"
@@ -446,4 +451,33 @@ TEST_F(EntityRendererTexture, AVehicleIsDrawnWithTheSheetOfItsOwnKindTurnedToIts
     ASSERT_EQ(canvas.textures.size(), 1u);
     ASSERT_TRUE(canvas.textures.front().options.source);
     EXPECT_FLOAT_EQ(canvas.textures.front().options.source->y, 9.0f * 40.0f);
+}
+
+TEST(EntityRenderer, LabelsShowWhichFactionOwnsWhatSeenFromTheViewer) {
+    // Given: the viewer's character and one of each of two rival factions
+    core::Registry registry;
+    world::set_owner(registry, world::spawn_character(registry, "Own", {0.0f, 0.0f}),
+                     world::PlayerFaction);
+    world::set_owner(registry, world::spawn_character(registry, "Red", {1.0f, 0.0f}),
+                     world::FactionId{2});
+    world::set_owner(registry, world::spawn_character(registry, "Blue", {2.0f, 0.0f}),
+                     world::FactionId{3});
+    const world::Camera camera;
+    scene::world::EntityRenderer renderer(registry, camera);
+    renderer.set_viewer(world::PlayerFaction);
+    FakeCanvas canvas;
+
+    // When
+    renderer.draw(canvas, Screen);
+
+    // Then
+    std::map<std::string, ui::Color> colors;
+    for (const auto& text : canvas.texts) {
+        colors[text.text.substr(0, text.text.find(' '))] = text.color;
+    }
+    ASSERT_EQ(colors.size(), 3u);
+    EXPECT_EQ(colors["Own"], ui::theme::Muted);
+    EXPECT_NE(colors["Red"], ui::theme::Muted);
+    EXPECT_NE(colors["Blue"], ui::theme::Muted);
+    EXPECT_NE(colors["Red"], colors["Blue"]);
 }

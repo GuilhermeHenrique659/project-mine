@@ -5,6 +5,8 @@
 #include "graphics/sprite.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/selected.hpp"
+#include "scene/world/core/faction.hpp"
+#include "scene/world/render/faction_color.hpp"
 #include "ui/theme.hpp"
 
 namespace scene::world {
@@ -75,7 +77,8 @@ void EntityRenderer::draw(ui::Canvas& canvas, ui::Size screen) const {
         const std::string label = marker.style->label(registry_, *marker.entity);
         const ui::Size text = canvas.measure_text(label, LabelFontSize);
         canvas.draw_text(label, {marker.center.x - text.width / 2.0f, body.y - LabelGap - text.height},
-                         LabelFontSize, ui::theme::Muted);
+                         LabelFontSize,
+                         faction_color(::world::owner_of(registry_, marker.entity->id), viewer_));
     }
 }
 

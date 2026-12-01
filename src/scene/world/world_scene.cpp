@@ -97,9 +97,10 @@ std::unique_ptr<scene::Scene> make_world_scene(game::Game& game, game::SaveGame 
     renderers.push_back(
         std::make_unique<TerrainRenderer>(model->terrain(), model->camera(), game.sprites(),
                                           animation_clock));
-    renderers.push_back(
-        std::make_unique<EntityRenderer>(model->registry(), model->camera(), game.sprites(),
-                                         animation_clock));
+    auto entities = std::make_unique<EntityRenderer>(model->registry(), model->camera(),
+                                                     game.sprites(), animation_clock);
+    entities->set_viewer(model->faction());
+    renderers.push_back(std::move(entities));
     renderers.push_back(std::make_unique<ShotRenderer>(*model));
     renderers.push_back(std::make_unique<SiteWork>(*model, pointer));
     renderers.push_back(std::make_unique<UnitCommand>(*model, pointer));

@@ -7,6 +7,7 @@
 #include "core/registry.hpp"
 #include "graphics/game_sprites.hpp"
 #include "scene/world/core/camera.hpp"
+#include "scene/world/core/components/owner.hpp"
 #include "scene/world/core/isometric.hpp"
 #include "scene/world/render/entity_styles.hpp"
 #include "scene/world/render/renderer.hpp"
@@ -15,7 +16,8 @@ namespace scene::world {
 
 // Draws every entity that has a Position, through the isometric projection with the
 // camera's centre at the middle of the screen, the way its EntityStyle says: its sprite, or
-// its cube when it has none, and its label above. Entities whose body does not reach the
+// its cube when it has none, and its label above in the colour of its faction as the viewer
+// sees it (faction_color). Entities whose body does not reach the
 // screen are skipped before any label is built. The registry, the camera, the sprites and
 // the styles must outlive the renderer.
 class EntityRenderer : public Renderer {
@@ -40,6 +42,10 @@ public:
                    AnimationClock clock = {})
         : EntityRenderer(registry, camera, graphics::GameSprites::none(), std::move(clock)) {}
 
+    // The faction the screen belongs to (the local player's): its labels stay muted, every
+    // other faction's are drawn in that faction's colour (see faction_color). NoFaction until set.
+    void set_viewer(::world::FactionId viewer) { viewer_ = viewer; }
+
     void draw(ui::Canvas& canvas, ui::Size screen) const override;
 
 private:
@@ -57,6 +63,7 @@ private:
     const graphics::GameSprites& sprites_;
     const EntityStyles& styles_;
     AnimationClock clock_;
+    ::world::FactionId viewer_ = ::world::NoFaction;
     // Reused every frame so drawing does not allocate once they have grown.
     mutable std::vector<Marker> markers_;
     mutable std::vector<::world::DepthBox> boxes_;
