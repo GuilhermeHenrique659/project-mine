@@ -10,6 +10,7 @@
 #include "event/event_bus.hpp"
 #include "scene/world/core/ai/site_choice.hpp"
 #include "scene/world/core/ai/threat_map.hpp"
+#include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/components/owner.hpp"
 #include "scene/world/core/construction/building_type.hpp"
 #include "scene/world/core/isometric.hpp"
@@ -49,6 +50,11 @@ struct AiBuildStep {
     std::optional<TileType> ore = std::nullopt;
 };
 
+// How an AI hauls on a logistic route to `destination`: Take from what only makes goods (a
+// mine), Both for what makes goods from inputs (a factory), Put to what only receives (a
+// supply, a fuelled generator).
+HaulMode ai_haul_mode(const core::Registry& registry, core::EntityId destination);
+
 // The order an AI builds its base in: an iron mine, a storage, then coal, copper and more
 // iron mines. A step is done while the faction has as many buildings of its kind (on its ore)
 // as the steps up to it ask for, so a lost building is built again.
@@ -57,8 +63,9 @@ const std::vector<AiBuildStep>& ai_build_order();
 // Plays every AI faction (one per AiCommander), every AiThinkInterval, through the same
 // requests the player's screen sends; it decides, the systems apply the rules:
 // - staffs its finished workplaces that lack workers (WorkerAssignmentRequested);
-// - keeps AiHaulersPerRoute Take haulers on each of its reachable logistic routes
-//   (HaulersRequested), so its mines' ore reaches its storages;
+// - keeps AiHaulersPerRoute haulers on each of its reachable logistic routes
+//   (HaulersRequested, in ai_haul_mode()), so its mines' ore reaches its storages and the
+//   factories, generators and barracks get what they use;
 // - while none of its buildings is under construction, asks for the first undone step of
 //   ai_build_order() that it can pay for (ai_payer()) and place: for a mine, of the free spots
 //   nearest the centres of up to AiSiteCandidates ore nodes of its ore within AiClaimRadius

@@ -291,3 +291,30 @@ TEST(AiSystem, WithoutAnyIncomeYetTheAiKeepsItsOreForItsFirstMineRatherThanSkipp
     EXPECT_EQ(base.registry.get<world::SolidInventory>(base.commander)->count(world::items::IronOre),
               world::StartingIronOre);
 }
+
+TEST(AiSystem, TheAiHaulsInputsIntoFactoriesAndSuppliesAndOutputsOutOfThem) {
+    // Given: its storage with routes to a steelworks (inputs and output), a barracks (only
+    // takes) and a coal generator (only burns)
+    AiBase base;
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {4, -2}, true);
+    const core::EntityId steelworks = base.place(world::BuildingType::Steelworks, {4, 2}, true);
+    const core::EntityId barracks = base.place(world::BuildingType::Barracks, {-6, 4}, true);
+    const core::EntityId generator = base.place(world::BuildingType::CoalGenerator, {-6, -6}, true);
+    base.network.rebuild(base.registry, base.terrain);
+
+    // When
+    base.think();
+
+    // Then
+    const auto mode_to = [&](core::EntityId to) -> std::optional<world::HaulMode> {
+        for (const auto& request : base.haulers) {
+            if (request.route == world::RouteKey{storage, to}) {
+                return request.mode;
+            }
+        }
+        return std::nullopt;
+    };
+    EXPECT_EQ(mode_to(steelworks), world::HaulMode::Both);
+    EXPECT_EQ(mode_to(barracks), world::HaulMode::Put);
+    EXPECT_EQ(mode_to(generator), world::HaulMode::Put);
+}

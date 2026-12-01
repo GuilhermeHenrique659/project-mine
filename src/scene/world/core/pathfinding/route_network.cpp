@@ -7,6 +7,7 @@
 
 #include "logging/logger.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/power.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
@@ -69,7 +70,7 @@ std::vector<RouteRequest> LogisticRoutePlanner::plan(const core::Registry& regis
             const Generator* generator = registry.get<Generator>(producer.id);
             const bool fuelled = generator != nullptr && generator->spec.input.has_value();
             if (registry.has<Building>(producer.id) &&
-                (registry.has<Producer>(producer.id) || fuelled) &&
+                (registry.has<Producer>(producer.id) || fuelled || registry.has<Supply>(producer.id)) &&
                 same_faction(registry, storage.id, producer.id)) {
                 requests.push_back({{storage.id, producer.id}, RouteKind::Logistic});
             }

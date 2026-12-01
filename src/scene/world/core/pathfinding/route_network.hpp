@@ -60,8 +60,9 @@ public:
     std::vector<RouteRequest> plan(const core::Registry& registry) const override;
 };
 
-// One Logistic route from every storage to every production building of its faction (one
-// with a Producer or a fuelled Generator, finished or not).
+// One Logistic route from every storage to every building of its faction that makes or takes
+// goods (finished or not): one with a Producer, a fuelled Generator or a Supply (a barracks,
+// an outpost: Put haulers stock it with what its slots take).
 class LogisticRoutePlanner : public RoutePlanner {
 public:
     std::vector<RouteRequest> plan(const core::Registry& registry) const override;

@@ -5,6 +5,7 @@
 
 #include "core/registry.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/power.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/logistics_report.hpp"
@@ -153,4 +154,20 @@ TEST(LogisticRoutes, HeadquartersRoutesStayWorkerRoutesNextToTheLogisticOnes) {
     EXPECT_EQ(f.network.find({hq, mine})->kind, world::RouteKind::Worker);
     ASSERT_NE(f.network.find({storage, mine}), nullptr);
     EXPECT_EQ(f.network.find({storage, mine})->kind, world::RouteKind::Logistic);
+}
+
+TEST(LogisticRoutes, AStorageGetsALogisticRouteToEverySupplyBuildingToStockIt) {
+    // Given: a storage and a barracks (a Supply, not a producer)
+    Fixture f;
+    const auto storage = f.add(world::BuildingType::Storage, {0, 0});
+    const auto barracks = f.add(world::BuildingType::Barracks, {5, 0});
+    f.registry.add(barracks, world::Supply{});
+
+    // When
+    f.network.rebuild(f.registry, f.terrain);
+
+    // Then
+    const world::Route* route = f.network.find({storage, barracks});
+    ASSERT_NE(route, nullptr);
+    EXPECT_EQ(route->kind, world::RouteKind::Logistic);
 }

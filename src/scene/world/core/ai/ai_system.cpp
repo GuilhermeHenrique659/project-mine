@@ -122,10 +122,19 @@ void AiSystem::staff(FactionId faction) {
     }
 }
 
+HaulMode ai_haul_mode(const core::Registry& registry, core::EntityId destination) {
+    const Producer* producer = registry.get<Producer>(destination);
+    if (producer == nullptr) {
+        return HaulMode::Put; // a supply or a fuelled generator only receives
+    }
+    return producer->recipe.inputs.empty() ? HaulMode::Take : HaulMode::Both;
+}
+
 void AiSystem::haul(FactionId faction) {
     for (const LogisticEntry& route : logistics_report(registry_, network_, faction)) {
         if (route.length > 0 && route.haulers < AiHaulersPerRoute) {
-            bus_.publish(HaulersRequested{route.key, HaulMode::Take, AiHaulersPerRoute - route.haulers});
+            bus_.publish(HaulersRequested{route.key, ai_haul_mode(registry_, route.key.to),
+                                          AiHaulersPerRoute - route.haulers});
         }
     }
 }
