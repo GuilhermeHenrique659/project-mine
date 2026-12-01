@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <vector>
 
 #include "core/registry.hpp"
@@ -22,11 +23,29 @@ inline constexpr float AiSiteSearchRadius = 40.0f;
 // The least distance (in tiles) between two AI bases.
 inline constexpr float MinAiBaseGap = 100.0f;
 
-// Where `count` AI headquarters stand (their origin tiles): spread evenly around the spawn at
-// AiBaseDistance, the ring turned by an angle drawn from the terrain's seed, each moved to the
-// nearest spot within AiSiteSearchRadius whose footprint and the ring of tiles around it are
-// all grass (no water, no ore). The same seed always gives the same sites. A spot with no
-// such site nearby is left out, so fewer may come back.
+// How far (in tiles) from its headquarters a base wants iron, copper and coal its workers can
+// walk to.
+inline constexpr float AiBaseOreRadius = 150.0f;
+
+// How many nodes of each ore a base site is checked against (the nearest ones).
+inline constexpr int AiOreNodesTried = 2;
+
+// The distances (in tiles from the spawn) and turns a base may move to from its ideal spot to
+// find one supplied with ore: up to AiSiteTurns steps of AiSiteTurnStep radians either way.
+inline constexpr std::array<float, 3> AiBaseRings{AiBaseDistance, AiBaseDistance - 30.0f,
+                                                  AiBaseDistance + 30.0f};
+inline constexpr int AiSiteTurns = 5;
+inline constexpr float AiSiteTurnStep = 0.1f;
+
+// Where `count` AI headquarters stand (their origin tiles): spread evenly around the spawn
+// (the ring turned by an angle drawn from the terrain's seed), each on a spot whose footprint
+// and the ring of tiles around it are all grass (the nearest such spot, within
+// AiSiteSearchRadius, to a point of a ring), at least MinAiBaseGap from the bases before it.
+// Around its ideal point a base tries the rings of AiBaseRings and turns of up to
+// AiSiteTurns * AiSiteTurnStep, and takes the first spot from which workers can walk (around
+// water) to iron, copper and coal within AiBaseOreRadius; when none can, the spot that
+// reaches the most (iron counting most). The same seed always gives the same sites. A base
+// with no dry spot at all is left out, so fewer may come back.
 std::vector<TileCoord> ai_base_sites(const Terrain& terrain, int count);
 
 // How many AI bases a new game has.

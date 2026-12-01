@@ -17,6 +17,7 @@
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/construction/construction.hpp"
 #include "scene/world/core/occupancy.hpp"
+#include "scene/world/core/pathfinding/pathfinder.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
 
 namespace {
@@ -43,7 +44,7 @@ TEST(AiBaseSites, EachBaseStandsOnDryGrassFarFromTheSpawnAndFromTheOthers) {
         // Then
         ASSERT_EQ(sites.size(), 3u) << "seed " << seed;
         for (std::size_t i = 0; i < sites.size(); ++i) {
-            EXPECT_GE(distance_from_spawn(sites[i]), world::AiBaseDistance - world::AiSiteSearchRadius)
+            EXPECT_GE(distance_from_spawn(sites[i]), *std::min_element(world::AiBaseRings.begin(), world::AiBaseRings.end()) - world::AiSiteSearchRadius)
                 << "seed " << seed;
             EXPECT_GT(distance_from_spawn(sites[i]), static_cast<float>(world::StartingAreaRadius));
             for (const world::TileCoord tile :
@@ -97,5 +98,52 @@ TEST(StartAiBases, EachBaseGetsACommanderOfItsOwnFactionThatAsksForItsHeadquarte
         EXPECT_NE(faction, world::PlayerFaction);
         EXPECT_EQ(std::count(factions.begin(), factions.end(), faction), 0);
         factions.push_back(faction);
+    }
+}
+
+namespace {
+
+// Whether, from the headquarters on `site`, a worker can walk (around water) to an ore tile of
+// `ore` on a node within AiBaseOreRadius.
+bool walks_to(const world::Terrain& terrain, world::TileCoord site, world::TileType ore) {
+    const world::BlockedFn water = [&](world::TileCoord tile) {
+        return terrain.tile_at(tile) == world::TileType::Water;
+    };
+    for (const world::OreNode& node : terrain.nodes_near(site, world::AiBaseOreRadius)) {
+        if (node.type != ore) {
+            continue;
+        }
+        const int reach = static_cast<int>(node.radius * world::OreNodeShapeMax) + 1;
+        for (int dy = -reach; dy <= reach; ++dy) {
+            for (int dx = -reach; dx <= reach; ++dx) {
+                const world::TileCoord tile{static_cast<int>(node.x) + dx, static_cast<int>(node.y) + dy};
+                if (terrain.tile_at(tile) == ore && world::find_path(site, tile, water)) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+TEST(AiBaseSites, EveryBaseCanWalkToIronCopperAndCoalNearby) {
+    for (const std::uint64_t seed : {1ull, 7ull, 42ull, 99ull, 2024ull}) {
+        // Given
+        const world::Terrain terrain(seed);
+
+        // When
+        const std::vector<world::TileCoord> sites = world::ai_base_sites(terrain, 3);
+
+        // Then
+        ASSERT_EQ(sites.size(), 3u) << "seed " << seed;
+        for (const world::TileCoord site : sites) {
+            for (const world::TileType ore :
+                 {world::TileType::IronOre, world::TileType::CopperOre, world::TileType::Coal}) {
+                EXPECT_TRUE(walks_to(terrain, site, ore))
+                    << "seed " << seed << " site (" << site.x << ", " << site.y << ") ore " << static_cast<int>(ore);
+            }
+        }
     }
 }
