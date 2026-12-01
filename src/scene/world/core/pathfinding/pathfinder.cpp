@@ -26,10 +26,14 @@ float heuristic(TileCoord from, TileCoord to) {
            (Diagonal - 1.0f) * static_cast<float>(std::min(dx, dy));
 }
 
-struct Node {
+// What the search knows of one tile: its best cost so far and where it came from, whether it
+// is done, and whether it can be walked (asked once: -1 = not asked yet).
+struct Cell {
     float cost = 0.0f;
     TileCoord parent{};
+    bool reached = false;
     bool closed = false;
+    std::int8_t walkable = -1;
 };
 
 struct Open {
@@ -38,12 +42,13 @@ struct Open {
     bool operator>(const Open& other) const { return priority > other.priority; }
 };
 
-std::vector<TileCoord> rebuild(const std::unordered_map<std::uint64_t, Node>& nodes,
-                               TileCoord start, TileCoord goal) {
+using Cells = std::unordered_map<std::uint64_t, Cell>;
+
+std::vector<TileCoord> rebuild(const Cells& cells, TileCoord start, TileCoord goal) {
     std::vector<TileCoord> path{goal};
     TileCoord at = goal;
     while (!(at == start)) {
-        at = nodes.at(key_of(at)).parent;
+        at = cells.at(key_of(at)).parent;
         path.push_back(at);
     }
     std::reverse(path.begin(), path.end());
@@ -54,25 +59,34 @@ std::vector<TileCoord> rebuild(const std::unordered_map<std::uint64_t, Node>& no
 
 std::optional<std::vector<TileCoord>> find_path(TileCoord start, TileCoord goal,
                                                 const BlockedFn& is_blocked, int max_nodes) {
-    const auto walkable = [&](TileCoord tile) {
-        return tile == start || tile == goal || !is_blocked(tile);
+    Cells cells;
+    // Room for a short search (most are) without rehashing; a long one grows as it goes.
+    cells.reserve(1024);
+    // The cell of a tile, with its walkability asked the first time only.
+    const auto cell_of = [&](TileCoord tile) -> Cell& {
+        Cell& cell = cells[key_of(tile)];
+        if (cell.walkable < 0) {
+            cell.walkable = tile == start || tile == goal || !is_blocked(tile) ? 1 : 0;
+        }
+        return cell;
     };
 
-    std::unordered_map<std::uint64_t, Node> nodes;
     std::priority_queue<Open, std::vector<Open>, std::greater<>> open;
-    nodes[key_of(start)] = Node{0.0f, start, false};
+    Cell& first = cell_of(start);
+    first.reached = true;
+    first.parent = start;
     open.push({heuristic(start, goal), start});
 
     int expanded = 0;
     while (!open.empty()) {
         const TileCoord at = open.top().tile;
         open.pop();
-        Node& current = nodes[key_of(at)];
+        Cell& current = cells[key_of(at)];
         if (current.closed) {
             continue;
         }
         if (at == goal) {
-            return rebuild(nodes, start, goal);
+            return rebuild(cells, start, goal);
         }
         if (++expanded > max_nodes) {
             return std::nullopt;
@@ -86,19 +100,22 @@ std::optional<std::vector<TileCoord>> find_path(TileCoord start, TileCoord goal,
                     continue;
                 }
                 const TileCoord next{at.x + dx, at.y + dy};
-                if (!walkable(next)) {
+                Cell& neighbour = cell_of(next);
+                if (neighbour.walkable == 0 || neighbour.closed) {
                     continue;
                 }
                 const bool diagonal = dx != 0 && dy != 0;
-                if (diagonal && (!walkable({at.x + dx, at.y}) || !walkable({at.x, at.y + dy}))) {
+                if (diagonal && (cell_of({at.x + dx, at.y}).walkable == 0 ||
+                                 cell_of({at.x, at.y + dy}).walkable == 0)) {
                     continue;
                 }
                 const float next_cost = cost + (diagonal ? Diagonal : 1.0f);
-                const auto found = nodes.find(key_of(next));
-                if (found != nodes.end() && (found->second.closed || found->second.cost <= next_cost)) {
+                if (neighbour.reached && neighbour.cost <= next_cost) {
                     continue;
                 }
-                nodes[key_of(next)] = Node{next_cost, at, false};
+                neighbour.reached = true;
+                neighbour.cost = next_cost;
+                neighbour.parent = at;
                 open.push({next_cost + heuristic(next, goal), next});
             }
         }
