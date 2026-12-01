@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <set>
 
 #include "scene/world/core/ai/ai_economy.hpp"
+#include "scene/world/core/ai/site_choice.hpp"
 #include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/hauler.hpp"
@@ -50,6 +52,17 @@ bool has_site(const core::Registry& registry, FactionId faction) {
     return false;
 }
 
+// Whether the faction has a finished building that produces (its income).
+bool has_producer(const core::Registry& registry, FactionId faction) {
+    for (const core::Entity& entity : registry.entities()) {
+        if (registry.has<Producer>(entity.id) && !registry.has<ConstructionSite>(entity.id) &&
+            owner_of(registry, entity.id) == faction) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The centre tile of a building's footprint.
 TileCoord centre_tile(const Building& building) {
     return {building.tile.x + building.size.width / 2, building.tile.y + building.size.height / 2};
@@ -78,6 +91,7 @@ void AiSystem::update(float delta_time) {
         return;
     }
     since_thought_ -= AiThinkInterval;
+    threats_.rebuild(registry_);
     std::set<FactionId> factions;
     registry_.each<AiCommander>(
         [&](core::EntityId id, AiCommander&) { factions.insert(owner_of(registry_, id)); });
@@ -116,8 +130,8 @@ void AiSystem::haul(FactionId faction) {
     }
 }
 
-std::optional<TileCoord> AiSystem::reachable_site(FactionId faction, core::EntityId headquarters,
-                                                  const AiBuildStep& step) {
+std::optional<TileCoord> AiSystem::best_site(FactionId faction, core::EntityId headquarters,
+                                             const AiBuildStep& step) {
     const Construction& construction = *find_construction(step.type);
     const TileCoord home = centre_tile(*registry_.get<Building>(headquarters));
     std::vector<TileCoord>& cut_off = cut_off_[faction];
@@ -130,13 +144,44 @@ std::optional<TileCoord> AiSystem::reachable_site(FactionId faction, core::Entit
                    static_cast<float>(AiUnreachableRadius);
         });
     };
-    for (int attempt = 0; attempt < AiSiteAttempts; ++attempt) {
-        const auto site = nearest_site(registry_, terrain_, construction, faction, home,
-                                       step.ore ? AiClaimRadius : AiBuildRadius, accept);
-        if (!site || can_walk_to(registry_, terrain_, headquarters, *site)) {
-            return site;
+    // A mine: the free spot nearest the centre of each of the nearest nodes of its ore;
+    // anything else: the free spot nearest home.
+    std::vector<TileCoord> sites;
+    if (!step.ore) {
+        if (const auto site = nearest_site(registry_, terrain_, construction, faction, home, AiBuildRadius, accept)) {
+            sites.push_back(*site);
         }
-        cut_off.push_back(*site);
+    }
+    for (const OreNode& node : step.ore ? terrain_.nodes_near(home, static_cast<float>(AiClaimRadius))
+                                        : std::vector<OreNode>{}) {
+        if (node.type != *step.ore || static_cast<int>(sites.size()) >= AiSiteCandidates) {
+            continue;
+        }
+        const TileCoord centre{static_cast<int>(std::round(node.x)), static_cast<int>(std::round(node.y))};
+        const int reach = static_cast<int>(std::ceil(node.radius * OreNodeShapeMax)) + 1;
+        if (const auto site = nearest_site(registry_, terrain_, construction, faction, centre, reach, accept)) {
+            sites.push_back(*site);
+        }
+    }
+    // Best first; equal scores keep the nearest first.
+    const SiteContext context{registry_, threats_, faction, home};
+    std::vector<float> scores;
+    for (const TileCoord site : sites) {
+        scores.push_back(site_score(context, site, personality_));
+    }
+    std::vector<std::size_t> order(sites.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::stable_sort(order.begin(), order.end(),
+                     [&](std::size_t a, std::size_t b) { return scores[a] > scores[b]; });
+    int tried = 0;
+    for (const std::size_t index : order) {
+        if (tried++ >= AiSiteAttempts) {
+            break;
+        }
+        if (can_walk_to(registry_, terrain_, headquarters, sites[index])) {
+            return sites[index];
+        }
+        cut_off.push_back(sites[index]);
     }
     return std::nullopt;
 }
@@ -152,9 +197,15 @@ void AiSystem::build(FactionId faction, core::EntityId headquarters) {
         for (std::size_t before = 0; before <= index; ++before) {
             wanted += same_step(order[before], step) ? 1 : 0;
         }
+        if (built(registry_, terrain_, faction, step) >= wanted) {
+            continue;
+        }
         const auto retry = retry_at_.find({faction, index});
-        if (built(registry_, terrain_, faction, step) >= wanted ||
-            (retry != retry_at_.end() && clock_ < retry->second)) {
+        if (retry != retry_at_.end() && clock_ < retry->second) {
+            // Looked for in vain not long ago: the next step meanwhile, once something earns.
+            if (!has_producer(registry_, faction)) {
+                return;
+            }
             continue;
         }
         const Construction* construction = find_construction(step.type);
@@ -166,10 +217,14 @@ void AiSystem::build(FactionId faction, core::EntityId headquarters) {
             // Saving up for it: later steps wait their turn.
             return;
         }
-        const auto site = reachable_site(faction, headquarters, step);
+        const auto site = best_site(faction, headquarters, step);
         if (!site) {
-            // Nowhere to put it (no such ore nearby): the next step, and this one later.
+            // Nowhere to put it (no such ore nearby): this one later. The next step meanwhile,
+            // once something earns: before that, skipping ahead would spend the first mine's ore.
             retry_at_[{faction, index}] = clock_ + AiSiteRetryInterval;
+            if (!has_producer(registry_, faction)) {
+                return;
+            }
             continue;
         }
         bus_.publish(BuildRequested{step.type, *site, payer});

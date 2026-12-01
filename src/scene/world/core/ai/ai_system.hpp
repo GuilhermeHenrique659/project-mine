@@ -8,6 +8,8 @@
 
 #include "core/registry.hpp"
 #include "event/event_bus.hpp"
+#include "scene/world/core/ai/site_choice.hpp"
+#include "scene/world/core/ai/threat_map.hpp"
 #include "scene/world/core/components/owner.hpp"
 #include "scene/world/core/construction/building_type.hpp"
 #include "scene/world/core/isometric.hpp"
@@ -22,7 +24,7 @@ inline constexpr float AiThinkInterval = 1.0f;
 
 // How far (in tiles, from its headquarters' centre) an AI looks for ore to claim: far enough
 // that each kind of ore is almost always within reach (scattered nodes are sparse).
-inline constexpr int AiClaimRadius = 160;
+inline constexpr int AiClaimRadius = 200;
 
 // Seconds before an AI looks again for a site for a step it found none for (searching the
 // whole claim radius is costly, and the land rarely changes).
@@ -58,11 +60,16 @@ const std::vector<AiBuildStep>& ai_build_order();
 // - keeps AiHaulersPerRoute Take haulers on each of its reachable logistic routes
 //   (HaulersRequested), so its mines' ore reaches its storages;
 // - while none of its buildings is under construction, asks for the first undone step of
-//   ai_build_order() that it can pay for (ai_payer()) and place: a mine on the ore nearest
-//   its headquarters within AiClaimRadius, anything else within AiBuildRadius of it
-//   (BuildRequested), and only where its workers can walk from the headquarters (an ore node
-//   they cannot reach is left out, AiUnreachableRadius around it); a step with no site is skipped, and not looked for again before
-//   AiSiteRetryInterval. An AI without a finished headquarters does nothing.
+//   ai_build_order() that it can pay for (ai_payer()) and place: for a mine, of the free spots
+//   nearest the centres of up to AiSiteCandidates ore nodes of its ore within AiClaimRadius
+//   of its headquarters (Terrain::nodes_near()), for anything else the free spot nearest the
+//   headquarters within AiBuildRadius, the best by site_score() (near, away from enemy armies
+//   on the ThreatMap, uncontested) (BuildRequested), and only where its workers can walk from
+//   the headquarters (an ore node
+//   they cannot reach is left out, AiUnreachableRadius around it); a step with no site is not
+//   looked for again before AiSiteRetryInterval, and is skipped once the faction has a finished
+//   producer (before that it waits, keeping its ore for the first mine). An AI without a
+//   finished headquarters does nothing.
 // Everything passed must outlive it.
 class AiSystem : public System {
 public:
@@ -76,16 +83,18 @@ private:
     void staff(FactionId faction);
     void haul(FactionId faction);
     void build(FactionId faction, core::EntityId headquarters);
-    // The nearest site for `step` its workers can walk to; the ones they cannot are
-    // remembered as cut off.
-    std::optional<TileCoord> reachable_site(FactionId faction, core::EntityId headquarters,
-                                            const AiBuildStep& step);
+    // The best-scoring (site_score) of the candidate sites for `step` that its workers can
+    // walk to; the ones they cannot are remembered as cut off.
+    std::optional<TileCoord> best_site(FactionId faction, core::EntityId headquarters,
+                                       const AiBuildStep& step);
 
     core::Registry& registry_;
     event::EventBus& bus_;
     const Terrain& terrain_;
     const RouteNetwork& network_;
     float since_thought_ = 0.0f;
+    ThreatMap threats_;
+    AiPersonality personality_;
     float clock_ = 0.0f; // seconds played
     // When each faction may look again for a site for a build-order step (by index).
     std::map<std::pair<FactionId, std::size_t>, float> retry_at_;

@@ -60,6 +60,7 @@ constexpr float MaxNodeRadius = 22.0f;
 constexpr float ShapeMin = 0.7f;
 constexpr float ShapeRange = 0.6f;
 constexpr float ShapeMax = ShapeMin + ShapeRange;
+static_assert(ShapeMax == OreNodeShapeMax);
 constexpr float ShapeScale = 6.0f;
 
 constexpr std::uint64_t ShapeSalt = 0x51ED270B0F1A3C5Dull;
@@ -224,6 +225,33 @@ TileType Terrain::tile_at(TileCoord tile) const {
         return node.type;
     }
     return TileType::Grass;
+}
+
+std::vector<OreNode> Terrain::nodes_near(TileCoord centre, float radius) const {
+    const float cx = static_cast<float>(centre.x);
+    const float cy = static_cast<float>(centre.y);
+    const auto distance = [&](const OreNode& node) { return std::hypot(node.x - cx, node.y - cy); };
+    std::vector<OreNode> nodes;
+    for (const OreNode& node : starting_nodes_) {
+        if (distance(node) <= radius) {
+            nodes.push_back(node);
+        }
+    }
+    // One possible scattered node per cell: ask each cell the circle touches.
+    const auto cell = [](float value) {
+        return static_cast<int>(std::floor(value / static_cast<float>(NodeCellSize)));
+    };
+    for (int y = cell(cy - radius); y <= cell(cy + radius); ++y) {
+        for (int x = cell(cx - radius); x <= cell(cx + radius); ++x) {
+            OreNode node;
+            if (scattered_node(seed_, {x * NodeCellSize, y * NodeCellSize}, node) && distance(node) <= radius) {
+                nodes.push_back(node);
+            }
+        }
+    }
+    std::sort(nodes.begin(), nodes.end(),
+              [&](const OreNode& a, const OreNode& b) { return distance(a) < distance(b); });
+    return nodes;
 }
 
 } // namespace world

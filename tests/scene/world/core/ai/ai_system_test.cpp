@@ -7,6 +7,7 @@
 #include "event/event_bus.hpp"
 #include "scene/world/core/ai/ai_economy.hpp"
 #include "scene/world/core/ai/ai_system.hpp"
+#include "scene/world/core/ai/site_choice.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/worker.hpp"
@@ -15,6 +16,7 @@
 #include "scene/world/core/entities/building.hpp"
 #include "scene/world/core/entities/character.hpp"
 #include "scene/world/core/entities/entity_factory.hpp"
+#include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/entities/worker.hpp"
 #include "scene/world/core/events/building_events.hpp"
 #include "scene/world/core/events/worker_events.hpp"
@@ -78,6 +80,13 @@ struct AiBase {
     }
 
     void think() { ai.update(world::AiThinkInterval); }
+
+    // Where the AI of an untouched base asks for its first mine.
+    static world::TileCoord first_choice() {
+        AiBase untouched;
+        untouched.think();
+        return untouched.builds.at(0).tile;
+    }
 };
 
 } // namespace
@@ -93,17 +102,27 @@ TEST(AiSystem, NothingIsAskedBeforeTheAiThinks) {
     EXPECT_TRUE(base.builds.empty());
 }
 
-TEST(AiSystem, WithItsStartingOreTheAiAsksForAMineOnTheIronNearestItsHeadquarters) {
+TEST(AiSystem, WithItsStartingOreTheAiAsksForAMineOnTheIronNodeNearestItsHeadquarters) {
     // Given
     AiBase base;
 
     // When
     base.think();
 
-    // Then
+    // Then: on the iron node nearest its headquarters
     ASSERT_EQ(base.builds.size(), 1u);
     EXPECT_EQ(base.builds[0].type, world::BuildingType::Mine);
-    EXPECT_EQ(base.builds[0].tile, base.nearest_iron());
+    EXPECT_EQ(base.terrain.tile_at(base.builds[0].tile), world::TileType::IronOre);
+    world::OreNode nearest{};
+    for (const world::OreNode& node : base.terrain.nodes_near(HqCentre, world::AiClaimRadius)) {
+        if (node.type == world::TileType::IronOre) {
+            nearest = node;
+            break;
+        }
+    }
+    EXPECT_LE(std::hypot(static_cast<float>(base.builds[0].tile.x) - nearest.x,
+                         static_cast<float>(base.builds[0].tile.y) - nearest.y),
+              nearest.radius * world::OreNodeShapeMax + 1.0f);
     EXPECT_EQ(base.builds[0].payer, base.commander);
 }
 
@@ -204,9 +223,9 @@ TEST(AiSystem, AStepWithNowhereToStandIsOnlyLookedForAgainAfterTheRetryInterval)
 }
 
 TEST(AiSystem, TheAiSkipsOreItsWorkersCannotWalkTo) {
-    // Given: the nearest iron site walled in by a ring of buildings
+    // Given: the site the AI would pick walled in by a ring of buildings
     AiBase base;
-    const world::TileCoord walled = base.nearest_iron();
+    const world::TileCoord walled = AiBase::first_choice();
     for (int y = walled.y - 1; y <= walled.y + 2; ++y) {
         for (int x = walled.x - 1; x <= walled.x + 2; ++x) {
             if (x == walled.x - 1 || x == walled.x + 2 || y == walled.y - 1 || y == walled.y + 2) {
@@ -225,4 +244,50 @@ TEST(AiSystem, TheAiSkipsOreItsWorkersCannotWalkTo) {
     EXPECT_GE(std::hypot(base.builds[0].tile.x - walled.x, base.builds[0].tile.y - walled.y),
               static_cast<float>(world::AiUnreachableRadius));
     EXPECT_EQ(base.terrain.tile_at(base.builds[0].tile), world::TileType::IronOre);
+}
+
+TEST(AiSystem, TheAiLeavesOreGuardedByAnEnemyArmyForAnotherNode) {
+    // Given: a player squad on the site the AI would pick
+    AiBase base;
+    const world::TileCoord guarded = AiBase::first_choice();
+    for (int i = 0; i < 4; ++i) {
+        world::set_owner(base.registry,
+                         world::spawn_soldier(base.registry, "Soldier",
+                                              {static_cast<float>(guarded.x) + 0.5f, static_cast<float>(guarded.y) + 0.5f}),
+                         world::PlayerFaction);
+    }
+
+    // When
+    base.think();
+
+    // Then: a mine on iron, out of the squad's reach
+    ASSERT_EQ(base.builds.size(), 1u);
+    EXPECT_EQ(base.builds[0].type, world::BuildingType::Mine);
+    EXPECT_EQ(base.terrain.tile_at(base.builds[0].tile), world::TileType::IronOre);
+    EXPECT_GT(std::hypot(base.builds[0].tile.x - guarded.x, base.builds[0].tile.y - guarded.y),
+              static_cast<float>(world::AiDangerRadius));
+}
+
+TEST(AiSystem, WithoutAnyIncomeYetTheAiKeepsItsOreForItsFirstMineRatherThanSkippingAhead) {
+    // Given: everything outside the spawn clearing (always grass, no ore) is taken, so no
+    // iron mine can stand anywhere while a storage still fits by the headquarters
+    AiBase base;
+    const int far = world::AiClaimRadius + 40;
+    const int clear = world::SpawnClearRadius;
+    for (const auto& [tile, size] : std::vector<std::pair<world::TileCoord, world::TileSize>>{
+             {{-far, -far}, {2 * far, far - clear}},             // above
+             {{-far, clear + 1}, {2 * far, far}},                // below
+             {{-far, -clear}, {far - clear, 2 * clear + 1}},     // left
+             {{clear + 1, -clear}, {far, 2 * clear + 1}}}) {     // right
+        const core::EntityId wall = base.registry.create("Wall");
+        base.registry.add(wall, world::Building{world::BuildingType::Pipe, tile, size});
+    }
+
+    // When
+    base.think();
+
+    // Then: no storage bought with the ore the first mine needs
+    EXPECT_TRUE(base.builds.empty());
+    EXPECT_EQ(base.registry.get<world::SolidInventory>(base.commander)->count(world::items::IronOre),
+              world::StartingIronOre);
 }

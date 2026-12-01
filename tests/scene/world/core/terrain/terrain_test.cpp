@@ -282,3 +282,39 @@ TEST(Terrain, NoScatteredNodesInsideTheStartingArea) {
         }
     }
 }
+
+TEST(Terrain, NodesNearListEveryOreNodeAroundAPointNearestFirst) {
+    // Given
+    const world::Terrain terrain(7);
+    const world::TileCoord centre{90, 0};
+    constexpr float Radius = 120.0f;
+
+    // When
+    const std::vector<world::OreNode> nodes = terrain.nodes_near(centre, Radius);
+
+    // Then: every ore tile around the centre lies within a listed node of its type
+    const auto distance = [&](const world::OreNode& node) {
+        return std::hypot(node.x - static_cast<float>(centre.x), node.y - static_cast<float>(centre.y));
+    };
+    ASSERT_FALSE(nodes.empty());
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        EXPECT_LE(distance(nodes[i]), Radius);
+        if (i > 0) {
+            EXPECT_LE(distance(nodes[i - 1]), distance(nodes[i]));
+        }
+    }
+    for (int y = centre.y - 60; y <= centre.y + 60; ++y) {
+        for (int x = centre.x - 60; x <= centre.x + 60; ++x) {
+            const world::TileType type = terrain.tile_at({x, y});
+            if (!world::is_ore(type)) {
+                continue;
+            }
+            const bool covered = std::any_of(nodes.begin(), nodes.end(), [&](const world::OreNode& node) {
+                return node.type == type &&
+                       std::hypot(node.x - static_cast<float>(x), node.y - static_cast<float>(y)) <=
+                           node.radius * world::OreNodeShapeMax + 1.0f;
+            });
+            EXPECT_TRUE(covered) << "ore at (" << x << ", " << y << ")";
+        }
+    }
+}
