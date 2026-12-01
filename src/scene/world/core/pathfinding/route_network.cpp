@@ -101,7 +101,20 @@ RouteNetwork::RouteNetwork(std::unique_ptr<RoutePlanner> planner, int max_search
     : planner_(std::move(planner)), max_search_nodes_(max_search_nodes) {}
 
 void RouteNetwork::rebuild(const core::Registry& registry, const Terrain& terrain) {
+    // A building gone may open a way an unreachable route lacked; buildings added only block.
+    std::vector<core::EntityId> buildings;
+    for (const core::Entity& entity : registry.entities()) {
+        if (registry.has<Building>(entity.id)) {
+            buildings.push_back(entity.id);
+        }
+    }
+    const bool lost_a_building = !std::includes(buildings.begin(), buildings.end(),
+                                                known_buildings_.begin(), known_buildings_.end());
+    known_buildings_ = std::move(buildings);
+
+    std::vector<Route> previous = std::move(routes_);
     routes_.clear();
+    searched_ = 0;
     for (const RouteRequest& request : planner_->plan(registry)) {
         const RouteKey key = request.key;
         const Building* from = registry.get<Building>(key.from);
@@ -117,6 +130,22 @@ void RouteNetwork::rebuild(const core::Registry& registry, const Terrain& terrai
             }
             return terrain.tile_at(tile) == TileType::Water;
         };
+        // Kept when nothing was built on its path (or, unreachable, while nothing was removed):
+        // searching again would find the same.
+        const auto kept = std::find_if(previous.begin(), previous.end(), [&](const Route& route) {
+            if (!(route.key == key) || route.kind != request.kind) {
+                return false;
+            }
+            if (!route.reachable()) {
+                return !lost_a_building;
+            }
+            return std::none_of(route.tiles.begin(), route.tiles.end(), is_blocked);
+        });
+        if (kept != previous.end()) {
+            routes_.push_back(std::move(*kept));
+            continue;
+        }
+        ++searched_;
         auto path = find_path(from->tile, to->tile, is_blocked, max_search_nodes_);
         routes_.push_back({key, path ? std::move(*path) : std::vector<TileCoord>{}, request.kind});
     }
@@ -125,8 +154,8 @@ void RouteNetwork::rebuild(const core::Registry& registry, const Terrain& terrai
     const auto unreachable = std::count_if(routes_.begin(), routes_.end(),
                                            [](const Route& route) { return !route.reachable(); });
     logging::info("Routes recalculated (revision " + text::format(revision_) + "): " +
-                  text::format(routes_.size()) + " routes, " + text::format(unreachable) +
-                  " unreachable");
+                  text::format(routes_.size()) + " routes (" + text::format(searched_) + " searched), " +
+                  text::format(unreachable) + " unreachable");
 }
 
 const Route* RouteNetwork::find(RouteKey key) const {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -87,7 +88,10 @@ public:
     explicit RouteNetwork(std::unique_ptr<RoutePlanner> planner,
                           int max_search_nodes = MaxPathSearchNodes);
 
-    // Recomputes every route the planner asks for and bumps the revision.
+    // Recomputes the routes the planner asks for and bumps the revision. A route already known
+    // is kept when nothing now stands on its path (a placed building only blocks tiles, so it
+    // is still the way), and an unreachable one while no building was removed (only that can
+    // open a way); the others are searched (searched() counts them).
     void rebuild(const core::Registry& registry, const Terrain& terrain);
 
     // The route for this pair, or null when the planner did not ask for it.
@@ -97,11 +101,17 @@ public:
     // Grows on each rebuild; followers compare it to notice that their route changed.
     std::uint64_t revision() const { return revision_; }
 
+    // How many paths the last rebuild searched (the others it kept).
+    std::size_t searched() const { return searched_; }
+
 private:
     std::unique_ptr<RoutePlanner> planner_;
     int max_search_nodes_;
     std::vector<Route> routes_;
     std::uint64_t revision_ = 0;
+    std::size_t searched_ = 0;
+    // The buildings of the last rebuild, in id order.
+    std::vector<core::EntityId> known_buildings_;
 };
 
 } // namespace world
