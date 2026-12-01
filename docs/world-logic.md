@@ -10,6 +10,16 @@ Every side of the game (the player, later AI bases and other players over the ne
 
 Who owns what: a building belongs to the faction of the `BuildRequested::payer`; workers (from a headquarters or a house), recruits and factory vehicles to the building they come out of (`inherit_owner()`); `spawn_new_player(registry, factory, faction)` gives the character and its starting tank `faction`. Everything that only works among allies checks `same_faction()`: building a site, worker and logistic routes, workers built or staffed, haulers, power networks, pipes, resupply, boarding, item transfers and box selection. Shooting does not: anything with `Health` can be attacked, and a right click on another faction's vehicle or supply orders an attack instead of boarding or resupplying.
 
+## AI bases
+
+`ai/ai_bases.hpp`. A new game (no player in the save) founds `AiBaseCount` (3) rival bases; a loaded game keeps the ones it has and founds none.
+
+- `ai_base_sites(terrain, count)`: one headquarters origin per base, spread evenly around the spawn at `AiBaseDistance` (160 tiles, beyond the `StartingAreaRadius` of 64, so the big scattered nodes in between are contested), the ring turned by an angle drawn from the seed; each moves to the nearest spot within `AiSiteSearchRadius` (40) whose footprint and the ring around it are all grass. Same seed, same sites; bases stay at least `MinAiBaseGap` (100) apart.
+- `start_ai_bases(registry, factory, terrain, count)`: per site, an **AI commander** (`entities/ai_commander.hpp`, archetype `"ai_commander"`: the `AiCommander` marker of `components/ai_commander.hpp` and a `CharacterInventorySlots` treasury, no `Position`, so it is not on the map) of its own faction (`FirstAiFaction` = 2, then 3, 4...) holding `StartingIronOre`; returns one `BuildRequested{Headquarters, site, commander}` each. `WorldModel` queues them, so the bases are built on the first tick through the `BuildSystem` like the player's, and the `WorkerSystem` brings their workers. The commander plays the part of the player character for its faction: it pays what the AI builds. Saved through its archetype, `OwnerCodec` and `InventoryCodec`.
+- `spawn_tile()` collects the tiles units stand on once per call, so a headquarters bringing out its 100 workers stays fast.
+
+The bases do nothing yet beyond their idle workers: the AI that plays them comes next.
+
 ## Systems
 
 `system.hpp`: the `System` base class (`update(dt)`; a system gets the registry and bus in its constructor). Order in `WorldModel`'s list is order of execution:

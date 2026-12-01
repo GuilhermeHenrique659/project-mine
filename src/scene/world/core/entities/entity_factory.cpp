@@ -1,6 +1,7 @@
 #include "scene/world/core/entities/entity_factory.hpp"
 
 #include "scene/world/core/components/persistent.hpp"
+#include "scene/world/core/entities/ai_commander.hpp"
 #include "scene/world/core/entities/battle_tank.hpp"
 #include "scene/world/core/entities/building.hpp"
 #include "scene/world/core/entities/cargo_truck.hpp"
@@ -56,6 +57,9 @@ EntityFactory make_entity_factory() {
                                [](core::Registry& registry, const std::string& label) {
                                    return spawn_mobile_artillery(registry, label, WorldPoint{0.0f, 0.0f});
                                });
+    factory.register_archetype(AiCommanderArchetype, [](core::Registry& registry, const std::string& label) {
+        return spawn_ai_commander(registry, label);
+    });
     return factory;
 }
 

@@ -104,8 +104,9 @@ TEST(WorldMenu, SaveCapturesThePlayerPositionAtClickTime) {
 
     // Then
     ASSERT_TRUE(recorder.saved.has_value());
-    // The player, then the starting tank.
-    ASSERT_EQ(recorder.saved->entities.size(), 2u);
+    // The player comes first.
+    ASSERT_FALSE(recorder.saved->entities.empty());
+    EXPECT_EQ(recorder.saved->entities[0].label, "Player");
     EXPECT_GT(std::stof(recorder.saved->entities[0].fields.at("position.x")), 0.0f);
 }
 

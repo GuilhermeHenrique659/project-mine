@@ -187,8 +187,13 @@ TEST_F(PlayerHud, AnEntryThatCannotBeBuiltYetIsNotSelected) {
 TEST_F(PlayerHud, ClickingTheWorldWithASelectionBuildsItOnTheTileUnderThePointer) {
     // Given
     std::vector<::world::BuildRequested> requests;
+    // Only the player's: a new game also asks for the AI bases' headquarters.
     const auto subscription = event::subscribe_scoped<::world::BuildRequested>(
-        bus, [&](const ::world::BuildRequested& request) { requests.push_back(request); });
+        bus, [&](const ::world::BuildRequested& request) {
+            if (request.payer == model.player_id()) {
+                requests.push_back(request);
+            }
+        });
     click(centre_of(hud.tab_bounds(0)));
     click(centre_of(hud.item_bounds(0)));
     ASSERT_NE(hud.selected(), nullptr);

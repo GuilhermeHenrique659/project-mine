@@ -43,8 +43,9 @@
 - **Power**: the Headquarters generates 1000 kW of solar power (no input). When the total demand of finished consumers exceeds the supply, all of them lose power and their buildings go idle (reason: no power) and stop producing until the supply covers the demand again (10 mines run, the 11th idles them all).
 - **Building panel**: clicking a finished mine within 2 tiles of its edge opens it: the player's inventory above the mine's name, state (with the idle reason), power consumption and inventory; clicking a filled slot moves its stack across. X, Esc or walking away closes it.
 - **Terrain**: flat, seed-generated: grass (green), water (blue), iron (grey), copper (orange), coal (black), crude oil (dark purple). Three medium ore nodes (iron, copper, coal) near the spawn, bigger ones further out, where crude oil nodes appear too. Recreated from the seed on load.
+- **Rival bases**: a new game also founds 3 AI bases (factions of their own) about 160 tiles from the spawn, each a Headquarters with its 100 workers, waiting idle for now. They are drawn like the player's buildings. A game saved before they existed has none.
 - All icons are the placeholder (fallback) texture. There is no other gameplay yet.
 
 ## What a save holds
 
-Name, creation time, world seed and the persistent entities: the Player (position restored; state always saved as `Idle`; inventory) and buildings (type, tile, construction progress, inventory), each with the faction it belongs to (a save from before factions loads as entirely the player's).
+Name, creation time, world seed and the persistent entities: the Player (position restored; state always saved as `Idle`; inventory) and buildings (type, tile, construction progress, inventory), each with the faction it belongs to (a save from before factions loads as entirely the player's), and the AI commanders (their faction and treasury).

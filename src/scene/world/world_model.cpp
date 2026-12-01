@@ -4,6 +4,7 @@
 #include <iterator>
 #include <cmath>
 
+#include "scene/world/core/ai/ai_bases.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/components/builder.hpp"
 #include "scene/world/core/components/building.hpp"
@@ -65,6 +66,12 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     player_ = ::world::find_player(registry_);
     if (player_ == 0) {
         player_ = ::world::spawn_new_player(registry_, factory_, ::world::PlayerFaction);
+        // A new game: the rival bases are founded far away, built on the first tick like any
+        // other building (a loaded game already has them).
+        for (const ::world::BuildRequested& request :
+             ::world::start_ai_bases(registry_, factory_, terrain_, ::world::AiBaseCount)) {
+            enqueue(request);
+        }
     }
     shot_subscription_ = event::subscribe_scoped<::world::ShotFired>(
         bus_, [this](const ::world::ShotFired& shot) {
