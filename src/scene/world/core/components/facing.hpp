@@ -23,4 +23,8 @@ struct Facing {
 // `direction` (not normalized), exact, not snapped. A zero direction gives South.
 float facing_of(WorldPoint direction);
 
+// The unit world direction a facing angle (degrees, see Facing) looks along: the inverse of
+// facing_of().
+WorldPoint direction_of(float degrees);
+
 } // namespace world

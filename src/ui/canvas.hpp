@@ -38,6 +38,10 @@ public:
     }
     virtual Size measure_text(const std::string& text, int font_size) const = 0;
 
+    // A straight line `width` pixels thick from `a` to `b` (two triangles); nothing when
+    // both ends are the same point.
+    void fill_line(Point a, Point b, float width, Color color);
+
     // Limits drawing to `rect`, intersected with the current clip, until the matching
     // pop_clip(). Clips nest (a scroll view inside a scroll view).
     void push_clip(Rect rect);

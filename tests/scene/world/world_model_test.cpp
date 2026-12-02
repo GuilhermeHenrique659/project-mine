@@ -9,12 +9,15 @@
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/combat.hpp"
+#include "scene/world/core/components/dodge.hpp"
+#include "scene/world/core/components/player_weapons.hpp"
 #include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/path_follower.hpp"
 #include "scene/world/core/entities/character.hpp"
 #include "scene/world/core/items/item.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/entities/battle_tank.hpp"
+#include "scene/world/core/entities/mobile_artillery.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/ai/ai_bases.hpp"
@@ -1233,4 +1236,216 @@ TEST(WorldModel, AnArmedEnemySoldierNearThePlayerShootsThem) {
 
     // Then
     EXPECT_LT(model.registry().get<::world::Health>(model.player_id())->current, ::world::MaxHealth);
+}
+
+// A save holding one rival soldier on (x, y).
+game::SaveGame save_with_enemy_at(const std::string& x, const std::string& y) {
+    game::SaveGame save = save_with_soldier_at(x, y);
+    save.entities.back().fields["owner"] = "2";
+    return save;
+}
+
+TEST(WorldModel, AimingShowsWhatTheShotWouldHit) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, save_with_enemy_at("2.5", "2.5"), AlwaysHit);
+    const core::EntityId soldier = first_soldier(model);
+
+    // When
+    model.aim({2.5f, 2.5f});
+    const std::vector<::world::Pellet> aimed = model.aim_preview();
+    model.stop_aiming();
+
+    // Then
+    ASSERT_EQ(aimed.size(), 1u);
+    EXPECT_EQ(aimed[0].target, soldier);
+    EXPECT_TRUE(model.aim_preview().empty());
+}
+
+TEST(WorldModel, FiringWhileAimingHitsWhatIsAlongTheAim) {
+    // Given: aiming past a rival soldier, not on its tile
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, save_with_enemy_at("2.5", "2.5"), AlwaysHit);
+    const core::EntityId soldier = first_soldier(model);
+    model.aim({5.0f, 5.0f});
+
+    // When
+    model.fire_aimed();
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    const int damage = ::world::aimed_weapon_stats(::world::PlayerWeapon::Handgun).damage;
+    EXPECT_EQ(model.registry().get<::world::Health>(soldier)->current, ::world::MaxHealth - damage);
+    EXPECT_EQ(player_ammo(model), ::world::StartingAmmo - 1);
+    EXPECT_EQ(model.shot_traces().size(), 1u);
+}
+
+TEST(WorldModel, FiringWithoutAimingDoesNothing) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
+
+    // When
+    model.fire_aimed();
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    EXPECT_EQ(player_ammo(model), ::world::StartingAmmo);
+}
+
+TEST(WorldModel, EquippingTheShotgunMakesTheNextShotSpreadItsPellets) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
+
+    // When
+    model.equip(::world::PlayerWeapon::Shotgun);
+    model.update(scene::world::SimulationTick);
+    model.aim({2.5f, 2.5f});
+    model.fire_aimed();
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    const auto shotgun = ::world::aimed_weapon_stats(::world::PlayerWeapon::Shotgun);
+    EXPECT_EQ(model.equipped_weapon(), ::world::PlayerWeapon::Shotgun);
+    EXPECT_EQ(model.aim_preview().size(), static_cast<std::size_t>(shotgun.pellets));
+    EXPECT_EQ(model.shot_traces().size(), static_cast<std::size_t>(shotgun.pellets));
+}
+
+TEST(WorldModel, DodgingWhileStandingStillDashesTowardsTheAim) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    const ::world::WorldPoint aim{-10.0f, 0.0f};
+    const float before = ::world::distance(player_position(model), aim);
+    model.aim(aim);
+
+    // When
+    model.dodge();
+    model.update(::world::DodgeDuration);
+
+    // Then
+    EXPECT_LT(::world::distance(player_position(model), aim), before - 1.0f);
+}
+
+TEST(WorldModel, DodgingWhileWalkingDashesTheWayItWalks) {
+    // Given: walking towards world +x while aiming the other way
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    input.keyboard.down = {input::Key::S, input::Key::D}; // screen down-right = world +x
+    model.update(scene::world::SimulationTick);
+    model.aim({-10.0f, 0.0f});
+    const float walked = player_position(model).x;
+
+    // When
+    model.dodge();
+    model.update(scene::world::SimulationTick * 3);
+
+    // Then: further along +x than three ticks of walking would take it
+    const float walk_speed = 4.0f; // well above a character's speed
+    EXPECT_GT(player_position(model).x, walked + walk_speed * scene::world::SimulationTick * 3);
+}
+
+namespace {
+
+// The player driving the starting tank, loaded with 10 shells, with a rival soldier on (x, y).
+struct DrivingTank {
+    DrivingTank(const std::string& x, const std::string& y)
+        : model(bus, input.handler, save_with_enemy_at(x, y), AlwaysHit),
+          tank(first_tank(model)),
+          soldier(first_soldier(model)) {
+        model.toggle_vehicle();
+        model.update(scene::world::SimulationTick);
+        model.request_transfer(model.player_id(), tank, ::world::items::Ammo, 10);
+        model.update(scene::world::SimulationTick);
+    }
+
+    // A point `beyond` tiles past the soldier on the line from the tank through it.
+    ::world::WorldPoint past_soldier(float beyond) const {
+        const ::world::WorldPoint from = model.registry().get<::world::Position>(tank)->point;
+        const ::world::WorldPoint to = model.registry().get<::world::Position>(soldier)->point;
+        const float gap = ::world::distance(from, to);
+        return {to.x + (to.x - from.x) / gap * beyond, to.y + (to.y - from.y) / gap * beyond};
+    }
+
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model;
+    core::EntityId tank;
+    core::EntityId soldier;
+};
+
+} // namespace
+
+TEST(WorldModel, AimingFromInsideTheTankShowsTheCannonsLine) {
+    // Given
+    DrivingTank driving("4.5", "4.5");
+
+    // When
+    driving.model.aim(driving.past_soldier(2.0f));
+
+    // Then
+    const std::vector<::world::Pellet> aimed = driving.model.aim_preview();
+    ASSERT_EQ(aimed.size(), 1u);
+    EXPECT_EQ(aimed[0].target, driving.soldier);
+}
+
+TEST(WorldModel, FiringFromInsideTheTankShootsItsCannonAlongTheAim) {
+    // Given: aiming past the soldier, not on its tile
+    DrivingTank driving("4.5", "4.5");
+    driving.model.aim(driving.past_soldier(2.0f));
+
+    // When
+    driving.model.fire_aimed();
+    driving.model.update(scene::world::SimulationTick);
+
+    // Then
+    EXPECT_EQ(driving.model.registry().get<::world::Health>(driving.soldier)->current,
+              ::world::MaxHealth - ::world::TankCannon.damage);
+    EXPECT_EQ(driving.model.registry().get<::world::SolidInventory>(driving.tank)->count(::world::items::Ammo), 9);
+    EXPECT_EQ(player_ammo(driving.model), ::world::StartingAmmo - 10);
+}
+
+TEST(WorldModel, AimingFromInsideTheArtilleryShowsWhereTheShellLands) {
+    // Given: the player in a mobile artillery parked closer to it than the starting tank, a
+    // rival soldier 10 tiles away
+    event::EventBus bus;
+    FakeInput input;
+    game::SaveGame save = save_with_enemy_at("10.5", "0.5");
+    save.entities.push_back({::world::MobileArtilleryArchetype, "Artillery",
+                             {{"position.x", "0.5"}, {"position.y", "-0.5"}}});
+    scene::world::WorldModel model(bus, input.handler, std::move(save), AlwaysHit);
+    const core::EntityId soldier = first_soldier(model);
+    model.toggle_vehicle();
+    model.update(scene::world::SimulationTick);
+    ASSERT_TRUE(model.registry().has<::world::Passenger>(model.player_id()));
+
+    // When
+    model.aim({10.5f, 0.5f});
+
+    // Then: a landing area, not a line
+    const auto blast = model.blast_preview();
+    ASSERT_TRUE(blast.has_value());
+    EXPECT_TRUE(blast->fires);
+    EXPECT_EQ(blast->caught, std::vector<core::EntityId>{soldier});
+    EXPECT_TRUE(model.aim_preview().empty());
+}
+
+TEST(WorldModel, OnFootThereIsNoBlastPreview) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, save_with_enemy_at("2.5", "2.5"), AlwaysHit);
+
+    // When
+    model.aim({2.5f, 2.5f});
+
+    // Then
+    EXPECT_FALSE(model.blast_preview().has_value());
 }

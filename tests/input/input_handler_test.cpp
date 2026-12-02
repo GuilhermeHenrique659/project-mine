@@ -226,16 +226,17 @@ TEST(InputHandler, ActionIsNotHeldWhenOnlyAnUnboundKeyIsDown) {
     EXPECT_FALSE(held);
 }
 
-TEST(InputHandler, WorldDefaultsMoveWithWasdKeepArrowsForTheMenuAndBindTheWorldToggles) {
+TEST(InputHandler, WorldDefaultsMoveWithWasdKeepArrowsForTheMenuAndBindTheWorldActions) {
     // Given
     const InputMap map = InputMap::world_defaults();
     const std::pair<Key, Action> expected[] = {
         {Key::W, Action::MoveUp},          {Key::S, Action::MoveDown},
         {Key::A, Action::MoveLeft},        {Key::D, Action::MoveRight},
         {Key::Up, Action::NavigateUp},     {Key::Down, Action::NavigateDown},
-        {Key::Enter, Action::Confirm},     {Key::Space, Action::Confirm},
+        {Key::Enter, Action::Confirm},     {Key::Space, Action::Dodge},
         {Key::Escape, Action::Pause},      {Key::Tab, Action::ToggleInventory},
-        {Key::B, Action::ToggleBuildMenu}, {Key::F, Action::ToggleVehicle}};
+        {Key::B, Action::ToggleBuildMenu}, {Key::F, Action::ToggleVehicle},
+        {Key::Q, Action::EquipShotgun},    {Key::E, Action::EquipHandgun}};
 
     for (const auto& [key, action] : expected) {
         // When

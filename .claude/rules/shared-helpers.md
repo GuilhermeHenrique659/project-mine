@@ -21,6 +21,10 @@ Most quality fixes in this codebase so far were the same small helper written ag
 | How panels name an entity ("Mine #3") | `entity_name(name, id)` | `scene/world/render/entity_name.hpp` |
 | An entity's faction, whether two are allies, giving a spawned unit its building's faction, a faction's headquarters | `world::owner_of()`, `world::same_faction()`, `world::are_enemies()`, `world::inherit_owner()`, `world::find_headquarters()` | `scene/world/core/faction.hpp` |
 | The nearest vehicle within reach, the player entity | `world::nearest_vehicle()`, `world::find_player()` | `scene/world/core/entities/` |
+| Damage a shot deals (health, destruction, training target, dodge) | `world::apply_damage()` | `scene/world/core/damage.hpp` |
+| Where an aimed shot's pellets go and what they hit (firing and the aim preview) | `world::trace_pellets()` | `scene/world/core/aiming.hpp` |
+| What a blast at a point damages (the artillery's hit and its aim preview) | `world::in_blast()` | `scene/world/core/aiming.hpp` |
+| A thick line on screen | `ui::Canvas::fill_line()` | `ui/canvas.hpp` |
 | Numbers read from or written to a file | `text::parse<T>()` / `text::format()`, never `std::sto*` / `std::to_string` | `text/parse.hpp` |
 | Draw a texture in a loop | by `TextureId` / `SpriteFrame` (`graphics::draw_frame`), never by name | `graphics/sprite.hpp` |
 

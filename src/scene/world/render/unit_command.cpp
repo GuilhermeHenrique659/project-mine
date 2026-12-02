@@ -21,6 +21,10 @@ bool UnitCommand::visible() const {
 bool UnitCommand::captures_pointer(ui::Point) const { return pressed_ && dragged_; }
 
 void UnitCommand::update() {
+    // Until the first draw records the screen size, the pointer cannot be placed in the world.
+    if (screen_.width <= 0.0f || screen_.height <= 0.0f) {
+        return;
+    }
     const input::PointerPosition at = pointer_->position();
     const ::world::IsoProjection projection =
         model_.camera().projection(screen_.width, screen_.height);
@@ -28,15 +32,10 @@ void UnitCommand::update() {
         model_.order_units(projection.tile_at({at.x, at.y}));
     }
     if (pointer_->down()) {
-        const ::world::TileCoord tile = projection.tile_at({at.x, at.y});
         if (!pressed_) {
-            // The press fires; holding fires again only with an automatic weapon.
             pressed_ = true;
             dragged_ = false;
             anchor_ = at;
-            model_.shoot_at(tile);
-        } else if (!dragged_) {
-            model_.hold_trigger(tile);
         }
         current_ = at;
         dragged_ = dragged_ || std::hypot(at.x - anchor_.x, at.y - anchor_.y) >

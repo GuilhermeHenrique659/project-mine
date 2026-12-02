@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "scene/world/core/systems/shoot_system.hpp"
+#include "scene/world/core/aiming.hpp"
+#include "scene/world/core/components/player_weapons.hpp"
 #include "core/registry.hpp"
 #include "scene/world/core/components/owner.hpp"
 #include "event/event_bus.hpp"
@@ -149,9 +151,31 @@ public:
     // next tick). Nothing when the tile holds no target; the ShootSystem then fires only
     // when the player has a weapon and ammo and the target is within range.
     void shoot_at(::world::TileCoord tile);
-    // Called each frame the player keeps the shoot button held after pressing it: fires
-    // again (shoot_at()) only with an Automatic weapon; a SemiAutomatic one needs a new click.
-    void hold_trigger(::world::TileCoord tile);
+    // The player aims at world point `at` (right button held): aim_preview() shows the shot
+    // and fire_aimed() fires it. Kept until stop_aiming().
+    void aim(::world::WorldPoint at) { aim_ = at; }
+    void stop_aiming() { aim_.reset(); }
+    bool is_aiming() const { return aim_.has_value(); }
+    // Where what the player shoots with (its equipped gun, or the weapon of the vehicle it
+    // drives; ::world::aimed_weapon_of) would shoot now (::world::trace_pellets): one pellet
+    // per line, with what it would hit. Empty when not aiming or when that weapon is not
+    // aimed (the artillery).
+    std::vector<::world::Pellet> aim_preview() const;
+    // Where the shell of the blast weapon the player drives (the artillery) would land, aimed
+    // as it is now (::world::blast_preview); empty when not aiming or not driving one.
+    std::optional<::world::BlastPreview> blast_preview() const;
+    // Left button while aiming: fires the equipped gun, or the weapon of the vehicle the
+    // player drives (the tank's cannon), towards the aim (::world::AimedShotRequested, next
+    // tick); a lobbing vehicle weapon (the artillery) fires at what is on the aimed tile
+    // (shoot_at()) instead. Nothing when not aiming.
+    void fire_aimed();
+    // Q / E: takes the shotgun or the handgun in hand (::world::WeaponEquipRequested, next tick).
+    void equip(::world::PlayerWeapon weapon);
+    // The weapon the player holds.
+    ::world::PlayerWeapon equipped_weapon() const;
+    // Space: the player dodges (::world::DodgeRequested, next tick) the way it walks, else
+    // towards the aim, else the way it faces. Nothing inside a vehicle.
+    void dodge();
     // The shots fired in the last ShotTraceDuration seconds, oldest first.
     const std::vector<ShotTrace>& shot_traces() const { return shot_traces_; }
     // Asks to make `count` idle workers haulers of a logistic route in `mode`, or with a
@@ -194,6 +218,8 @@ public:
     void zoom_camera(float steps);
 
 private:
+    // From what the player shoots with (player_shooter()) to the aim; empty when not aiming.
+    std::optional<::world::WorldPoint> aim_direction() const;
     // What the player shoots with: the vehicle it sits in, else the player itself.
     core::EntityId player_shooter() const;
 
@@ -227,6 +253,8 @@ private:
     core::EntityId transfer_target_ = 0;
     std::vector<ShotTrace> shot_traces_;
     event::ScopedSubscription shot_subscription_;
+    event::ScopedSubscription aimed_shot_subscription_;
+    std::optional<::world::WorldPoint> aim_;
 };
 
 } // namespace scene::world

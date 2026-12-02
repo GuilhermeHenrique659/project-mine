@@ -53,11 +53,13 @@ InputMap InputMap::world_defaults() {
         .bind(Key::Left, Action::NavigateLeft)
         .bind(Key::Right, Action::NavigateRight)
         .bind(Key::Enter, Action::Confirm)
-        .bind(Key::Space, Action::Confirm)
+        .bind(Key::Space, Action::Dodge)
         .bind(Key::Escape, Action::Pause)
         .bind(Key::Tab, Action::ToggleInventory)
         .bind(Key::B, Action::ToggleBuildMenu)
-        .bind(Key::F, Action::ToggleVehicle);
+        .bind(Key::F, Action::ToggleVehicle)
+        .bind(Key::Q, Action::EquipShotgun)
+        .bind(Key::E, Action::EquipHandgun);
     return map;
 }
 

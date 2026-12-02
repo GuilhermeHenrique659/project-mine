@@ -51,3 +51,18 @@ TEST(Facing, NoDirectionFacesSouth) {
     // When / Then
     EXPECT_FLOAT_EQ(facing_of({0.0f, 0.0f}), world::SouthDegrees);
 }
+
+TEST(Facing, TheDirectionOfAFacingPointsWhereItLooks) {
+    // Given: directions all round
+    for (const world::WorldPoint direction :
+         {world::WorldPoint{1.0f, 0.0f}, world::WorldPoint{0.0f, -1.0f},
+          world::WorldPoint{-3.0f, 1.0f}, world::WorldPoint{0.5f, 2.0f}}) {
+        // When
+        const world::WorldPoint back = world::direction_of(world::facing_of(direction));
+
+        // Then: parallel to it, same way, unit length
+        const float scale = world::length(direction);
+        EXPECT_NEAR(back.x, direction.x / scale, 1e-4f);
+        EXPECT_NEAR(back.y, direction.y / scale, 1e-4f);
+    }
+}

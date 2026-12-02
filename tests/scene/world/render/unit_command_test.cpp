@@ -175,8 +175,9 @@ TEST_F(UnitCommand, TheBoxIsDrawnOnlyWhileDragging) {
     EXPECT_EQ(canvas.fills.size(), while_dragging);
 }
 
-TEST_F(UnitCommand, ALeftClickMakesThePlayerShootTheUnitUnderThePointer) {
-    // Given: the soldier within the player's weapon range
+TEST_F(UnitCommand, ALeftClickWithoutAimingDoesNotShoot) {
+    // Given: the soldier within the player's weapon range (shooting needs the right button
+    // held, see PlayerAim)
 
     // When
     hold({soldier_on_screen.x, soldier_on_screen.y});
@@ -184,7 +185,7 @@ TEST_F(UnitCommand, ALeftClickMakesThePlayerShootTheUnitUnderThePointer) {
     model.update(scene::world::SimulationTick);
 
     // Then
-    EXPECT_LT(model.registry().get<::world::Health>(soldier)->current, ::world::MaxHealth);
+    EXPECT_EQ(model.registry().get<::world::Health>(soldier)->current, ::world::MaxHealth);
 }
 
 TEST_F(UnitCommand, ARightClickOnAUnitDoesNotShootIt) {
@@ -207,34 +208,18 @@ TEST_F(UnitCommand, ReleasingABoxSelectionDoesNotShoot) {
     EXPECT_EQ(model.registry().get<::world::Health>(soldier)->current, ::world::MaxHealth);
 }
 
-TEST_F(UnitCommand, HoldingTheButtonWithASemiAutomaticWeaponFiresOnlyOnce) {
-    // Given: the player's starting Weapon is semi-automatic
-    const input::PointerPosition at{soldier_on_screen.x, soldier_on_screen.y};
-
-    // When: held for 2 seconds, past the cooldown
-    for (int frame = 0; frame < 4; ++frame) {
-        hold(at);
-        model.update(0.5f);
-    }
-
-    // Then
-    const int damage = ::world::weapon_stats(::world::ItemType::Weapon)->damage;
-    EXPECT_EQ(model.registry().get<::world::Health>(soldier)->current, ::world::MaxHealth - damage);
-}
-
-TEST_F(UnitCommand, ClickingAgainAfterTheCooldownFiresAgain) {
-    // Given
-    const input::PointerPosition at{soldier_on_screen.x, soldier_on_screen.y};
-    hold(at);
-    release(at);
-    model.update(1.1f);
+TEST_F(UnitCommand, ARightClickBeforeTheFirstDrawOrdersNothing) {
+    // Given: a selection, and a UnitCommand never drawn, so it cannot tell which tile is
+    // under the pointer
+    select_soldier();
+    scene::world::UnitCommand undrawn(model, pointer);
+    pointer->at = {soldier_on_screen.x + 200, soldier_on_screen.y};
+    pointer->right_release = true;
 
     // When
-    hold(at);
-    release(at);
+    undrawn.update();
     model.update(scene::world::SimulationTick);
 
     // Then
-    const int damage = ::world::weapon_stats(::world::ItemType::Weapon)->damage;
-    EXPECT_EQ(model.registry().get<::world::Health>(soldier)->current, ::world::MaxHealth - 2 * damage);
+    EXPECT_FALSE(model.registry().has<::world::PathFollower>(soldier));
 }

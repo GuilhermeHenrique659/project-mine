@@ -113,3 +113,18 @@ TEST(SiteWorkClick, ClickingAFinishedBuildingWithAnInventoryOpensTheTransfer) {
     EXPECT_EQ(model.transfer_target(), model.registry().entities().front().id);
     EXPECT_FALSE(work.visible());
 }
+
+TEST_F(SiteWork, NothingHappensBeforeTheFirstDrawKnowsTheScreen) {
+    // Given: a SiteWork never drawn, so it cannot tell which tile is under the pointer; the
+    // pointer where a screen of no size would put the site
+    scene::world::SiteWork undrawn(model, pointer);
+    const ::world::ScreenPoint unsized = model.camera().projection(0.0f, 0.0f).tile_center(SiteTile);
+    pointer->at = {unsized.x, unsized.y};
+    pointer->held = true;
+
+    // When
+    undrawn.update();
+
+    // Then
+    EXPECT_EQ(working_on(), 0u);
+}

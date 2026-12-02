@@ -10,6 +10,10 @@ bool SiteWork::visible() const {
 }
 
 void SiteWork::update() {
+    // Until the first draw records the screen size, the pointer cannot be placed in the world.
+    if (screen_.width <= 0.0f || screen_.height <= 0.0f) {
+        return;
+    }
     const input::PointerPosition at = pointer_->position();
     const ::world::TileCoord tile =
         model_.camera().projection(screen_.width, screen_.height).tile_at({at.x, at.y});
