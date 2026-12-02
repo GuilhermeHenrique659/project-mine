@@ -12,7 +12,7 @@ Most quality fixes in this codebase so far were the same small helper written ag
 | Length of a world vector, distance between world points | `world::length(v)`, `world::distance(a, b)` | `scene/world/core/isometric.hpp` |
 | The world point at a tile's centre | `world::centre_of(tile)` | `scene/world/core/isometric.hpp` |
 | Zoom factor for things sized in default-zoom pixels | `IsoProjection::scale()` | `scene/world/core/isometric.hpp` |
-| Size a table by an enum | `Last<Enum>` constant next to the enum (`LastBuildingType`, `LastTileType`, `LastCharacterState`), never a hard-coded last value | the enum's header |
+| Size a table by an enum | `Last<Enum>` constant next to the enum (`LastBuildingType`, `LastTileType`, `LastCharacterState`, `LastItemType`), never a hard-coded last value | the enum's header |
 | A rect of a given size centred in an area | `ui::centered(size, area)` | `ui/box.hpp` |
 | A widget showing changing game data | derive from `ui::Composite` (keeps its tree, rebuilds only when the shape changes) instead of hand-rolled `mutable` tree state | `ui/composite.hpp` |
 | Pointer position as a `ui::Point`; send the frame's click and wheel to a widget tree or a `PanelView` | `scene::pointer_point()`, `scene::forward_pointer()` | `scene/pointer_forwarding.hpp` |
@@ -21,6 +21,7 @@ Most quality fixes in this codebase so far were the same small helper written ag
 | How panels name an entity ("Mine #3") | `entity_name(name, id)` | `scene/world/render/entity_name.hpp` |
 | An entity's faction, whether two are allies, giving a spawned unit its building's faction, a faction's headquarters | `world::owner_of()`, `world::same_faction()`, `world::are_enemies()`, `world::inherit_owner()`, `world::find_headquarters()` | `scene/world/core/faction.hpp` |
 | The nearest vehicle within reach, the player entity | `world::nearest_vehicle()`, `world::find_player()` | `scene/world/core/entities/` |
+| Finishing a construction site (remove the site, free its builders, `BuildingCompleted`) | `world::complete_construction()` | `scene/world/core/systems/build_system.hpp` |
 | Damage a shot deals (health, destruction, training target, dodge) | `world::apply_damage()` | `scene/world/core/damage.hpp` |
 | Where an aimed shot's pellets go and what they hit (firing and the aim preview) | `world::trace_pellets()` | `scene/world/core/aiming.hpp` |
 | What a blast at a point damages (the artillery's hit and its aim preview) | `world::in_blast()` | `scene/world/core/aiming.hpp` |

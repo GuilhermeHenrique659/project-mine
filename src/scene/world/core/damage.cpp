@@ -7,7 +7,7 @@ namespace world {
 
 void apply_damage(core::Registry& registry, core::EntityId target, int amount) {
     auto* health = registry.get<Health>(target);
-    if (health == nullptr) {
+    if (health == nullptr || registry.has<Invulnerable>(target)) {
         return;
     }
     if (const auto* dodger = registry.get<Dodger>(target); dodger != nullptr && is_dodging(*dodger)) {

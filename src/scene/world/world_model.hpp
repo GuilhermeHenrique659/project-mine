@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -185,8 +186,35 @@ public:
     // Asks to switch every hauler of a logistic route to `mode` (next tick).
     void request_haul_mode(::world::RouteKey route, ::world::HaulMode mode);
 
-    // The "back" action (Esc): closes the transfer or the player menu when one is open,
-    // otherwise opens or closes the pause.
+    // Developer tools (F3): a panel of cheats over the world. Ignored while paused; the
+    // simulation keeps running while it is open.
+    void toggle_dev_tools();
+    bool is_dev_tools_open() const { return dev_tools_open_; }
+    void close_dev_tools() { dev_tools_open_ = false; }
+    // How fast the simulation runs: each update() advances delta_time * scale (1 = normal).
+    // A scale that is not positive is ignored.
+    void set_time_scale(float scale);
+    float time_scale() const { return time_scale_; }
+    // The cheats below are queued like any player request (next tick), see
+    // ::world::DevSystem. Items go into the player's inventory.
+    void dev_add_items(::world::ItemType item, int count);
+    // Spawns `archetype` beside the player (beside its vehicle when inside one): of the
+    // player's faction, or with `enemy` of ::world::rival_faction(); a `crewed` vehicle comes
+    // with an armed soldier inside.
+    void dev_spawn(const std::string& archetype, const std::string& label, bool enemy,
+                   bool crewed);
+    // Restores the player's health.
+    void dev_heal();
+    // God mode: the player takes no damage (on foot: a vehicle it drives is not covered).
+    // god_mode() reads a pending request at once, so a checkbox showing it does not flip
+    // back until the next tick applies it.
+    void set_god_mode(bool enabled);
+    bool god_mode() const;
+    // Finishes every construction site of the player's faction at once.
+    void dev_finish_construction();
+
+    // The "back" action (Esc): closes the transfer, the player menu or the dev tools when
+    // one is open (in that order), otherwise opens or closes the pause.
     void cancel();
 
     // Everything that has to be written to disk to continue this game later: the save's
@@ -250,6 +278,10 @@ private:
     bool paused_ = false;
     bool player_menu_open_ = false;
     bool build_bar_open_ = false;
+    bool dev_tools_open_ = false;
+    float time_scale_ = 1.0f;
+    // The last set_god_mode() not yet applied by a tick.
+    std::optional<bool> god_mode_requested_;
     core::EntityId transfer_target_ = 0;
     std::vector<ShotTrace> shot_traces_;
     event::ScopedSubscription shot_subscription_;

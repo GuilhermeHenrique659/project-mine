@@ -27,6 +27,10 @@ private:
     event::ScopedSubscription subscription_;
 };
 
+// Finishes the construction site `site` at once: removes its ConstructionSite, frees its
+// builders and publishes BuildingCompleted. Nothing when it is not a site.
+void complete_construction(core::Registry& registry, event::EventBus& bus, core::EntityId site);
+
 // Builders work on their site: each one with a site of its own faction in reach (BuildReach)
 // adds rate * dt to its progress. A site that reaches its effort is removed, which finishes the building;
 // BuildingCompleted is published for it and its builders stop working on it.

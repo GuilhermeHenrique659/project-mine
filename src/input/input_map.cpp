@@ -59,7 +59,8 @@ InputMap InputMap::world_defaults() {
         .bind(Key::B, Action::ToggleBuildMenu)
         .bind(Key::F, Action::ToggleVehicle)
         .bind(Key::Q, Action::EquipShotgun)
-        .bind(Key::E, Action::EquipHandgun);
+        .bind(Key::E, Action::EquipHandgun)
+        .bind(Key::F3, Action::ToggleDevTools);
     return map;
 }
 

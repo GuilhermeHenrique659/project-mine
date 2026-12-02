@@ -6,6 +6,6 @@ namespace input {
 enum class Action { NavigateUp, NavigateDown, NavigateLeft, NavigateRight, Confirm, Cancel, Erase,
                          MoveUp, MoveDown, MoveLeft, MoveRight, Pause, Run,
                          ToggleInventory, ToggleBuildMenu, ToggleVehicle,
-                         Dodge, EquipShotgun, EquipHandgun };
+                         Dodge, EquipShotgun, EquipHandgun, ToggleDevTools };
 
 } // namespace input

@@ -29,6 +29,7 @@
 #include "scene/world/core/systems/unit_production_system.hpp"
 #include "scene/world/core/systems/production_method_system.hpp"
 #include "scene/world/core/systems/recruit_system.hpp"
+#include "scene/world/core/systems/dev_system.hpp"
 #include "scene/world/core/systems/shoot_system.hpp"
 #include "scene/world/core/systems/aimed_fire_system.hpp"
 #include "scene/world/core/systems/dodge_system.hpp"
@@ -115,6 +116,8 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     // their systems' subscribers, like the player's queued ones.
     systems_.push_back(std::make_unique<::world::AiSystem>(registry_, bus_, terrain_, routes_));
     systems_.push_back(std::make_unique<::world::RecruitSystem>(registry_, bus_, factory_, terrain_));
+    // The developer tools (F3) only react to their requests, published before the systems run.
+    systems_.push_back(std::make_unique<::world::DevSystem>(registry_, bus_, factory_, terrain_));
     // Switches what a factory makes before production runs this tick.
     systems_.push_back(std::make_unique<::world::ProductionMethodSystem>(registry_, bus_));
     // Guards pick their targets just before the shots of this tick are fired.
@@ -173,7 +176,7 @@ void WorldModel::update(float delta_time) {
     }
     std::erase_if(shot_traces_,
                   [](const ShotTrace& trace) { return trace.age >= ShotTraceDuration; });
-    const int ticks = clock_.advance(delta_time);
+    const int ticks = clock_.advance(delta_time * time_scale_);
     for (int tick = 0; tick < ticks; ++tick) {
         run_tick();
     }
@@ -186,6 +189,7 @@ void WorldModel::run_tick() {
     // Requests published by a handler (a request made from a subscriber) wait a tick.
     auto requests = std::move(pending_);
     pending_.clear();
+    god_mode_requested_.reset();
     for (const auto& publish : requests) {
         publish(bus_);
     }
@@ -195,8 +199,9 @@ void WorldModel::run_tick() {
 }
 
 void WorldModel::zoom_camera(float steps) {
-    // While a transfer or the player menu is open the wheel scrolls its panel instead.
-    if (paused_ || transfer_target() != 0 || player_menu_open_) {
+    // While a transfer or the player menu is open the wheel scrolls its panel instead; the
+    // dev tools panel is modal.
+    if (paused_ || transfer_target() != 0 || player_menu_open_ || dev_tools_open_) {
         return;
     }
     camera_.zoom_by(steps);
@@ -473,6 +478,49 @@ void WorldModel::order_units(::world::TileCoord tile) {
     enqueue(::world::UnitsAttackRequested{units, target});
 }
 
+void WorldModel::toggle_dev_tools() {
+    if (paused_) {
+        return;
+    }
+    dev_tools_open_ = !dev_tools_open_;
+}
+
+void WorldModel::set_time_scale(float scale) {
+    if (scale <= 0.0f) {
+        return;
+    }
+    time_scale_ = scale;
+}
+
+void WorldModel::dev_add_items(::world::ItemType item, int count) {
+    enqueue(::world::DevItemsRequested{player_, item, count});
+}
+
+void WorldModel::dev_spawn(const std::string& archetype, const std::string& label, bool enemy,
+                           bool crewed) {
+    const ::world::FactionId side =
+        enemy ? ::world::rival_faction(registry_, faction()) : faction();
+    enqueue(::world::DevSpawnRequested{archetype, label, side, player_shooter(), crewed});
+}
+
+void WorldModel::dev_heal() { enqueue(::world::DevHealRequested{player_}); }
+
+void WorldModel::set_god_mode(bool enabled) {
+    enqueue(::world::DevGodModeRequested{player_, enabled});
+    god_mode_requested_ = enabled;
+}
+
+bool WorldModel::god_mode() const {
+    if (god_mode_requested_) {
+        return *god_mode_requested_;
+    }
+    return registry_.has<::world::Invulnerable>(player_);
+}
+
+void WorldModel::dev_finish_construction() {
+    enqueue(::world::DevFinishConstructionRequested{faction()});
+}
+
 void WorldModel::cancel() {
     if (transfer_target_ != 0) {
         close_transfer();
@@ -480,6 +528,10 @@ void WorldModel::cancel() {
     }
     if (player_menu_open_) {
         close_player_menu();
+        return;
+    }
+    if (dev_tools_open_) {
+        close_dev_tools();
         return;
     }
     toggle_pause();

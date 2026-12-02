@@ -14,6 +14,7 @@
 #include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/path_follower.hpp"
 #include "scene/world/core/entities/character.hpp"
+#include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/items/item.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/entities/battle_tank.hpp"
@@ -1448,4 +1449,153 @@ TEST(WorldModel, OnFootThereIsNoBlastPreview) {
 
     // Then
     EXPECT_FALSE(model.blast_preview().has_value());
+}
+
+TEST(WorldModel, DevToolsToggleOpenAndClosed) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.toggle_dev_tools();
+    const bool opened = model.is_dev_tools_open();
+
+    // When
+    model.toggle_dev_tools();
+
+    // Then
+    EXPECT_TRUE(opened);
+    EXPECT_FALSE(model.is_dev_tools_open());
+}
+
+TEST(WorldModel, DevToolsDoNotOpenWhilePaused) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.toggle_pause();
+
+    // When
+    model.toggle_dev_tools();
+
+    // Then
+    EXPECT_FALSE(model.is_dev_tools_open());
+}
+
+TEST(WorldModel, CancelClosesTheDevToolsBeforePausing) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.toggle_dev_tools();
+
+    // When
+    model.cancel();
+
+    // Then
+    EXPECT_FALSE(model.is_dev_tools_open());
+    EXPECT_FALSE(model.is_paused());
+}
+
+TEST(WorldModel, DoubleTimeScaleMovesThePlayerTwiceAsFar) {
+    // Given
+    event::EventBus bus;
+    FakeInput normal_input;
+    FakeInput fast_input;
+    scene::world::WorldModel normal(bus, normal_input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel fast(bus, fast_input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    normal_input.keyboard.down = {input::Key::S, input::Key::D}; // world +x
+    fast_input.keyboard.down = {input::Key::S, input::Key::D};
+    fast.set_time_scale(2.0f);
+
+    // When
+    normal.update(0.25f);
+    fast.update(0.25f);
+
+    // Then
+    EXPECT_NEAR(player_position(fast).x, 2.0f * player_position(normal).x, 0.01f);
+}
+
+TEST(WorldModel, DevItemsReachThePlayersInventoryOnTheNextTick) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    const auto& inventory = *model.registry().get<::world::SolidInventory>(model.player_id());
+
+    // When
+    model.dev_add_items(::world::ItemType::Electronics, 50);
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    EXPECT_EQ(inventory.count(::world::items::Electronics), 50);
+}
+
+TEST(WorldModel, DevSpawnedEnemyIsAnEnemyOfThePlayerAndAFriendIsNot) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+
+    // When
+    model.dev_spawn(::world::SoldierArchetype, "Soldier", true, false);
+    model.dev_spawn(::world::SoldierArchetype, "Soldier", false, false);
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    int enemies = 0;
+    int friends = 0;
+    for (const core::Entity& entity : model.registry().entities()) {
+        if (!model.registry().has<::world::Soldier>(entity.id)) {
+            continue;
+        }
+        if (::world::are_enemies(model.registry(), entity.id, model.player_id())) {
+            ++enemies;
+        } else if (::world::same_faction(model.registry(), entity.id, model.player_id())) {
+            ++friends;
+        }
+    }
+    EXPECT_EQ(enemies, 1);
+    EXPECT_EQ(friends, 1);
+}
+
+TEST(WorldModel, GodModeMakesThePlayerInvulnerableOnTheNextTick) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+
+    // When
+    model.set_god_mode(true);
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    EXPECT_TRUE(model.registry().has<::world::Invulnerable>(model.player_id()));
+}
+
+TEST(WorldModel, GodModeReadsAsRequestedBeforeTheTickAppliesIt) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+
+    // When
+    model.set_god_mode(true);
+
+    // Then
+    EXPECT_TRUE(model.god_mode());
+    EXPECT_FALSE(model.registry().has<::world::Invulnerable>(model.player_id()));
+}
+
+TEST(WorldModel, ZoomingIsIgnoredWhileTheDevToolsAreOpen) {
+    // Given: the panel is modal, the wheel must not zoom the world under it
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.toggle_dev_tools();
+
+    // When
+    model.zoom_camera(2.0f);
+
+    // Then
+    EXPECT_FLOAT_EQ(model.camera().zoom, 1.0f);
 }
