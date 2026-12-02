@@ -7,7 +7,13 @@ Reference material for project-mine. The rules every change must follow (build, 
 | [gameplay.md](gameplay.md) | What the game does today, from the player's point of view |
 | [architecture.md](architecture.md) | Module map, how the layers communicate, adding a screen |
 | [world-scene.md](world-scene.md) | `scene/world/`: `WorldModel`, `WorldView` and the renderers |
-| [world-logic.md](world-logic.md) | `scene/world/core/` (`world::`): components, systems, terrain, construction, isometric math |
+| [world-logic.md](world-logic.md) | `scene/world/core/` (`world::`): hub page linking the topic pages below |
+| [world-factions-ai.md](world-factions-ai.md) | Factions and the AI bases |
+| [world-systems.md](world-systems.md) | The systems and what each does on a tick |
+| [world-entities.md](world-entities.md) | Entity archetypes and their spawn functions |
+| [world-construction.md](world-construction.md) | Building catalog, build rules, building numbers |
+| [world-components.md](world-components.md) | Components, occupancy, items, events, saving entities |
+| [world-map.md](world-map.md) | Terrain, pathfinding and routes, isometric math |
 | [persistence.md](persistence.md) | Settings, saves, data directory, entity serialization |
 | [engine-modules.md](engine-modules.md) | `core/` ECS, `event/`, `ui/`, `input/`, `graphics/`, `logging/`, `text/` |
 | [testing.md](testing.md) | Test layout and shared helpers |

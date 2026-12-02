@@ -43,7 +43,7 @@ Each enum switch here has no `default:`, so the compiler's `-Wswitch` warning li
 3. **`worker_type.hpp` / `.cpp`**: a production building (has `Staffing`) gets its own `WorkerType` (Mine -> Miner, Steelworks -> Steelworker): enum value, `to_string()`, and a case in `type_at()`.
 4. **New item** (only if the output or an input is new): `items/item.hpp` (`ItemType`, `items::X` with `max_stack` 100, `item_of()`, `to_string()`), `save/codecs.cpp` `ItemKeys` (bump the array size), `render/inventory_grid.cpp` `item_color()` (non-tile colors are local constants there; ore colors come from `terrain_renderer.hpp`).
 5. **Production rules**: if the building needs something `ItemProductionSystem` / `UnitProductionSystem` or `Recipe` cannot express yet (several inputs, a new idle reason, fuel...), generalise the system instead of special-casing the building, and update the existing tests that construct `Recipe` in the same step.
-6. **Docs**: `docs/gameplay.md` (build bar list: what the player sees) and `docs/world-logic.md` (catalog entry line, and any enum list you extended: `ItemType`, `WorkerType`, `BuildingType`).
+6. **Docs**: `docs/gameplay.md` (build bar list: what the player sees) and the world logic pages: `docs/world-construction.md` (catalog entry line, and the `BuildingType` list if you extended it), `docs/world-components.md` (`ItemType`) and `docs/world-entities.md` (`WorkerType`).
 
 ## 4. Tests that earn their place
 
@@ -55,7 +55,7 @@ Test what the building *does*, not what the catalog *says*. Follow the existing 
 - `tests/scene/world/core/save/world_serializer_test.cpp`: a new item survives a save and load.
 - A new rule (a new `BuildRule`, idle reason, power behaviour...) gets its own test in the file of the system that owns the rule.
 
-Do **not** write tests that read a number back out of the catalog: cost, effort, staffing count, power draw, footprint, recipe fields. They re-state the data table, so a balance change has to be made twice and a wrong number passes as long as the test agrees with it. The numbers belong in `docs/world-logic.md`. Likewise, no per-type save-key test: `BuildingType.EveryTypeRoundTripsThroughItsOwnSaveKey` loops over every type up to `LastBuildingType` and checks the keys are unique, so it covers the new type as soon as `LastBuildingType` is moved.
+Do **not** write tests that read a number back out of the catalog: cost, effort, staffing count, power draw, footprint, recipe fields. They re-state the data table, so a balance change has to be made twice and a wrong number passes as long as the test agrees with it. The numbers belong in `docs/world-construction.md`. Likewise, no per-type save-key test: `BuildingType.EveryTypeRoundTripsThroughItsOwnSaveKey` loops over every type up to `LastBuildingType` and checks the keys are unique, so it covers the new type as soon as `LastBuildingType` is moved.
 
 Get the red with stubs only (the new enum values, nothing else): the tests then fail on their assertions (`find_construction` returns null, key is empty, label is "Idle"). If a test passes before implementation, say so in the report instead of hiding it.
 

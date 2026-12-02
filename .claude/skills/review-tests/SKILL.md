@@ -23,7 +23,7 @@ Then read the suspicious ones in full, plus the whole file wherever a pattern cl
 
 Judge each test by one question: **what real mistake would make this fail?** If the only answer is "someone changed the number on purpose", it is not a test of behaviour.
 
-- **Data mirrors**: the test reads a value out of a table (construction catalog cost, effort, staffing, power, recipe fields, footprint) and compares it with the same literal. The numbers belong in docs/world-logic.md.
+- **Data mirrors**: the test reads a value out of a table (construction catalog cost, effort, staffing, power, recipe fields, footprint) and compares it with the same literal. The numbers belong in docs/world-construction.md.
 - **Tautologies**: the expected value is the very constant the code used (`EXPECT_EQ(health, BattleTankHealth)` right after `spawn_battle_tank()` copied `BattleTankHealth` in).
 - **Per-type copies**: N tests identical but for an enum value (`<Type>RoundTripsThroughItsSaveKey`). Replace them with one loop over every value up to the enum's `Last<Enum>` constant; the loop also covers values that never had a test (it found Headquarters and Mine uncovered).
 - **Superseded tests**: a weaker test whose rule is proven by a stronger one. A catalog recipe test is superseded by the system test that runs a staffed building and checks inputs consumed and outputs produced; a "needs 10 workers" read is superseded by "half the workers gives half the rate".

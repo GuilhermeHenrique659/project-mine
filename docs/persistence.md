@@ -23,4 +23,4 @@ Saves user data to disk. Raylib-free.
 
 `write_file_atomically()` (`atomic_file.hpp`) is the shared temp file + rename (+ optional backup) write.
 
-How ECS entities become `EntityRecord`s is in [world-logic.md](world-logic.md#saving-entities).
+How ECS entities become `EntityRecord`s is in [world-components.md](world-components.md#saving-entities).
