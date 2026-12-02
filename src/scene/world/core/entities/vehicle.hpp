@@ -17,7 +17,7 @@ struct VehicleSpec {
     std::size_t inventory_slots = 0;
     // Its sheet (Vehicle::sprite).
     std::string sprite;
-    // Its fuel tank (FuelTank): Diesel it holds and burns per tile driven.
+    // Its fuel tank (FuelTank): Fuel it holds and burns per tile driven.
     int fuel_capacity = 0;
     float fuel_per_tile = 0.0f;
 };

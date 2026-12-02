@@ -89,18 +89,18 @@ bool is_armed(const core::Registry& registry, core::EntityId vehicle) {
     return registry.has<MountedWeapon>(vehicle);
 }
 
-// Whether a Supply can serve this vehicle at all: a Diesel tank, or Ammo slots for an armed one.
+// Whether a Supply can serve this vehicle at all: a Fuel tank, or Ammo slots for an armed one.
 bool supplies_vehicle(const core::Registry& registry, core::EntityId supply, core::EntityId vehicle) {
     const auto* liquid = registry.get<LiquidInventory>(supply);
     return (liquid != nullptr && liquid->capacity() > 0) ||
            (is_armed(registry, vehicle) && registry.has<SolidInventory>(supply));
 }
 
-// Whether `supply` holds Diesel the vehicle's tank has room for, or Ammo an armed vehicle lacks.
+// Whether `supply` holds Fuel the vehicle's tank has room for, or Ammo an armed vehicle lacks.
 bool has_what_vehicle_lacks(const core::Registry& registry, core::EntityId supply, core::EntityId vehicle) {
     const auto* liquid = registry.get<LiquidInventory>(supply);
     const auto* fuel = registry.get<FuelTank>(vehicle);
-    if (liquid != nullptr && fuel != nullptr && liquid->count(items::Diesel) > 0 &&
+    if (liquid != nullptr && fuel != nullptr && liquid->count(items::Fuel) > 0 &&
         fuel->amount() < fuel->capacity()) {
         return true;
     }
@@ -153,9 +153,9 @@ core::EntityId nearest_supply_for(const core::Registry& registry, core::EntityId
         }
         const auto* liquid = registry.get<LiquidInventory>(id);
         const auto* solid = registry.get<SolidInventory>(id);
-        const bool has_diesel = liquid != nullptr && liquid->count(items::Diesel) > 0;
+        const bool has_fuel = liquid != nullptr && liquid->count(items::Fuel) > 0;
         const bool has_ammo = solid != nullptr && solid->count(items::Ammo) > 0;
-        if (!((fuel_wanted && has_diesel) || (ammo_wanted && has_ammo))) {
+        if (!((fuel_wanted && has_fuel) || (ammo_wanted && has_ammo))) {
             return;
         }
         const float distance = distance_to_building(registry, id, position->point);

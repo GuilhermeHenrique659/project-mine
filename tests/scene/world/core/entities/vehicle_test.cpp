@@ -191,11 +191,11 @@ TEST(Vehicle, ALiquidCargoTruckCarriesLiquidsButNoSolidCargo) {
     // When
     const auto* tanks = registry.get<world::LiquidInventory>(truck);
     ASSERT_NE(tanks, nullptr);
-    const int diesel_left = registry.get<world::LiquidInventory>(truck)->add(world::items::Diesel, 100);
+    const int fuel_left = registry.get<world::LiquidInventory>(truck)->add(world::items::Fuel, 100);
     const int steel_left = registry.get<world::SolidInventory>(truck)->add(world::items::Steel, 1);
 
     // Then
-    EXPECT_EQ(diesel_left, 0);
+    EXPECT_EQ(fuel_left, 0);
     EXPECT_EQ(steel_left, 1);
 }
 

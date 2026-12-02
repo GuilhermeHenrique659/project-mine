@@ -20,14 +20,17 @@ struct LogisticEnd {
     TileCoord tile{};
 };
 
-// A logistic route with its haulers. `mode` is the mode of its first hauler (none without).
+// A logistic route with its haulers and trucks. `mode` is the mode of its first hauler, else of
+// its first truck (none without).
 struct LogisticEntry {
     RouteKey key;
     LogisticEnd from;
     LogisticEnd to;
     std::size_t length = 0; // tiles; 0 = unreachable
     int haulers = 0;
+    int trucks = 0; // route trucks (see RouteTruck)
     std::optional<HaulMode> mode = std::nullopt;
+    RouteCargo cargo = RouteCargo::Solid;
     BuildingType to_type = BuildingType::Headquarters; // the destination's type
 };
 

@@ -24,7 +24,7 @@ inline constexpr float BattleTankSpeed = 12.0f;
 inline constexpr TrackedDriveSpec BattleTankDrive{BattleTankSpeed, 4.0f, 10.0f, 10.0f, 12.0f,
                                                   120.0f};
 inline constexpr int BattleTankHealth = 400;
-// Its fuel tank: Diesel it holds and burns per tile driven.
+// Its fuel tank: Fuel it holds and burns per tile driven.
 inline constexpr int BattleTankFuelCapacity = 300;
 inline constexpr float BattleTankFuelPerTile = 0.5f;
 inline constexpr std::size_t BattleTankInventorySlots = 10;

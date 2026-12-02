@@ -11,69 +11,10 @@
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/events/worker_events.hpp"
 #include "scene/world/core/faction.hpp"
+#include "scene/world/core/hauling.hpp"
 #include "scene/world/core/occupancy.hpp"
 
 namespace world {
-
-namespace {
-
-void follow(core::Registry& registry, core::EntityId id, RouteFollower follower) {
-    if (auto* existing = registry.get<RouteFollower>(id)) {
-        *existing = follower;
-        return;
-    }
-    registry.add(id, follower);
-}
-
-// Whether `destination` wants the item: a building with input sections wants only its
-// inputs, and only while they have room; one without (a storage, a mine) takes anything.
-bool wants(const SolidInventory& destination, Item item) {
-    bool has_sections = false;
-    bool is_input = false;
-    for (std::size_t i = 0; i < destination.capacity(); ++i) {
-        const auto filter = destination.filter(i);
-        has_sections = has_sections || filter.has_value();
-        is_input = is_input || filter == item.type;
-    }
-    if (!has_sections) {
-        return true;
-    }
-    SolidInventory probe = destination;
-    return is_input && probe.add(item, 1) == 0;
-}
-
-// Fills the hauler's empty inventory with the first item in a general slot of `source`
-// (filtered slots hold a building's inputs and stay) that `destination` wants, as much
-// as fits.
-void load(SolidInventory& hauler, SolidInventory& source, const SolidInventory& destination) {
-    if (!hauler.is_empty()) {
-        return;
-    }
-    for (std::size_t i = 0; i < source.slots().size(); ++i) {
-        const auto& slot = source.slots()[i];
-        if (!slot || source.filter(i) || !wants(destination, slot->item)) {
-            continue;
-        }
-        const ItemStack stack = *slot;
-        const int taken = stack.count - hauler.add(stack.item, stack.count);
-        source.remove(stack.item, taken);
-        return;
-    }
-}
-
-// Moves everything the hauler carries into `destination`, as much as fits.
-void unload(SolidInventory& hauler, SolidInventory& destination) {
-    for (const auto& slot : hauler.slots()) {
-        if (!slot) {
-            continue;
-        }
-        const ItemStack stack = *slot;
-        const int moved = stack.count - destination.add(stack.item, stack.count);
-        hauler.remove(stack.item, moved);
-    }
-}
-
-} // namespace
 
 HaulSystem::HaulSystem(core::Registry& registry, event::EventBus& bus, const RouteNetwork& network)
     : registry_(registry),
@@ -99,7 +40,9 @@ HaulSystem::HaulSystem(core::Registry& registry, event::EventBus& bus, const Rou
 void HaulSystem::assign(RouteKey route, HaulMode mode, int count) {
     const Route* found = network_.find(route);
     const core::EntityId headquarters = find_headquarters(registry_, owner_of(registry_, route.from));
-    if (found == nullptr || found->kind != RouteKind::Logistic || headquarters == 0) {
+    // Workers cannot carry liquids: only solid routes take haulers.
+    if (found == nullptr || found->kind != RouteKind::Logistic ||
+        found->cargo != RouteCargo::Solid || headquarters == 0) {
         return;
     }
     std::vector<core::EntityId> hired;
@@ -138,19 +81,7 @@ void HaulSystem::send_home(core::EntityId worker) {
     }
     const core::EntityId storage = hauler->route.from;
     registry_.remove<Hauler>(worker);
-    if (Worker* state = registry_.get<Worker>(worker)) {
-        state->state = WorkerState::Idle;
-        state->workplace = 0;
-    }
-    const core::EntityId headquarters = find_headquarters(registry_, owner_of(registry_, worker));
-    if (headquarters == 0 || !registry_.has<Building>(storage)) {
-        registry_.remove<RouteFollower>(worker);
-        return;
-    }
-    // Backwards along headquarters -> storage, joined where it stands: home.
-    RouteFollower home{RouteKey{headquarters, storage}};
-    home.forward = false;
-    follow(registry_, worker, home);
+    send_worker_home(registry_, worker, storage);
 }
 
 void HaulSystem::resolve_loaded() {

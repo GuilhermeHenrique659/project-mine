@@ -58,6 +58,7 @@ WorldSerializer make_world_serializer(const EntityFactory& factory) {
     codecs.push_back(std::make_unique<InventoryCodec>());
     codecs.push_back(std::make_unique<WorkerCodec>());
     codecs.push_back(std::make_unique<HaulerCodec>());
+    codecs.push_back(std::make_unique<RouteTruckCodec>());
     return WorldSerializer(factory, std::move(codecs));
 }
 

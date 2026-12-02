@@ -8,6 +8,7 @@
 #include "scene/world/core/ai/ai_system.hpp"
 #include "scene/world/core/systems/guard_system.hpp"
 #include "scene/world/core/faction.hpp"
+#include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/builder.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/combat.hpp"
@@ -41,6 +42,7 @@
 #include "scene/world/core/systems/camera_follow_system.hpp"
 #include "scene/world/core/systems/character_move_system.hpp"
 #include "scene/world/core/systems/haul_system.hpp"
+#include "scene/world/core/systems/route_truck_system.hpp"
 #include "scene/world/core/systems/player_input_system.hpp"
 #include "scene/world/core/systems/route_follow_system.hpp"
 #include "scene/world/core/components/selected.hpp"
@@ -136,6 +138,8 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     // After movement, so passengers (and the camera on the player) are where their vehicle went.
     systems_.push_back(std::make_unique<::world::VehicleSystem>(registry_, bus_, terrain_));
     systems_.push_back(std::make_unique<::world::HaulSystem>(registry_, bus_, routes_));
+    // After the VehicleSystem: it reads who sits in each truck and sends it on its way.
+    systems_.push_back(std::make_unique<::world::RouteTruckSystem>(registry_, bus_, routes_));
     // After movement, so the camera is on the player's new position.
     systems_.push_back(std::make_unique<::world::CameraFollowSystem>(registry_, camera_));
     // Builds on BuildRequested (paid by the player), then advances the construction sites.
@@ -263,12 +267,14 @@ void WorldModel::work_on(std::optional<::world::TileCoord> tile) {
 
 void WorldModel::open_transfer(::world::TileCoord tile) {
     core::EntityId building = ::world::building_at(registry_, tile);
-    // A vehicle opens like a building: the player loads it (ammo) the same way.
+    // A vehicle opens like a building: the player loads it (ammo) the same way. Tanks only
+    // (a liquid storage, an oil pump, a liquid truck) open too, to show what they hold.
     if (building == 0) {
         building = ::world::vehicle_at(registry_, tile);
     }
     if (building == 0 || registry_.has<::world::ConstructionSite>(building) ||
-        !registry_.has<::world::SolidInventory>(building) ||
+        (!registry_.has<::world::SolidInventory>(building) &&
+         !registry_.has<::world::LiquidInventory>(building)) ||
         !::world::same_faction(registry_, player_, building) ||
         !::world::within_transfer_reach(registry_, player_, building)) {
         return;
@@ -303,6 +309,10 @@ void WorldModel::request_haulers(::world::RouteKey route, ::world::HaulMode mode
 
 void WorldModel::request_haul_mode(::world::RouteKey route, ::world::HaulMode mode) {
     enqueue(::world::HaulModeRequested{route, mode});
+}
+
+void WorldModel::request_route_trucks(::world::RouteKey route, ::world::HaulMode mode, int delta) {
+    enqueue(::world::TruckHaulersRequested{route, mode, delta});
 }
 
 void WorldModel::select_units(const ::world::IsoProjection& projection, ::world::ScreenPoint a,

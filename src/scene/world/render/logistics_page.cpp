@@ -27,8 +27,11 @@ std::string end_text(const ::world::LogisticEnd& end, core::EntityId id) {
 std::string row_text(const ::world::LogisticEntry& entry) {
     const std::string length =
         entry.length > 0 ? text::format(entry.length) + " tiles" : std::string{"unreachable"};
+    // Workers cannot carry liquids: a liquid row counts trucks only.
+    const std::string workers =
+        entry.cargo == ::world::RouteCargo::Solid ? text::format(entry.haulers) + " workers, " : "";
     return end_text(entry.from, entry.key.from) + " -> " + end_text(entry.to, entry.key.to) +
-           " - " + length + " - " + text::format(entry.haulers) + " workers";
+           " - " + length + " - " + workers + text::format(entry.trucks) + " trucks";
 }
 
 std::string count_text(std::size_t count) { return "Logistic routes: " + text::format(count); }
@@ -40,9 +43,11 @@ std::pair<core::EntityId, core::EntityId> key_of(::world::RouteKey route) {
 } // namespace
 
 LogisticsPage::LogisticsPage(const core::Registry& registry, const ::world::RouteNetwork& network,
-                             ::world::FactionId faction, AssignHandler on_assign, ModeHandler on_mode)
+                             ::world::FactionId faction, AssignHandler on_assign, ModeHandler on_mode,
+                             TruckHandler on_trucks)
     : ui::Composite(ui::theme::label_style()), registry_(registry), network_(network),
-      faction_(faction), on_assign_(std::move(on_assign)), on_mode_(std::move(on_mode)) {}
+      faction_(faction), on_assign_(std::move(on_assign)), on_mode_(std::move(on_mode)),
+      on_trucks_(std::move(on_trucks)) {}
 
 ::world::HaulMode LogisticsPage::chosen_mode(::world::RouteKey route) const {
     const auto chosen = modes_.find(key_of(route));
@@ -100,14 +105,27 @@ void LogisticsPage::build_tree(const std::vector<Line>& lines) const {
         auto add = ui::button("+")
                        .on_click([this, route] { on_assign_(route, chosen_mode(route), 1); })
                        .build();
+        auto truck_remove = ui::button("-")
+                                .on_click([this, route] { on_trucks_(route, chosen_mode(route), -1); })
+                                .build();
+        auto truck_add = ui::button("+")
+                             .on_click([this, route] { on_trucks_(route, chosen_mode(route), 1); })
+                             .build();
+        // Workers cannot carry liquids.
+        const bool workers = line.cargo == ::world::RouteCargo::Solid;
+        remove->set_visible(workers);
+        add->set_visible(workers);
         auto label = gl::text(ui::theme::Text);
-        rows_.push_back({label.get(), take.get(), put.get(), remove.get(), add.get()});
+        rows_.push_back({label.get(), take.get(), put.get(), remove.get(), add.get(),
+                         truck_remove.get(), truck_add.get()});
         list.child(gl::indented_row()
                        .child(std::move(label))
                        .child(std::move(take))
                        .child(std::move(put))
                        .child(std::move(remove))
                        .child(std::move(add))
+                       .child(std::move(truck_remove))
+                       .child(std::move(truck_add))
                        .build());
     }
 
@@ -122,10 +140,10 @@ void LogisticsPage::sync(const ui::Canvas& canvas) const {
     std::vector<Line> lines;
     for (std::size_t i = 0; i < report.size(); ++i) {
         if (gl::starts_group(report, i, type_of)) {
-            lines.push_back({true, report[i].to_type, {}});
+            lines.push_back({true, report[i].to_type, {}, {}});
         }
         if (!folded_.contains(report[i].to_type)) {
-            lines.push_back({false, report[i].to_type, report[i].key});
+            lines.push_back({false, report[i].to_type, report[i].key, report[i].cargo});
         }
     }
     if (!built_ || lines != lines_) {

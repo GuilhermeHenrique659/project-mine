@@ -43,6 +43,9 @@ PlayerMenu::PlayerMenu(WorldModel& model, std::shared_ptr<const input::Pointer> 
         },
         [&model](::world::RouteKey route, ::world::HaulMode mode) {
             model.request_haul_mode(route, mode);
+        },
+        [&model](::world::RouteKey route, ::world::HaulMode mode, int delta) {
+            model.request_route_trucks(route, mode, delta);
         }));
     // Each page scrolls in its own view, so it keeps its place when the tab changes.
     for (const auto& page : pages_) {

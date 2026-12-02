@@ -525,7 +525,7 @@ core::EntityId staffed_refinery(Fixture& f) {
 
 } // namespace
 
-TEST(ItemProductionSystem, AStaffedRefineryTurnsTenOilIntoFiveGasOnePlasticAndOneSulfurPerSecond) {
+TEST(ItemProductionSystem, AStaffedRefineryTurnsTenOilIntoFiveFuelOnePlasticAndOneSulfurPerSecond) {
     // Given
     Fixture f;
     const core::EntityId id = staffed_refinery(f);
@@ -538,19 +538,19 @@ TEST(ItemProductionSystem, AStaffedRefineryTurnsTenOilIntoFiveGasOnePlasticAndOn
     // Then
     const auto* slots = f.registry.get<world::SolidInventory>(id);
     EXPECT_EQ(tanks->count(world::items::Oil), 15);
-    EXPECT_EQ(tanks->count(world::items::Gas), 5);
+    EXPECT_EQ(tanks->count(world::items::Fuel), 5);
     EXPECT_EQ(slots->count(world::items::Plastic), 1);
     EXPECT_EQ(slots->count(world::items::Sulfur), 1);
     EXPECT_EQ(f.status(id).state, world::BuildingState::Working);
 }
 
-TEST(ItemProductionSystem, ARefineryWithAFullGasTankStopsAndKeepsItsOil) {
+TEST(ItemProductionSystem, ARefineryWithAFullFuelTankStopsAndKeepsItsOil) {
     // Given
     Fixture f;
     const core::EntityId id = staffed_refinery(f);
     auto* tanks = f.registry.get<world::LiquidInventory>(id);
     tanks->add(world::items::Oil, 20);
-    tanks->add(world::items::Gas, 500);
+    tanks->add(world::items::Fuel, 500);
 
     // When
     f.system.update(1.0f);

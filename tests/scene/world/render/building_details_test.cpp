@@ -6,6 +6,7 @@
 #include "core/registry.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/fuel_tank.hpp"
+#include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/power.hpp"
 #include "scene/world/core/entities/building.hpp"
 #include "scene/world/render/building_details.hpp"
@@ -94,11 +95,32 @@ TEST(BuildingDetails, AVehicleShowsItsFuel) {
     core::Registry registry;
     const core::EntityId tank = registry.create("Tank");
     registry.add(tank, world::FuelTank{300, 0.5f});
-    registry.get<world::FuelTank>(tank)->tank.remove(world::items::Diesel, 120);
+    registry.get<world::FuelTank>(tank)->tank.remove(world::items::Fuel, 120);
 
     // When
     const Lines lines = scene::world::building_details(registry, tank);
 
     // Then
     EXPECT_EQ(lines, (Lines{"Fuel: 180 / 300"}));
+}
+
+TEST(BuildingDetails, ALiquidInventoryShowsEachTanksLiquidAndAmount) {
+    // Given: a general tank holding oil, an empty fuel tank and an unused general tank of 0
+    core::Registry registry;
+    const core::EntityId refinery = registry.create("Refinery");
+    world::LiquidInventory tanks{1000};
+    tanks.append(500, world::ItemType::Fuel);
+    tanks.add(world::items::Oil, 400);
+    registry.add(refinery, std::move(tanks));
+    const core::EntityId truck = registry.create("Truck");
+    world::LiquidInventory empty{3000};
+    registry.add(truck, std::move(empty));
+
+    // When
+    const Lines refinery_lines = scene::world::building_details(registry, refinery);
+    const Lines truck_lines = scene::world::building_details(registry, truck);
+
+    // Then
+    EXPECT_EQ(refinery_lines, (Lines{"Oil: 400 / 1000", "Fuel: 0 / 500"}));
+    EXPECT_EQ(truck_lines, (Lines{"Liquid: 0 / 3000"}));
 }

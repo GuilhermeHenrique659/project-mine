@@ -264,8 +264,8 @@ TEST(ResupplySystem, ASoldierWalkingSomewhereIsNotSentToResupply) {
 namespace {
 
 // A battle tank at `at` crewed by a soldier (the player when `player`), its tank holding
-// `diesel` and its inventory `ammo`.
-core::EntityId crewed_tank(Fixture& f, world::WorldPoint at, int diesel, int ammo, bool player = false) {
+// `fuel_left` and its inventory `ammo`.
+core::EntityId crewed_tank(Fixture& f, world::WorldPoint at, int fuel_left, int ammo, bool player = false) {
     const core::EntityId tank = world::spawn_battle_tank(f.registry, "Tank", at);
     const core::EntityId crew = world::spawn_soldier(f.registry, "Crew", at);
     world::board(f.registry, tank, crew);
@@ -273,8 +273,8 @@ core::EntityId crewed_tank(Fixture& f, world::WorldPoint at, int diesel, int amm
         f.registry.add(crew, world::PlayerControlled{});
     }
     auto& fuel = f.registry.get<world::FuelTank>(tank)->tank;
-    if (fuel.count(world::items::Diesel) > diesel) {
-        fuel.remove(world::items::Diesel, fuel.count(world::items::Diesel) - diesel);
+    if (fuel.count(world::items::Fuel) > fuel_left) {
+        fuel.remove(world::items::Fuel, fuel.count(world::items::Fuel) - fuel_left);
     }
     auto& cargo = *f.registry.get<world::SolidInventory>(tank);
     cargo.remove(world::items::Ammo, cargo.count(world::items::Ammo));
@@ -282,12 +282,12 @@ core::EntityId crewed_tank(Fixture& f, world::WorldPoint at, int diesel, int amm
     return tank;
 }
 
-// A finished Storage Outpost on `tile` holding `diesel` and `ammo`.
-core::EntityId add_outpost(Fixture& f, world::TileCoord tile, int diesel, int ammo) {
+// A finished Storage Outpost on `tile` holding `fuel` and `ammo`.
+core::EntityId add_outpost(Fixture& f, world::TileCoord tile, int fuel, int ammo) {
     const core::EntityId id = f.registry.create("building");
     world::make_building(f.registry, id, *world::find_construction(world::BuildingType::StorageOutpost), tile);
     f.registry.remove<world::ConstructionSite>(id);
-    f.registry.get<world::LiquidInventory>(id)->add(world::items::Diesel, diesel);
+    f.registry.get<world::LiquidInventory>(id)->add(world::items::Fuel, fuel);
     f.registry.get<world::SolidInventory>(id)->add(world::items::Ammo, ammo);
     return id;
 }
@@ -309,7 +309,7 @@ TEST(ResupplySystem, AnOrderedCrewedTankNextToAnOutpostRefuelsAndTopsItsAmmoUp) 
 
     // Then
     EXPECT_EQ(diesel_of(f, tank), capacity);
-    EXPECT_EQ(f.registry.get<world::LiquidInventory>(outpost)->count(world::items::Diesel), 5000 - (capacity - 10));
+    EXPECT_EQ(f.registry.get<world::LiquidInventory>(outpost)->count(world::items::Fuel), 5000 - (capacity - 10));
     EXPECT_EQ(f.carried(tank).count(world::items::Ammo), 100);
     EXPECT_EQ(f.registry.get<world::SolidInventory>(outpost)->count(world::items::Ammo), 430);
     EXPECT_FALSE(f.registry.has<world::ResupplyOrder>(tank));
@@ -346,7 +346,7 @@ TEST(ResupplySystem, ATankTheOrderCannotSteerIsLeftAlone) {
 }
 
 TEST(ResupplySystem, ACrewedTankBelowAQuarterOfFuelSeeksAnOutpostWithDiesel) {
-    // Given: a tank with ammo and low fuel, a full one, an outpost with Diesel and a Barracks
+    // Given: a tank with ammo and low fuel, a full one, an outpost with Fuel and a Barracks
     Fixture f;
     const core::EntityId outpost = add_outpost(f, {-10, 0}, 5000, 0);
     const core::EntityId low = crewed_tank(f, {-1.5f, 4.5f}, 10, 50);
@@ -362,7 +362,7 @@ TEST(ResupplySystem, ACrewedTankBelowAQuarterOfFuelSeeksAnOutpostWithDiesel) {
 }
 
 TEST(ResupplySystem, ACrewedTankOutOfAmmoSeeksASupplyHoldingAmmoButIgnoresOneWithoutIt) {
-    // Given: a full tank with no ammo; a near outpost with Diesel only, a far barracks with ammo
+    // Given: a full tank with no ammo; a near outpost with Fuel only, a far barracks with ammo
     Fixture f;
     add_outpost(f, {-3, 0}, 5000, 0);
     const core::EntityId barracks = f.add_barracks({-12, 0});

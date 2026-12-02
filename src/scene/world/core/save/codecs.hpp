@@ -85,7 +85,7 @@ public:
     void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;
 };
 
-// "fuel.amount": the Diesel left in a vehicle's FuelTank (capped by the tank's capacity). The
+// "fuel.amount": the Fuel left in a vehicle's FuelTank (capped by the tank's capacity). The
 // capacity and burn rate come from the vehicle's spec, and the part of a unit already
 // burned is not saved. Without it the tank stays full.
 class FuelCodec : public ComponentCodec {
@@ -109,6 +109,17 @@ public:
 // On read they become a PendingHaulerLinks the HaulSystem resolves. (The WorkerCodec does
 // not save a hauler's walked route: the hauler fields restore it.)
 class HaulerCodec : public ComponentCodec {
+public:
+    void write(const core::Registry& registry, core::EntityId id, Fields& fields) const override;
+    void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;
+};
+
+// A route truck's route by building tile, "truck.from.x/y" (the storage) and "truck.to.x/y",
+// with "truck.mode" ("Take" / "Put" / "Both") and "truck.leg" ("ToStorage" / "ToDestination")
+// and "truck.busy" (seconds left loading or unloading; missing = 0).
+// On read they become a PendingTruckLinks the RouteTruckSystem resolves. The driver (a
+// passenger) is not saved: the loaded truck asks for an idle worker again.
+class RouteTruckCodec : public ComponentCodec {
 public:
     void write(const core::Registry& registry, core::EntityId id, Fields& fields) const override;
     void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;

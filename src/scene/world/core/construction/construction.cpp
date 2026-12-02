@@ -210,7 +210,7 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .cost(items::Steel, 300).cost(items::Tool, 100).effort(1600.0f)
                  .needs_headquarters()
                  .consumes(items::Oil, 10)
-                 .produces(items::Plastic).produces(items::Gas, 5).produces(items::Sulfur)
+                 .produces(items::Plastic).produces(items::Fuel, 5).produces(items::Sulfur)
                  .crafts_per_second(1.0f)
                  .storage(10).workers(100).power(500.0f)
                  .build(),
@@ -230,7 +230,7 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .type(BuildingType::StorageOutpost).size(2, 2)
                  .cost(items::IronOre, 100).effort(200.0f).needs_headquarters()
                  .supplies(20)
-                 .stores(items::Diesel, 50)
+                 .stores(items::Fuel, 50)
                  .build(),
              ConstructionBuilder{"Vehicle Factory", "icon_vehicle_factory"}
                  .type(BuildingType::VehicleFactory).size(3, 3)

@@ -27,10 +27,15 @@ struct RouteKey {
 // (listed in the Logistics tab of the player menu).
 enum class RouteKind { Worker, Logistic };
 
+// What a Logistic route carries: Solid items (workers haul them) or Liquid (a storage's
+// tanks; workers cannot carry it). Worker routes are Solid.
+enum class RouteCargo { Solid, Liquid };
+
 // A route a planner asks for.
 struct RouteRequest {
     RouteKey key;
     RouteKind kind = RouteKind::Worker;
+    RouteCargo cargo = RouteCargo::Solid;
 };
 
 // A precomputed walk between two buildings: every tile from the `from` building's tile to
@@ -39,6 +44,7 @@ struct Route {
     RouteKey key;
     std::vector<TileCoord> tiles;
     RouteKind kind = RouteKind::Worker;
+    RouteCargo cargo = RouteCargo::Solid;
 
     bool reachable() const { return !tiles.empty(); }
 };
@@ -68,6 +74,14 @@ public:
     std::vector<RouteRequest> plan(const core::Registry& registry) const override;
 };
 
+// One Logistic route with Liquid cargo from every Liquid Storage to every building of its
+// faction (finished or not) that has a LiquidInventory, except Liquid Storages and pipes (an
+// oil pump, a refinery, a Supply holding fuel).
+class LiquidLogisticRoutePlanner : public RoutePlanner {
+public:
+    std::vector<RouteRequest> plan(const core::Registry& registry) const override;
+};
+
 // The routes of several planners, in their order.
 class CompositeRoutePlanner : public RoutePlanner {
 public:
@@ -79,7 +93,7 @@ private:
     std::vector<std::unique_ptr<RoutePlanner>> planners_;
 };
 
-// The game's planner: the headquarters' Worker routes, then the Logistic routes.
+// The game's planner: the headquarters' Worker routes, then the Logistic routes (solid, then liquid).
 std::unique_ptr<RoutePlanner> default_route_planner();
 
 // The routes between buildings, computed only by rebuild(), never per frame. Walking

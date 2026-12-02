@@ -245,7 +245,7 @@ TEST(ConstructionCatalog, VehicleFactoryHoldsOnlyItsPartsWithRoomForFiveWeapons)
     EXPECT_EQ(ammo_left, 10);
 }
 
-TEST(ConstructionCatalog, RefineryHasAnOilTankAGasTankAndGeneralSlotsForPlasticAndSulfur) {
+TEST(ConstructionCatalog, RefineryHasAnOilTankAFuelTankAndGeneralSlotsForPlasticAndSulfur) {
     // Given
     const world::Construction* refinery = world::find_construction(world::BuildingType::Refinery);
     ASSERT_NE(refinery, nullptr);
@@ -254,20 +254,20 @@ TEST(ConstructionCatalog, RefineryHasAnOilTankAGasTankAndGeneralSlotsForPlasticA
 
     // When
     const int oil_left = tanks.add(world::items::Oil, 1000);
-    const int gas_left = tanks.add(world::items::Gas, 1000);
-    const int diesel_left = tanks.add(world::items::Diesel, 10);
+    const int gas_left = tanks.add(world::items::Fuel, 1000);
+    const int fuel_left = tanks.add(world::items::Fuel, 10);
     const int plastic_left = slots.add(world::items::Plastic, 600);
     const int sulfur_left = slots.add(world::items::Sulfur, 600);
 
     // Then: 500 units per tank, nothing for another liquid, 10 general slots for the solids
     EXPECT_EQ(oil_left, 500);
     EXPECT_EQ(gas_left, 500);
-    EXPECT_EQ(diesel_left, 10);
+    EXPECT_EQ(fuel_left, 10);
     EXPECT_EQ(plastic_left, 0);
     EXPECT_EQ(sulfur_left, 200);
 }
 
-TEST(ConstructionCatalog, StorageOutpostIsAnUnpoweredSupplyHoldingOnlyWeaponsAmmoAndDiesel) {
+TEST(ConstructionCatalog, StorageOutpostIsAnUnpoweredSupplyHoldingOnlyWeaponsAmmoAndFuel) {
     // Given
     const world::Construction* outpost = world::find_construction(world::BuildingType::StorageOutpost);
     ASSERT_NE(outpost, nullptr);
@@ -280,7 +280,7 @@ TEST(ConstructionCatalog, StorageOutpostIsAnUnpoweredSupplyHoldingOnlyWeaponsAmm
     const int weapons_left = stock.add(world::items::Weapon, 100);
     const int ammo_left = stock.add(world::items::Ammo, 3000);
     const int steel_left = stock.add(world::items::Steel, 10);
-    const int diesel_left = tank.add(world::items::Diesel, 6000);
+    const int fuel_left = tank.add(world::items::Fuel, 6000);
     const int oil_left = tank.add(world::items::Oil, 10);
 
     // Then
@@ -289,6 +289,6 @@ TEST(ConstructionCatalog, StorageOutpostIsAnUnpoweredSupplyHoldingOnlyWeaponsAmm
     EXPECT_EQ(weapons_left, 80);
     EXPECT_EQ(ammo_left, 1000);
     EXPECT_EQ(steel_left, 10);
-    EXPECT_EQ(diesel_left, 1000);
+    EXPECT_EQ(fuel_left, 1000);
     EXPECT_EQ(oil_left, 10);
 }

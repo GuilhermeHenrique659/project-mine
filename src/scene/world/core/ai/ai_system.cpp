@@ -278,7 +278,7 @@ void AiSystem::rebalance(FactionId faction, Workforce& workforce) {
         return ai_haul_mode(registry_, route.key.to) == HaulMode::Take;
     });
     for (const LogisticEntry& route : routes) {
-        if (feeds_generator(registry_, route.key.to)) {
+        if (route.cargo != RouteCargo::Solid || feeds_generator(registry_, route.key.to)) {
             continue;
         }
         const int extra = std::min(route.haulers - AiHaulersPerRoute, wanted);
@@ -352,7 +352,7 @@ void AiSystem::haul(FactionId faction, bool extra, Workforce& workforce) {
         return feeds_generator(registry_, route.key.to);
     });
     for (const LogisticEntry& route : routes) {
-        if (route.length == 0 || (extra && workforce.available <= 0)) {
+        if (route.cargo != RouteCargo::Solid || route.length == 0 || (extra && workforce.available <= 0)) {
             continue;
         }
         // A hauler loops its route: a longer one needs more of them to move as much.

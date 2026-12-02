@@ -4,6 +4,7 @@
 
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/fuel_tank.hpp"
+#include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/power.hpp"
 #include "text/parse.hpp"
 
@@ -24,6 +25,17 @@ std::string state_text(const ::world::BuildingStatus& status) {
         case ::world::IdleReason::None: break;
     }
     return "State: Idle";
+}
+
+// What a tank is labelled with: the liquid in it, else the one it is kept for, else "Liquid".
+std::string tank_name(const ::world::Tank& tank) {
+    if (tank.liquid) {
+        return ::world::to_string(tank.liquid->type);
+    }
+    if (tank.filter) {
+        return ::world::to_string(*tank.filter);
+    }
+    return "Liquid";
 }
 
 } // namespace
@@ -54,6 +66,16 @@ std::vector<std::string> building_details(const core::Registry& registry, core::
     }
     if (const auto* fuel = registry.get<::world::FuelTank>(id)) {
         lines.push_back("Fuel: " + text::format(fuel->amount()) + " / " + text::format(fuel->capacity()));
+    }
+    // The cargo / stock tanks (a vehicle's fuel is its FuelTank, above); one line per tank.
+    if (const auto* liquids = registry.get<::world::LiquidInventory>(id)) {
+        for (const ::world::Tank& tank : liquids->tanks()) {
+            if (tank.capacity <= 0) {
+                continue;
+            }
+            lines.push_back(tank_name(tank) + ": " + text::format(tank.amount) + " / " +
+                            text::format(tank.capacity));
+        }
     }
     return lines;
 }

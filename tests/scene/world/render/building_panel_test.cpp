@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -10,6 +11,7 @@
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/events/building_events.hpp"
 #include "scene/world/render/building_panel.hpp"
+#include "scene/world/render/building_details.hpp"
 #include "support/fake_canvas.hpp"
 #include "support/fake_input.hpp"
 #include "support/fake_pointer.hpp"
@@ -459,4 +461,25 @@ TEST_F(VehiclePanel, TheResupplyButtonIsHiddenWhenThePlayerIsNotInTheTank) {
 TEST_F(BuildingPanel, AMineHasNoResupplyButton) {
     // Given / When / Then
     EXPECT_FALSE(panel.resupply_visible());
+}
+
+TEST(BuildingPanelLiquids, ALiquidStorageOpensAndShowsItsTank) {
+    // Given: a finished liquid storage (tanks only, no slots) next to the player
+    graphics::TextureManager::instance().reset();
+    graphics::TextureManager::instance().set_loader(std::make_unique<FakeTextureLoader>());
+    event::EventBus bus;
+    FakeInput input;
+    game::SaveGame save{"Alpha", 0};
+    save.entities.push_back(
+        {"building", "Liquid Storage", {{"building.type", "LiquidStorage"}, {"building.x", "1"}, {"building.y", "0"}}});
+    scene::world::WorldModel model(bus, input.handler, save);
+
+    // When
+    model.open_transfer(MineTile);
+
+    // Then
+    EXPECT_NE(model.transfer_target(), 0u);
+    const auto lines = scene::world::building_details(model.registry(), model.transfer_target());
+    EXPECT_NE(std::find(lines.begin(), lines.end(), "Liquid: 0 / 12000"), lines.end());
+    graphics::TextureManager::instance().reset();
 }
