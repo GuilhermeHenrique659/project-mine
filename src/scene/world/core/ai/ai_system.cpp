@@ -74,7 +74,11 @@ bool has_producer(const core::Registry& registry, FactionId faction) {
 // a new `type` and still keep AiPowerMargin of their power free. A fuelled generator only
 // counts while it runs: one without fuel gives nothing.
 bool power_short(const core::Registry& registry, FactionId faction, BuildingType type) {
-    const auto* consumer = find_construction(type)->blueprint.find<PowerConsumer>();
+    const Construction* construction = find_construction(type);
+    if (construction == nullptr) {
+        return false;
+    }
+    const auto* consumer = construction->blueprint.find<PowerConsumer>();
     if (consumer == nullptr || consumer->demand_kw <= 0.0f) {
         return false;
     }
@@ -118,7 +122,11 @@ bool generator_starving(const core::Registry& registry, FactionId faction) {
 // Whether `faction`'s workers (and those its houses being built will bring) could not fill
 // every job it has (staffing, haulers, the builder reserve) plus a new `type`'s staffing.
 bool workers_short(const core::Registry& registry, FactionId faction, BuildingType type) {
-    const auto* staffing = find_construction(type)->blueprint.find<Staffing>();
+    const Construction* construction = find_construction(type);
+    if (construction == nullptr) {
+        return false;
+    }
+    const auto* staffing = construction->blueprint.find<Staffing>();
     if (staffing == nullptr || staffing->needed <= 0) {
         return false;
     }
@@ -353,11 +361,15 @@ void AiSystem::haul(FactionId faction, bool extra, Workforce& workforce) {
             extra ? std::clamp(per_length, AiHaulersPerRoute, AiMaxHaulersPerRoute) : AiHaulersPerRoute;
         auto sent_before = std::find_if(workforce.haulers.begin(), workforce.haulers.end(),
                                         [&](const auto& sent) { return sent.first == route.key; });
-        const int already = route.haulers + (sent_before == workforce.haulers.end() ? 0 : sent_before->second);
+        // The hauler request is handled on publish, so a fresh report may already count the
+        // haulers sent earlier in this decision: never count them twice.
+        const int already =
+            std::max(route.haulers, sent_before == workforce.haulers.end() ? 0 : sent_before->second);
         const int sent = std::max(std::min(wanted - already, workforce.available), 0);
         if (!extra) {
-            // A route below its minimum is as short of workers as an idle factory.
-            workforce.short_of_workers += wanted - already - sent;
+            // A route below its minimum is as short of workers as an idle factory (a route
+            // above it lacks nothing).
+            workforce.short_of_workers += std::max(wanted - already - sent, 0);
         }
         if (sent == 0) {
             continue;
@@ -365,9 +377,9 @@ void AiSystem::haul(FactionId faction, bool extra, Workforce& workforce) {
         bus_.publish(HaulersRequested{route.key, ai_haul_mode(registry_, route.key.to), sent});
         workforce.available -= sent;
         if (sent_before == workforce.haulers.end()) {
-            workforce.haulers.emplace_back(route.key, sent);
+            workforce.haulers.emplace_back(route.key, already + sent);
         } else {
-            sent_before->second += sent;
+            sent_before->second = already + sent;
         }
     }
 }
@@ -377,14 +389,16 @@ std::optional<TileCoord> AiSystem::best_site(FactionId faction, core::EntityId h
     const Construction& construction = *find_construction(step.type);
     const TileCoord home = centre_tile(*registry_.get<Building>(headquarters));
     std::vector<TileCoord>& cut_off = cut_off_[faction];
+    // A cut-off ore node is left out whole; near home only the very tile.
+    const float cut_off_radius = step.ore ? static_cast<float>(AiUnreachableRadius) : 1.0f;
     const SiteFilter accept = [&](TileCoord tile) {
         if ((step.ore && terrain_.tile_at(tile) != *step.ore) ||
             !has_walkway(registry_, tile, construction.size)) {
             return false;
         }
-        return std::none_of(cut_off.begin(), cut_off.end(), [tile](TileCoord off) {
+        return std::none_of(cut_off.begin(), cut_off.end(), [&](TileCoord off) {
             return std::hypot(static_cast<float>(tile.x - off.x), static_cast<float>(tile.y - off.y)) <
-                   static_cast<float>(AiUnreachableRadius);
+                   cut_off_radius;
         });
     };
     // A mine: the free spot nearest the centre of each of the nearest nodes of its ore;

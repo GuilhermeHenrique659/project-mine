@@ -320,7 +320,7 @@ void WorldModel::toggle_vehicle() {
     if (at == nullptr) {
         return;
     }
-    const core::EntityId nearest = ::world::nearest_vehicle(registry_, at->point, ::world::BoardReach);
+    const core::EntityId nearest = ::world::nearest_vehicle(registry_, at->point, ::world::BoardReach, faction());
     if (nearest == 0) {
         return;
     }

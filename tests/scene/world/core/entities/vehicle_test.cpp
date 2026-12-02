@@ -12,6 +12,7 @@
 #include "scene/world/core/entities/liquid_cargo_truck.hpp"
 #include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/targeting.hpp"
 
 namespace {
@@ -143,12 +144,27 @@ TEST(Vehicle, TheNearestVehicleWithinReachIsFoundAndNoneBeyondIt) {
     world::spawn_soldier(registry, "Soldier", {0.5f, 0.0f});
 
     // When
-    const core::EntityId within = world::nearest_vehicle(registry, {0.0f, 0.0f}, 2.0f);
-    const core::EntityId beyond = world::nearest_vehicle(registry, {0.0f, 0.0f}, 0.5f);
+    const core::EntityId within = world::nearest_vehicle(registry, {0.0f, 0.0f}, 2.0f, world::NoFaction);
+    const core::EntityId beyond = world::nearest_vehicle(registry, {0.0f, 0.0f}, 0.5f, world::NoFaction);
 
     // Then
     EXPECT_EQ(within, near);
     EXPECT_EQ(beyond, 0u);
+}
+
+TEST(Vehicle, TheNearestVehicleSkipsACloserOneOfAnotherFaction) {
+    // Given
+    core::Registry registry;
+    const core::EntityId own = world::spawn_battle_tank(registry, "Own", {1.5f, 0.0f});
+    world::set_owner(registry, own, world::PlayerFaction);
+    const core::EntityId rival = world::spawn_battle_tank(registry, "Rival", {1.0f, 0.0f});
+    world::set_owner(registry, rival, world::FactionId{2});
+
+    // When
+    const core::EntityId found = world::nearest_vehicle(registry, {0.0f, 0.0f}, 2.0f, world::PlayerFaction);
+
+    // Then
+    EXPECT_EQ(found, own);
 }
 
 TEST(Vehicle, ASoldierInsideATankCannotBeTargetedButTheTankCan) {

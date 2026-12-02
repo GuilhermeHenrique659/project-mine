@@ -816,7 +816,7 @@ TEST(WorldModel, ANewPlayerAndItsStartingTankBelongToThePlayerFaction) {
 
     // Then
     const core::EntityId tank =
-        ::world::nearest_vehicle(model.registry(), ::world::StartingTankPosition, 1.0f);
+        ::world::nearest_vehicle(model.registry(), ::world::StartingTankPosition, 1.0f, ::world::PlayerFaction);
     ASSERT_NE(tank, 0u);
     EXPECT_EQ(model.faction(), ::world::PlayerFaction);
     EXPECT_EQ(::world::owner_of(model.registry(), tank), ::world::PlayerFaction);

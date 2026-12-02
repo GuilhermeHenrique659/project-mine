@@ -140,7 +140,19 @@ void RouteNetwork::rebuild(const core::Registry& registry, const Terrain& terrai
             if (!route.reachable()) {
                 return !lost_a_building;
             }
-            return std::none_of(route.tiles.begin(), route.tiles.end(), is_blocked);
+            if (std::any_of(route.tiles.begin(), route.tiles.end(), is_blocked)) {
+                return false;
+            }
+            // A diagonal step past a new building's corner is refused too, as find_path would.
+            for (std::size_t step = 1; step < route.tiles.size(); ++step) {
+                const TileCoord at = route.tiles[step - 1];
+                const TileCoord next = route.tiles[step];
+                if (at.x != next.x && at.y != next.y &&
+                    (is_blocked({next.x, at.y}) || is_blocked({at.x, next.y}))) {
+                    return false;
+                }
+            }
+            return true;
         });
         if (kept != previous.end()) {
             routes_.push_back(std::move(*kept));

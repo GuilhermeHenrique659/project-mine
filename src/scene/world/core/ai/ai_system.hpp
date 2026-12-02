@@ -31,8 +31,9 @@ inline constexpr int AiClaimRadius = 200;
 // whole claim radius is costly, and the land rarely changes).
 inline constexpr float AiSiteRetryInterval = 30.0f;
 
-// How far (in tiles) around a site its workers cannot walk to an AI looks no more: the rest of
-// that ore node is cut off too.
+// How far (in tiles) around a mine's site its workers cannot walk to an AI looks no more for
+// a mine: the rest of that ore node is cut off too. Other buildings only skip the tile itself
+// (one bad spot near home must not block the base around it).
 inline constexpr int AiUnreachableRadius = 16;
 
 // How many sites an AI tries per decision before giving up on a step for a while.
@@ -106,7 +107,8 @@ const std::vector<AiBuildStep>& ai_build_order();
 //   tiles without buildings) all round so nothing it builds gets boxed in, and only where
 //   its workers can walk from
 //   the headquarters (an ore node
-//   they cannot reach is left out, AiUnreachableRadius around it); a step with no site is not
+//   they cannot reach is left out, AiUnreachableRadius around it; any other site only on that
+//   very tile); a step with no site is not
 //   looked for again before AiSiteRetryInterval, and is skipped once the faction has a finished
 //   producer (before that it waits, keeping its ore for the first mine). An AI without a
 //   finished headquarters does nothing.
@@ -122,7 +124,8 @@ public:
     void update(float delta_time) override;
 
 private:
-    // The workers one decision may still give out, and the haulers it sent to each route.
+    // The workers one decision may still give out, and how many haulers each route it sent
+    // some to should have once they are hired (the report may or may not count them yet).
     struct Workforce {
         int available = 0;
         std::vector<std::pair<RouteKey, int>> haulers;

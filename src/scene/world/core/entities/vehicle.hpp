@@ -4,6 +4,7 @@
 #include <string>
 
 #include "core/registry.hpp"
+#include "scene/world/core/components/owner.hpp"
 #include "scene/world/core/isometric.hpp"
 
 namespace world {
@@ -45,8 +46,8 @@ bool carries_player(const core::Registry& registry, core::EntityId vehicle);
 // The first vehicle standing on `tile`, 0 when none.
 core::EntityId vehicle_at(const core::Registry& registry, TileCoord tile);
 
-// The vehicle closest to `point` within `reach` tiles (a tie goes to the later one), 0 when
-// none.
-core::EntityId nearest_vehicle(const core::Registry& registry, WorldPoint point, float reach);
+// The vehicle of `faction` closest to `point` within `reach` tiles (a tie goes to the later
+// one), 0 when none. Other factions' vehicles are skipped: nobody boards them.
+core::EntityId nearest_vehicle(const core::Registry& registry, WorldPoint point, float reach, FactionId faction);
 
 } // namespace world

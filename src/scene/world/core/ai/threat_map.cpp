@@ -26,9 +26,10 @@ void ThreatMap::rebuild(const core::Registry& registry) {
     for (const core::Entity& entity : registry.entities()) {
         const Position* position = registry.get<Position>(entity.id);
         const Health* health = registry.get<Health>(entity.id);
-        // A passenger fights through its vehicle, which counts already.
+        // A passenger fights through its vehicle, which counts already; what belongs to nobody
+        // is nobody's enemy.
         if (position == nullptr || health == nullptr || !registry.has<Shooter>(entity.id) ||
-            registry.has<Passenger>(entity.id)) {
+            registry.has<Passenger>(entity.id) || owner_of(registry, entity.id) == NoFaction) {
             continue;
         }
         const std::pair<int, int> cell{cell_of(position->point.x), cell_of(position->point.y)};
