@@ -19,6 +19,21 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug    # debug build (default 
 
 No linter is configured; the compiler runs with `-Wall -Wextra`.
 
+## Keeping output small (token budget)
+
+Everything a command prints stays in the context for the rest of the session and is re-read on every later step. Keep tool output short:
+
+- **Tests:** run the test binary in brief mode with the game's log lines filtered out. A passing run then prints 3 lines; failures still print in full:
+  ```
+  build/project-mine-tests.exe --gtest_brief=1 2>&1 | grep -vE '^\[(INFO|WARN|DEBUG)\]'
+  ```
+  While iterating, add `--gtest_filter=Suite.*` for the suites you are changing. Run the full suite once before reporting the work as done.
+- **Build:** `cmake --build build 2>&1 | grep -E 'error|warning' | head -40`. Run the build unfiltered only when that output isn't enough to find the cause.
+- **Simulations and probes:** throwaway programs that run the world headless, such as AI or performance checks, print one summary line per run (seed, result, worst tick), never per-tick logs. Write long output to a file in the scratchpad and read only the part you need.
+- **Reading code:** grep for the symbol and read the lines around it with an offset and limit. Read a whole file only when you are going to edit most of it, and don't re-read a file you already have in context.
+- **Delegate implementation:** the user asks for this standing delegation. Once a step's behaviours, files and decisions are settled, hand the test-first implementation to the `implementer` subagent (`.claude/agents/implementer.md`, runs on Sonnet). Give it the behaviour list, the files involved and the decisions made. Keep with the main agent: design and clarifying questions, open-ended debugging, performance work, simulate-and-fix rounds, and steps small enough that writing the brief would cost more than doing them. After it reports, read its diff, check it against the plan and the project rules, and run the full suite before telling the user the step is done.
+- **Long work:** after each committed step of a multi-step feature, suggest that the user runs `/clear` before the next step. The commit, the docs and `docs/issues.md` carry the state. If something isn't written down anywhere, write a short handoff note first.
+
 ## Build layout (CMakeLists.txt)
 
 - Sources are picked up by `GLOB_RECURSE ... CONFIGURE_DEPENDS` over `src/*.cpp` and `tests/*.cpp`: new files need no CMake edits.
