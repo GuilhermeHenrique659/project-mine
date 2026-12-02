@@ -10,11 +10,16 @@
 #include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/hauler.hpp"
+#include "scene/world/core/components/solid_inventory.hpp"
+#include "scene/world/core/systems/production_system.hpp"
+#include "scene/world/core/components/power.hpp"
+#include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/construction/construction.hpp"
 #include "scene/world/core/events/building_events.hpp"
 #include "scene/world/core/events/worker_events.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/logistics_report.hpp"
+#include "scene/world/core/occupancy.hpp"
 #include "scene/world/core/worker_report.hpp"
 
 namespace world {
@@ -63,6 +68,105 @@ bool has_producer(const core::Registry& registry, FactionId faction) {
     return false;
 }
 
+// Whether `faction`'s generators could not feed its consumers (finished or being built) plus
+// a new `type`. A fuelled generator only counts while it runs: one without fuel gives nothing.
+bool power_short(const core::Registry& registry, FactionId faction, BuildingType type) {
+    const auto* consumer = find_construction(type)->blueprint.find<PowerConsumer>();
+    if (consumer == nullptr || consumer->demand_kw <= 0.0f) {
+        return false;
+    }
+    float supply = 0.0f;
+    float demand = consumer->demand_kw;
+    for (const core::Entity& entity : registry.entities()) {
+        if (owner_of(registry, entity.id) != faction) {
+            continue;
+        }
+        const auto* generator = registry.get<Generator>(entity.id);
+        const bool gives = generator != nullptr && !registry.has<ConstructionSite>(entity.id) &&
+                           (!generator->spec.input || generator->running);
+        if (gives) {
+            supply += generator->spec.power_kw;
+        }
+        if (const auto* drain = registry.get<PowerConsumer>(entity.id)) {
+            demand += drain->demand_kw;
+        }
+    }
+    return demand > supply;
+}
+
+// Whether `faction` has a finished fuelled generator still waiting for its fuel.
+bool generator_starving(const core::Registry& registry, FactionId faction) {
+    for (const core::Entity& entity : registry.entities()) {
+        const auto* generator = registry.get<Generator>(entity.id);
+        if (generator != nullptr && generator->spec.input && !generator->running &&
+            !registry.has<ConstructionSite>(entity.id) && owner_of(registry, entity.id) == faction) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether `faction`'s workers (and those its houses being built will bring) could not fill
+// every job it has (staffing, haulers, the builder reserve) plus a new `type`'s staffing.
+bool workers_short(const core::Registry& registry, FactionId faction, BuildingType type) {
+    const auto* staffing = find_construction(type)->blueprint.find<Staffing>();
+    if (staffing == nullptr || staffing->needed <= 0) {
+        return false;
+    }
+    int workers = 0;
+    int jobs = AiBuilderReserve + staffing->needed;
+    for (const core::Entity& entity : registry.entities()) {
+        if (owner_of(registry, entity.id) != faction) {
+            continue;
+        }
+        workers += registry.has<Worker>(entity.id) ? 1 : 0;
+        jobs += registry.has<Hauler>(entity.id) ? 1 : 0;
+        if (const auto* needs = registry.get<Staffing>(entity.id)) {
+            jobs += needs->needed;
+        }
+        const auto* housing = registry.get<Housing>(entity.id);
+        if (housing != nullptr && registry.has<ConstructionSite>(entity.id)) {
+            workers += housing->workers;
+        }
+    }
+    return jobs > workers;
+}
+
+// Whether no building stands on the ring of tiles around a footprint of `size` on `origin`:
+// what the AI builds keeps a walkway all round, so it never boxes anything in.
+bool has_walkway(const core::Registry& registry, TileCoord origin, TileSize size) {
+    for (int y = origin.y - 1; y <= origin.y + size.height; ++y) {
+        for (int x = origin.x - 1; x <= origin.x + size.width; ++x) {
+            const bool ring = x == origin.x - 1 || x == origin.x + size.width || y == origin.y - 1 ||
+                              y == origin.y + size.height;
+            if (ring && building_at(registry, {x, y}) != 0) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// Whether the building makes goods from inputs (a factory, as opposed to a mine).
+bool is_factory(const core::Registry& registry, core::EntityId id) {
+    const Producer* producer = registry.get<Producer>(id);
+    return producer != nullptr && !producer->recipe.inputs.empty();
+}
+
+// How much of `item` the faction's storages hold.
+int stock_of(const core::Registry& registry, FactionId faction, Item item) {
+    int count = 0;
+    for (const core::Entity& entity : registry.entities()) {
+        const Building* building = registry.get<Building>(entity.id);
+        const SolidInventory* inventory = registry.get<SolidInventory>(entity.id);
+        if (building != nullptr && building->type == BuildingType::Storage && inventory != nullptr &&
+            owner_of(registry, entity.id) == faction) {
+            count += inventory->count(item);
+        }
+    }
+    return count;
+}
+
 // The centre tile of a building's footprint.
 TileCoord centre_tile(const Building& building) {
     return {building.tile.x + building.size.width / 2, building.tile.y + building.size.height / 2};
@@ -76,13 +180,23 @@ const std::vector<AiBuildStep>& ai_build_order() {
         {BuildingType::Mine, TileType::Coal},      {BuildingType::Mine, TileType::CopperOre},
         {BuildingType::Mine, TileType::IronOre},   {BuildingType::Mine, TileType::Coal},
         {BuildingType::Mine, TileType::CopperOre},
+        // The chain to arm soldiers: steel, electronics, tools, then weapons, ammo and the
+        // barracks they stock (houses and generators come as the guards ask for them). Steel
+        // and electronics eat iron ore, steelworks and generators coal: more of both mines.
+        {BuildingType::Steelworks, std::nullopt},  {BuildingType::Mine, TileType::IronOre},
+        {BuildingType::Mine, TileType::Coal},      {BuildingType::Mine, TileType::IronOre},
+        {BuildingType::ElectronicFactory, std::nullopt},
+        {BuildingType::ToolFactory, std::nullopt}, {BuildingType::Steelworks, std::nullopt},
+        {BuildingType::Mine, TileType::Coal},      {BuildingType::Mine, TileType::IronOre},
+        {BuildingType::WeaponFactory, std::nullopt}, {BuildingType::AmmoFactory, std::nullopt},
+        {BuildingType::Barracks, std::nullopt},
     };
     return order;
 }
 
 AiSystem::AiSystem(core::Registry& registry, event::EventBus& bus, const Terrain& terrain,
-                   const RouteNetwork& network)
-    : registry_(registry), bus_(bus), terrain_(terrain), network_(network) {}
+                   const RouteNetwork& network, std::vector<AiBuildStep> order)
+    : registry_(registry), bus_(bus), terrain_(terrain), network_(network), order_(std::move(order)) {}
 
 void AiSystem::update(float delta_time) {
     clock_ += delta_time;
@@ -105,20 +219,72 @@ void AiSystem::think(FactionId faction) {
     if (headquarters == 0) {
         return;
     }
-    staff(faction);
-    haul(faction);
+    // Goods that nobody carries are no use: every route its first haulers, then the jobs,
+    // then the long routes their extra haulers.
+    // One budget for the whole decision: the idle workers, the builders' reserve aside.
+    Workforce workforce{worker_report(registry_, faction).idle - AiBuilderReserve, {}};
+    haul(faction, false, workforce);
+    staff(faction, workforce);
+    haul(faction, true, workforce);
+    rebalance(faction, workforce);
     build(faction, headquarters);
 }
 
-void AiSystem::staff(FactionId faction) {
-    const WorkerReport report = worker_report(registry_, faction);
-    if (report.idle == 0) {
+void AiSystem::staff(FactionId faction, Workforce& workforce) {
+    // Factories first: they turn the mines' ore into what the base needs.
+    std::vector<WorkplaceEntry> workplaces = worker_report(registry_, faction).workplaces;
+    std::stable_partition(workplaces.begin(), workplaces.end(),
+                          [this](const WorkplaceEntry& workplace) { return is_factory(registry_, workplace.id); });
+    for (const WorkplaceEntry& workplace : workplaces) {
+        const int short_by = workplace.needed - workplace.assigned;
+        const int sent = std::min(short_by, std::max(workforce.available, 0));
+        if (sent > 0) {
+            bus_.publish(WorkerAssignmentRequested{workplace.id, sent});
+            workforce.available -= sent;
+        }
+        if (is_factory(registry_, workplace.id)) {
+            workforce.short_of_workers += short_by - std::max(sent, 0);
+        }
+    }
+}
+
+void AiSystem::rebalance(FactionId faction, Workforce& workforce) {
+    int wanted = workforce.short_of_workers;
+    if (wanted <= 0 || workforce.available > 0) {
         return;
     }
-    for (const WorkplaceEntry& workplace : report.workplaces) {
-        if (workplace.assigned < workplace.needed) {
-            bus_.publish(WorkerAssignmentRequested{workplace.id, workplace.needed - workplace.assigned});
+    // Extra haulers first (above a route's minimum), from the mines' routes before the others.
+    std::vector<LogisticEntry> routes = logistics_report(registry_, network_, faction);
+    std::stable_partition(routes.begin(), routes.end(), [this](const LogisticEntry& route) {
+        return ai_haul_mode(registry_, route.key.to) == HaulMode::Take;
+    });
+    for (const LogisticEntry& route : routes) {
+        const int extra = std::min(route.haulers - AiHaulersPerRoute, wanted);
+        if (extra > 0) {
+            bus_.publish(HaulersRequested{route.key, ai_haul_mode(registry_, route.key.to), -extra});
+            wanted -= extra;
         }
+        if (wanted <= 0) {
+            return;
+        }
+    }
+    // Then the miners of an ore its storages already have plenty of.
+    for (const WorkplaceEntry& workplace : worker_report(registry_, faction).workplaces) {
+        if (wanted <= 0) {
+            return;
+        }
+        const Building* building = registry_.get<Building>(workplace.id);
+        const Producer* producer = registry_.get<Producer>(workplace.id);
+        if (building == nullptr || producer == nullptr || !producer->recipe.inputs.empty() ||
+            workplace.assigned == 0) {
+            continue;
+        }
+        const std::optional<Item> ore = item_from_tile(terrain_.tile_at(building->tile));
+        if (!ore || stock_of(registry_, faction, *ore) < AiOreSurplus) {
+            continue;
+        }
+        bus_.publish(WorkerAssignmentRequested{workplace.id, -workplace.assigned});
+        wanted -= workplace.assigned;
     }
 }
 
@@ -130,11 +296,32 @@ HaulMode ai_haul_mode(const core::Registry& registry, core::EntityId destination
     return producer->recipe.inputs.empty() ? HaulMode::Take : HaulMode::Both;
 }
 
-void AiSystem::haul(FactionId faction) {
+void AiSystem::haul(FactionId faction, bool extra, Workforce& workforce) {
     for (const LogisticEntry& route : logistics_report(registry_, network_, faction)) {
-        if (route.length > 0 && route.haulers < AiHaulersPerRoute) {
-            bus_.publish(HaulersRequested{route.key, ai_haul_mode(registry_, route.key.to),
-                                          AiHaulersPerRoute - route.haulers});
+        if (route.length == 0 || (extra && workforce.available <= 0)) {
+            continue;
+        }
+        // A hauler loops its route: a longer one needs more of them to move as much.
+        const int per_length = (static_cast<int>(route.length) + AiTilesPerHauler - 1) / AiTilesPerHauler;
+        const int wanted =
+            extra ? std::clamp(per_length, AiHaulersPerRoute, AiMaxHaulersPerRoute) : AiHaulersPerRoute;
+        auto sent_before = std::find_if(workforce.haulers.begin(), workforce.haulers.end(),
+                                        [&](const auto& sent) { return sent.first == route.key; });
+        const int already = route.haulers + (sent_before == workforce.haulers.end() ? 0 : sent_before->second);
+        const int sent = std::max(std::min(wanted - already, workforce.available), 0);
+        if (!extra) {
+            // A route below its minimum is as short of workers as an idle factory.
+            workforce.short_of_workers += wanted - already - sent;
+        }
+        if (sent == 0) {
+            continue;
+        }
+        bus_.publish(HaulersRequested{route.key, ai_haul_mode(registry_, route.key.to), sent});
+        workforce.available -= sent;
+        if (sent_before == workforce.haulers.end()) {
+            workforce.haulers.emplace_back(route.key, sent);
+        } else {
+            sent_before->second += sent;
         }
     }
 }
@@ -145,7 +332,8 @@ std::optional<TileCoord> AiSystem::best_site(FactionId faction, core::EntityId h
     const TileCoord home = centre_tile(*registry_.get<Building>(headquarters));
     std::vector<TileCoord>& cut_off = cut_off_[faction];
     const SiteFilter accept = [&](TileCoord tile) {
-        if (step.ore && terrain_.tile_at(tile) != *step.ore) {
+        if ((step.ore && terrain_.tile_at(tile) != *step.ore) ||
+            !has_walkway(registry_, tile, construction.size)) {
             return false;
         }
         return std::none_of(cut_off.begin(), cut_off.end(), [tile](TileCoord off) {
@@ -199,7 +387,7 @@ void AiSystem::build(FactionId faction, core::EntityId headquarters) {
     if (has_site(registry_, faction)) {
         return;
     }
-    const std::vector<AiBuildStep>& order = ai_build_order();
+    const std::vector<AiBuildStep>& order = order_;
     for (std::size_t index = 0; index < order.size(); ++index) {
         const AiBuildStep& step = order[index];
         int wanted = 0;
@@ -217,7 +405,22 @@ void AiSystem::build(FactionId faction, core::EntityId headquarters) {
             }
             continue;
         }
-        const Construction* construction = find_construction(step.type);
+        // Power and hands first: a building the faction could not feed or staff waits behind a
+        // coal generator or a house.
+        AiBuildStep chosen = step;
+        if (power_short(registry_, faction, step.type)) {
+            // A generator waiting for its fuel will cover it soon; another would starve too.
+            if (generator_starving(registry_, faction)) {
+                return;
+            }
+            chosen = {BuildingType::CoalGenerator, std::nullopt};
+        } else if (workers_short(registry_, faction, step.type) &&
+                   ai_payer(registry_, faction, find_construction(BuildingType::House)->cost) != 0) {
+            // Without the means for a house the step goes ahead understaffed: it still works,
+            // slower, and may be what pays for houses (a steelworks).
+            chosen = {BuildingType::House, std::nullopt};
+        }
+        const Construction* construction = find_construction(chosen.type);
         if (construction == nullptr) {
             continue;
         }
@@ -226,7 +429,7 @@ void AiSystem::build(FactionId faction, core::EntityId headquarters) {
             // Saving up for it: later steps wait their turn.
             return;
         }
-        const auto site = best_site(faction, headquarters, step);
+        const auto site = best_site(faction, headquarters, chosen);
         if (!site) {
             // Nowhere to put it (no such ore nearby): this one later. The next step meanwhile,
             // once something earns: before that, skipping ahead would spend the first mine's ore.
@@ -236,7 +439,7 @@ void AiSystem::build(FactionId faction, core::EntityId headquarters) {
             }
             continue;
         }
-        bus_.publish(BuildRequested{step.type, *site, payer});
+        bus_.publish(BuildRequested{chosen.type, *site, payer});
         return;
     }
 }

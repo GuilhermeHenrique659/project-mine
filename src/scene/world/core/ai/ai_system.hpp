@@ -41,7 +41,17 @@ inline constexpr int AiSiteAttempts = 4;
 // How far (in tiles, from its headquarters' centre) an AI places buildings that need no ore.
 inline constexpr int AiBuildRadius = 24;
 
-// How many Take haulers an AI keeps on each of its logistic routes.
+// How many idle workers an AI keeps for construction when it staffs its buildings.
+inline constexpr int AiBuilderReserve = 10;
+
+// How much of an ore an AI's storages may hold before it calls its miners back when other
+// jobs lack workers.
+inline constexpr int AiOreSurplus = 500;
+
+// How many haulers an AI keeps on each of its logistic routes, at least; a long route gets
+// one per AiTilesPerHauler tiles of it, up to AiMaxHaulersPerRoute.
+inline constexpr int AiTilesPerHauler = 12;
+inline constexpr int AiMaxHaulersPerRoute = 8;
 inline constexpr int AiHaulersPerRoute = 2;
 
 // One step of an AI's build order: a building, on a kind of ore for a mine.
@@ -56,22 +66,38 @@ struct AiBuildStep {
 HaulMode ai_haul_mode(const core::Registry& registry, core::EntityId destination);
 
 // The order an AI builds its base in: an iron mine, a storage, then coal, copper and more
-// iron mines. A step is done while the faction has as many buildings of its kind (on its ore)
+// iron mines, then the chain that arms soldiers: steelworks, electronic, tool, weapon and
+// ammo factories and a barracks, with a second steelworks, three more iron mines and two more
+// coal mines along the way. A step is done while the faction has as many buildings of its kind (on its ore)
 // as the steps up to it ask for, so a lost building is built again.
 const std::vector<AiBuildStep>& ai_build_order();
 
 // Plays every AI faction (one per AiCommander), every AiThinkInterval, through the same
 // requests the player's screen sends; it decides, the systems apply the rules:
-// - staffs its finished workplaces that lack workers (WorkerAssignmentRequested);
-// - keeps AiHaulersPerRoute haulers on each of its reachable logistic routes
+// - staffs its finished workplaces that lack workers (WorkerAssignmentRequested), factories
+//   before mines, always leaving AiBuilderReserve idle workers to build with; when its
+//   factories or routes below their minimum still lack workers and none is left, it calls back the haulers routes have
+//   beyond their minimum (mines' routes first), then the miners of an ore its storages
+//   hold AiOreSurplus of (negative requests), for the next decision to staff them;
+// - keeps haulers on each of its reachable logistic routes (one per AiTilesPerHauler tiles of
+//   it, between AiHaulersPerRoute and AiMaxHaulersPerRoute), from the workers staffing left
+//   idle beyond the builder reserve: every route its minimum before staffing, the extras
+//   after
 //   (HaulersRequested, in ai_haul_mode()), so its mines' ore reaches its storages and the
 //   factories, generators and barracks get what they use;
 // - while none of its buildings is under construction, asks for the first undone step of
-//   ai_build_order() that it can pay for (ai_payer()) and place: for a mine, of the free spots
+//   its build order (ai_build_order() unless given another) that it can pay for (ai_payer())
+//   and place; a step its generators could not power (a fuelled one counts only while it
+//   runs) is preceded by a Coal Generator (or waits, while one of its generators waits for
+//   fuel), one its workers could not staff (every job,
+//   haulers and the builder reserve counted) by a House when it can pay for one (else it
+//   is built understaffed: it still works, slower): for a mine, of the free spots
 //   nearest the centres of up to AiSiteCandidates ore nodes of its ore within AiClaimRadius
 //   of its headquarters (Terrain::nodes_near()), for anything else the free spot nearest the
 //   headquarters within AiBuildRadius, the best by site_score() (near, away from enemy armies
-//   on the ThreatMap, uncontested) (BuildRequested), and only where its workers can walk from
+//   on the ThreatMap, uncontested) (BuildRequested), always with a free walkway (a ring of
+//   tiles without buildings) all round so nothing it builds gets boxed in, and only where
+//   its workers can walk from
 //   the headquarters (an ore node
 //   they cannot reach is left out, AiUnreachableRadius around it); a step with no site is not
 //   looked for again before AiSiteRetryInterval, and is skipped once the faction has a finished
@@ -81,14 +107,26 @@ const std::vector<AiBuildStep>& ai_build_order();
 class AiSystem : public System {
 public:
     AiSystem(core::Registry& registry, event::EventBus& bus, const Terrain& terrain,
-             const RouteNetwork& network);
+             const RouteNetwork& network, std::vector<AiBuildStep> order = ai_build_order());
 
     void update(float delta_time) override;
 
 private:
+    // The workers one decision may still give out, and the haulers it sent to each route.
+    struct Workforce {
+        int available = 0;
+        std::vector<std::pair<RouteKey, int>> haulers;
+        // Workers its factories and the routes below their minimum haulers still lack.
+        int short_of_workers = 0;
+    };
+
     void think(FactionId faction);
-    void staff(FactionId faction);
-    void haul(FactionId faction);
+    void staff(FactionId faction, Workforce& workforce);
+    // Factories or routes short of workers with none to spare: calls extra haulers back, then
+    // the miners of an ore in surplus, so the next decision can give them out.
+    void rebalance(FactionId faction, Workforce& workforce);
+    // Haulers for its routes: their minimum, or (extra) as many as their length asks for.
+    void haul(FactionId faction, bool extra, Workforce& workforce);
     void build(FactionId faction, core::EntityId headquarters);
     // The best-scoring (site_score) of the candidate sites for `step` that its workers can
     // walk to; the ones they cannot are remembered as cut off.
@@ -99,6 +137,7 @@ private:
     event::EventBus& bus_;
     const Terrain& terrain_;
     const RouteNetwork& network_;
+    std::vector<AiBuildStep> order_;
     float since_thought_ = 0.0f;
     ThreatMap threats_;
     AiPersonality personality_;
