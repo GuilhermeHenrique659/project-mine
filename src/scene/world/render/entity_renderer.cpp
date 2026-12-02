@@ -3,6 +3,7 @@
 #include <string>
 
 #include "graphics/sprite.hpp"
+#include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/selected.hpp"
 #include "scene/world/core/faction.hpp"
@@ -18,6 +19,33 @@ constexpr float SelectionOutline = 2.0f;
 // How far a label may stick out of its body's sides: an entity this close to the screen
 // is kept so its label does not pop in and out at the edge.
 constexpr float LabelOverhang = 128.0f;
+
+// The health bar above the label of a damaged entity.
+constexpr float HealthBarWidth = 40.0f;
+constexpr float HealthBarHeight = 5.0f;
+constexpr float HealthBarGap = 3.0f;
+constexpr ui::Color HealthBarBackground{20, 22, 26, 220};
+constexpr ui::Color HealthGood{70, 190, 80, 255};
+constexpr ui::Color HealthLow{230, 200, 50, 255};
+constexpr ui::Color HealthCritical{210, 60, 50, 255};
+constexpr float HealthGoodAbove = 0.5f;
+constexpr float HealthLowAbove = 0.25f;
+
+ui::Color health_colour(float share) {
+    if (share > HealthGoodAbove) {
+        return HealthGood;
+    }
+    return share > HealthLowAbove ? HealthLow : HealthCritical;
+}
+
+// Draws the bar centred on `x` with its bottom edge at `bottom`.
+void draw_health_bar(ui::Canvas& canvas, float x, float bottom, const ::world::Health& health) {
+    const float share = static_cast<float>(health.current) / static_cast<float>(health.max);
+    const float left = x - HealthBarWidth / 2.0f;
+    const float top = bottom - HealthBarHeight;
+    canvas.fill_rect({left, top, HealthBarWidth, HealthBarHeight}, HealthBarBackground);
+    canvas.fill_rect({left, top, HealthBarWidth * share, HealthBarHeight}, health_colour(share));
+}
 
 bool reaches_screen(ui::Rect body, ui::Size screen) {
     const float top = body.y - LabelGap - static_cast<float>(LabelFontSize);
@@ -76,9 +104,14 @@ void EntityRenderer::draw(ui::Canvas& canvas, ui::Size screen) const {
         }
         const std::string label = marker.style->label(registry_, *marker.entity);
         const ui::Size text = canvas.measure_text(label, LabelFontSize);
-        canvas.draw_text(label, {marker.center.x - text.width / 2.0f, body.y - LabelGap - text.height},
-                         LabelFontSize,
+        const float label_top = body.y - LabelGap - text.height;
+        canvas.draw_text(label, {marker.center.x - text.width / 2.0f, label_top}, LabelFontSize,
                          faction_color(::world::owner_of(registry_, marker.entity->id), viewer_));
+        // Only a damaged entity shows its health.
+        const auto* health = registry_.get<::world::Health>(marker.entity->id);
+        if (health != nullptr && health->max > 0 && health->current < health->max) {
+            draw_health_bar(canvas, marker.center.x, label_top - HealthBarGap, *health);
+        }
     }
 }
 

@@ -16,7 +16,7 @@ Saves user data to disk. Raylib-free.
 
 `SaveStore` reads/writes saved games as `saves/<name>.sav` (`key=value`): `name`, `created_at`, `seed` and the entities.
 
-- Format version 2 writes each record as an `[entity]` section of `archetype=`, `label=` and `key=value` fields after the header. A record without archetype is dropped; field keys `archetype`/`label` and keys/values with line breaks are not written.
+- Format version 2 writes each record as an `[entity]` section of `archetype=`, `label=` and `key=value` fields after the header. A record without archetype is dropped; field keys `archetype`/`label` and keys/values with line breaks are not written. Entities with `Health` save `health.current` (see `HealthCodec` in [world components](world-components.md)); a record without it loads at full health, or at the health its progress implies for an unfinished building.
 - A file with a newer `version` is not loaded (so saving cannot drop its unknown data). A v1 file or a save without a seed loads with no entities / seed 0.
 - Every save first moves the existing file to `<name>.sav_old` (replacing the previous backup); `load()` falls back to that backup when the current file is missing or corrupt.
 - `list()` returns the loadable saves newest first.

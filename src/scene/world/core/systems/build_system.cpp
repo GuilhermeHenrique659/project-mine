@@ -13,6 +13,7 @@
 #include "scene/world/core/construction/build_rules.hpp"
 #include "scene/world/core/events/building_events.hpp"
 #include "scene/world/core/faction.hpp"
+#include "scene/world/core/site_health.hpp"
 
 namespace world {
 
@@ -50,7 +51,9 @@ void ConstructionWorkSystem::update(float delta_time) {
         if (distance_to_building(registry_, builder.site, at.point) > BuildReach || site->progress >= site->effort) {
             return;
         }
+        const float before = site->progress;
         site->progress += builder.rate * delta_time;
+        grow_site_health(registry_, builder.site, before, site->progress);
         if (site->progress >= site->effort) {
             finished.push_back(builder.site);
         }
@@ -61,9 +64,12 @@ void ConstructionWorkSystem::update(float delta_time) {
 }
 
 void complete_construction(core::Registry& registry, event::EventBus& bus, core::EntityId site) {
-    if (!registry.has<ConstructionSite>(site)) {
+    const ConstructionSite* unfinished = registry.get<ConstructionSite>(site);
+    if (unfinished == nullptr) {
         return;
     }
+    // The remaining share of health (covers the dev finish cheat).
+    grow_site_health(registry, site, unfinished->progress, unfinished->effort);
     registry.remove<ConstructionSite>(site);
     registry.each<Builder>([site](core::EntityId, Builder& builder) {
         if (builder.site == site) {

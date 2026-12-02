@@ -198,7 +198,7 @@ TEST(ShootSystem, BuiltTrainingTargetTakesShotsAndIsRestoredInsteadOfDestroyed) 
 
     // Then
     ASSERT_TRUE(f.registry.is_alive(target));
-    EXPECT_EQ(f.health(target), world::MaxHealth);
+    EXPECT_EQ(f.health(target), f.registry.get<world::Health>(target)->max);
     EXPECT_EQ(f.ammo(shooter), 4);
 }
 

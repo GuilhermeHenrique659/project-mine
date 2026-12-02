@@ -75,6 +75,16 @@ public:
     void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;
 };
 
+// "health.current". On read it is clamped to [1, max] (the max comes from the entity's
+// defaults). Without it a finished building or a unit keeps full health and an unfinished
+// site gets the health its saved progress implies (site_health_for), so this codec goes
+// after the building and construction codecs.
+class HealthCodec : public ComponentCodec {
+public:
+    void write(const core::Registry& registry, core::EntityId id, Fields& fields) const override;
+    void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;
+};
+
 // "worker.state" ("Idle" / "Working") and, by building tile, "worker.workplace.x/y",
 // "worker.site.x/y" and "worker.route.x/y" + "worker.route.forward" ("1" / "0") for the
 // route being walked. On read the tiles become a PendingWorkerLinks the WorkerSystem

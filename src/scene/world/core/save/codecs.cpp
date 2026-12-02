@@ -1,5 +1,6 @@
 #include "scene/world/core/save/codecs.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <array>
 #include <cstddef>
@@ -9,6 +10,7 @@
 #include <string_view>
 
 #include "scene/world/core/components/builder.hpp"
+#include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/components/production_methods.hpp"
@@ -18,6 +20,7 @@
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/entities/building.hpp"
 #include "scene/world/core/faction.hpp"
+#include "scene/world/core/site_health.hpp"
 #include "scene/world/core/components/player_controlled.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "text/parse.hpp"
@@ -406,6 +409,29 @@ void ConstructionSiteCodec::read(core::Registry& registry, core::EntityId id,
     if (ConstructionSite* site = registry.get<ConstructionSite>(id)) {
         site->progress = *progress;
     }
+}
+
+void HealthCodec::write(const core::Registry& registry, core::EntityId id, Fields& fields) const {
+    const Health* health = registry.get<Health>(id);
+    if (health == nullptr) {
+        return;
+    }
+    fields["health.current"] = text::format(health->current);
+}
+
+void HealthCodec::read(core::Registry& registry, core::EntityId id, const Fields& fields) const {
+    Health* health = registry.get<Health>(id);
+    if (health == nullptr) {
+        return;
+    }
+    const auto saved_text = fields.find("health.current");
+    const auto saved = saved_text == fields.end() ? std::nullopt : text::parse<int>(saved_text->second);
+    if (saved) {
+        health->current = std::clamp(*saved, 1, health->max);
+        return;
+    }
+    const ConstructionSite* site = registry.get<ConstructionSite>(id);
+    health->current = site != nullptr ? site_health_for(*health, *site) : health->max;
 }
 
 void ProductionMethodCodec::write(const core::Registry& registry, core::EntityId id,

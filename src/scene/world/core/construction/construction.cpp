@@ -108,6 +108,7 @@ const std::vector<ConstructionGroup>& construction_catalog() {
              ConstructionBuilder{"Headquarters", "icon_headquarters"}
                  .type(BuildingType::Headquarters).size(5, 5)
                  .unique()
+                 .health(1500)
                  .solar(1000.0f)
                  .build(),
              ConstructionBuilder{"Storage", "icon_storage"}

@@ -26,7 +26,7 @@ core::EntityId spawn_vehicle(core::Registry& registry, std::string label, WorldP
     registry.add(id, Vehicle{spec.seats, {}, spec.sprite});
     registry.add(id, Mover{spec.speed});
     registry.add(id, DriveControl{});
-    registry.add(id, Health{spec.health});
+    registry.add(id, Health{spec.health, spec.health});
     registry.add(id, SolidInventory{spec.inventory_slots});
     return id;
 }
