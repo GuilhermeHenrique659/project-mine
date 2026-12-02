@@ -36,11 +36,23 @@ void WheeledDrive::step(DriveControl control, float delta_time) {
     state_.steer_angle += std::clamp(target_steer - state_.steer_angle, -swing, swing);
     // The bicycle model: rolling along an arc of radius wheelbase / tan(steer), so it does
     // not turn while standing and turns the other way in reverse.
-    const float turn_rate = state_.speed * std::tan(state_.steer_angle) / spec_.wheelbase;
+    float turn_rate = state_.speed * std::tan(state_.steer_angle) / spec_.wheelbase;
+    // The tyres hold only so much sideways acceleration (turn rate times speed): past it
+    // the arc opens up instead of the vehicle sliding.
+    if (state_.speed != 0.0f) {
+        const float max_turn = spec_.grip / std::abs(state_.speed);
+        turn_rate = std::clamp(turn_rate, -max_turn, max_turn);
+    }
+    state_.turn_rate = turn_rate;
     state_.heading = wrap_angle(state_.heading + turn_rate * delta_time);
+}
+
+WorldPoint WheeledDrive::velocity() const {
+    // The rear axle rolls along the heading; the centre sits half a wheelbase ahead of it
+    // and swings sideways as the body turns about the axle.
     const WorldPoint ahead = forward();
-    state_.velocity = pull_velocity(state_.velocity, {ahead.x * state_.speed, ahead.y * state_.speed},
-                                    spec_.grip * delta_time);
+    const float swing = state_.turn_rate * spec_.wheelbase / 2.0f;
+    return {ahead.x * state_.speed - ahead.y * swing, ahead.y * state_.speed + ahead.x * swing};
 }
 
 WorldPoint WheeledDrive::forward() const { return heading_vector(state_.heading); }
@@ -57,12 +69,20 @@ DriveControl WheeledDrive::control_towards(WorldPoint direction) const {
     const float left = length(direction);
     // Its tightest forward turn to that side is a circle touching it at its position; a
     // point inside that circle cannot be reached by rolling forward.
-    const float radius = turn_radius();
+    // At speed the tyres' grip opens the tightest arc wider than full lock.
+    const float radius = std::max(turn_radius(), state_.speed * state_.speed / spec_.grip);
     const WorldPoint side{-std::sin(state_.heading), std::cos(state_.heading)};
     const float side_sign = off >= 0.0f ? 1.0f : -1.0f;
-    const WorldPoint centre{side.x * radius * side_sign, side.y * radius * side_sign};
+    // It turns about its rear axle, half a wheelbase behind its position.
+    const float back = spec_.wheelbase / 2.0f;
+    const WorldPoint ahead = forward();
+    const WorldPoint centre{side.x * radius * side_sign - ahead.x * back,
+                            side.y * radius * side_sign - ahead.y * back};
     const bool reversing = state_.speed < 0.0f;
-    const bool inside_turn = distance(centre, direction) < radius * (reversing ? ClearOfTurn : 1.0f);
+    // The body's centre circles that centre half a wheelbase off the axle, a bit wider.
+    const float body_radius = std::hypot(radius, back);
+    const bool inside_turn =
+        distance(centre, direction) < body_radius * (reversing ? ClearOfTurn : 1.0f);
     const float reverse_beyond = reversing ? StopReversingAngle : StartReversingAngle;
     if (std::abs(off) > reverse_beyond || inside_turn) {
         // Backing up with the wheels turned the other way swings the nose towards it.
@@ -84,7 +104,7 @@ DriveControl WheeledDrive::control_towards(WorldPoint direction) const {
 
 void WheeledDrive::on_blocked() {
     state_.speed = 0.0f;
-    state_.velocity = {};
+    state_.turn_rate = 0.0f;
 }
 
 } // namespace world

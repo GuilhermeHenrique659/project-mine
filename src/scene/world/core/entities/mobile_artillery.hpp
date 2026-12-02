@@ -16,9 +16,10 @@ inline constexpr const char* MobileArtilleryArchetype = "mobile_artillery";
 inline constexpr std::size_t MobileArtillerySeats = 4;
 inline constexpr float MobileArtillerySpeed = 9.0f;
 // How it handles (a WheeledDrive): heavy and slow to get going, a long wheelbase and
-// 30 degrees of lock give it a tightest turn of about 2.4 tiles.
+// 30 degrees of lock give it a tightest turn of about 2.4 tiles, opening to about 5.4 at
+// full speed (15 tiles/s^2 of grip).
 inline constexpr WheeledDriveSpec MobileArtilleryDrive{MobileArtillerySpeed, 4.0f, 3.0f, 8.0f,
-                                                       1.4f, 0.52f, 2.0f, 7.0f};
+                                                       1.4f, 0.52f, 2.0f, 15.0f};
 inline constexpr int MobileArtilleryHealth = 250;
 inline constexpr std::size_t MobileArtilleryInventorySlots = 10;
 // Its gun: 20 tiles but nothing within 6, 60 damage to everything within 2 tiles of the

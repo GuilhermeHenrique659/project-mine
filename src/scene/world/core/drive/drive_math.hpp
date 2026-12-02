@@ -23,18 +23,6 @@ inline float approach_speed(float current, float target, float acceleration, flo
     return current + (target > current ? change : -change);
 }
 
-// Moves a velocity towards `target` by at most `max_change` (traction: after a swing at
-// speed the body keeps going its old way and bends round).
-inline WorldPoint pull_velocity(WorldPoint velocity, WorldPoint target, float max_change) {
-    const WorldPoint gap{target.x - velocity.x, target.y - velocity.y};
-    const float gap_length = length(gap);
-    if (gap_length <= max_change) {
-        return target;
-    }
-    return {velocity.x + gap.x / gap_length * max_change,
-            velocity.y + gap.y / gap_length * max_change};
-}
-
 // The unit world vector of a heading (radians).
 inline WorldPoint heading_vector(float heading) { return {std::cos(heading), std::sin(heading)}; }
 

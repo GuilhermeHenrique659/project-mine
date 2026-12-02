@@ -16,9 +16,10 @@ inline constexpr std::size_t CargoTruckSeats = 2;
 inline constexpr float CargoTruckSpeed = 16.0f;
 // How it handles (a WheeledDrive): faster than the tank on the straight, quick to brake;
 // axles a tile apart and wheels turning 35 degrees give it a tightest turn of about 1.4
-// tiles, so it rounds a corner instead of pivoting and backs up to turn round.
+// tiles, so it rounds a corner instead of pivoting and backs up to turn round. Its tyres
+// hold 40 tiles/s^2 sideways: at full speed its tightest arc opens to about 6.4 tiles.
 inline constexpr WheeledDriveSpec CargoTruckDrive{CargoTruckSpeed, 6.0f, 6.0f, 12.0f,
-                                                  1.0f, 0.61f, 2.5f, 10.0f};
+                                                  1.0f, 0.61f, 2.5f, 40.0f};
 inline constexpr int CargoTruckHealth = 200;
 inline constexpr std::size_t CargoTruckInventorySlots = 30;
 

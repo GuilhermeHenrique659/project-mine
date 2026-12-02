@@ -11,11 +11,11 @@ namespace {
 // turning 0.5 rad and swinging there almost at once, traction far above what it needs.
 constexpr world::WheeledDriveSpec Truck{10.0f, 4.0f, 5.0f, 20.0f, 2.0f, 0.5f, 100.0f, 1000.0f};
 
-// The same truck on slippery tyres: 4 tiles/s of velocity change per second at most.
+// The same truck on tyres that hold 4 tiles/s^2 of sideways acceleration at most.
 constexpr world::WheeledDriveSpec SlipperyTruck{10.0f, 4.0f, 5.0f, 20.0f, 2.0f, 0.5f, 100.0f, 4.0f};
 
 // Rolling 10 tiles/s along +x.
-constexpr world::WheeledState Cruising{0.0f, 10.0f, 0.0f, {10.0f, 0.0f}};
+constexpr world::WheeledState Cruising{0.0f, 10.0f, 0.0f};
 
 void drive_for(world::WheeledDrive& drive, world::DriveControl control, float seconds) {
     for (int i = 0; i < static_cast<int>(seconds * 100.0f); ++i) {
@@ -23,7 +23,12 @@ void drive_for(world::WheeledDrive& drive, world::DriveControl control, float se
     }
 }
 
-float angle_of(world::WorldPoint vector) { return std::atan2(vector.y, vector.x); }
+// Where the rear axle goes: half a wheelbase behind the centre, whose own velocity is given.
+world::WorldPoint rear_axle_velocity(const world::WheeledDrive& drive, float wheelbase) {
+    const world::WorldPoint ahead = drive.forward();
+    const float swing = drive.state().turn_rate * wheelbase / 2.0f;
+    return {drive.velocity().x + ahead.y * swing, drive.velocity().y - ahead.x * swing};
+}
 
 } // namespace
 
@@ -78,7 +83,7 @@ TEST(WheeledDrive, SteeringWhileStandingStillDoesNotTurnIt) {
 
 TEST(WheeledDrive, TurnsAtSpeedTimesTanOfTheSteerOverTheWheelbase) {
     // Given: rolling 5 tiles/s with the wheels already at full lock
-    world::WheeledDrive drive(Truck, {0.0f, 5.0f, 0.5f, {5.0f, 0.0f}});
+    world::WheeledDrive drive(Truck, {0.0f, 5.0f, 0.5f});
 
     // When: holding that speed and lock for a second
     drive_for(drive, {0.5f, 1.0f}, 1.0f);
@@ -101,18 +106,43 @@ TEST(WheeledDrive, TheSameSteeringTurnsItTheOtherWayInReverse) {
     EXPECT_LT(back.state().heading, -0.1f);
 }
 
-TEST(WheeledDrive, ASharpTurnAtSpeedOnPoorGripSlidesWide) {
-    // Given
-    world::WheeledDrive gripping(Truck, Cruising);
-    world::WheeledDrive slipping(SlipperyTruck, Cruising);
+TEST(WheeledDrive, AFullLockTurnAtSpeedOpensUpToWhatTheTyresHoldWithoutSliding) {
+    // Given: 10 tiles/s with the wheels at full lock; 0.5 rad would turn 10 * tan(0.5) / 2 = 2.7
+    // rad/s, but the tyres hold only 4 / 10 = 0.4 rad/s
+    world::WheeledDrive drive(SlipperyTruck, {0.0f, 10.0f, 0.5f});
 
     // When
-    drive_for(gripping, {1.0f, 1.0f}, 0.3f);
-    drive_for(slipping, {1.0f, 1.0f}, 0.3f);
+    drive.step({1.0f, 1.0f}, 0.01f);
 
-    // Then: the gripping truck goes where it points, the slipping one lags behind its body
-    EXPECT_NEAR(angle_of(gripping.velocity()), gripping.state().heading, 0.01f);
-    EXPECT_LT(angle_of(slipping.velocity()), slipping.state().heading - 0.3f);
+    // Then: it turns no faster than that, and its rear axle still rolls along the heading
+    EXPECT_NEAR(drive.state().turn_rate, 0.4f, 0.001f);
+    const world::WorldPoint rear = rear_axle_velocity(drive, 2.0f);
+    EXPECT_NEAR(rear.x, 10.0f * std::cos(drive.state().heading), 0.01f);
+    EXPECT_NEAR(rear.y, 10.0f * std::sin(drive.state().heading), 0.01f);
+}
+
+TEST(WheeledDrive, AFullLockTurnAtLowSpeedStillTurnsAtTheFullSteer) {
+    // Given: 1 tile/s, so the tyres hold 4 rad/s, far above what the wheels ask for
+    world::WheeledDrive drive(SlipperyTruck, {0.0f, 1.0f, 0.5f});
+
+    // When
+    drive.step({0.1f, 1.0f}, 0.01f);
+
+    // Then: 1 * tan(0.5) / 2
+    EXPECT_NEAR(drive.state().turn_rate, std::tan(0.5f) / 2.0f, 0.001f);
+}
+
+TEST(WheeledDrive, TurningSwingsTheCentreSidewaysAboutTheRearAxle) {
+    // Given: 5 tiles/s, wheels at full lock (turning clockwise), heading +x
+    world::WheeledDrive drive(Truck, {0.0f, 5.0f, 0.5f});
+
+    // When
+    drive.step({0.5f, 1.0f}, 0.001f);
+
+    // Then: the centre moves sideways towards the turn by turn_rate * wheelbase / 2 (+y)
+    const float turn_rate = 5.0f * std::tan(0.5f) / 2.0f;
+    EXPECT_NEAR(drive.velocity().y, turn_rate * 2.0f / 2.0f, 0.01f);
+    EXPECT_NEAR(drive.velocity().x, 5.0f, 0.05f);
 }
 
 TEST(WheeledDrive, BlockedItStopsDead) {
@@ -190,7 +220,7 @@ TEST(WheeledDrive, BacksUpSteeringTheOtherWayToADirectionBehind) {
 }
 
 TEST(WheeledDrive, BacksUpToAPointTooCloseAtTheSideForItsTightestTurn) {
-    // Given: its tightest turn is a circle of 2 / tan(0.5) = 3.66 tiles centred at (0, 3.66)
+    // Given: its tightest turn is a circle of 2 / tan(0.5) = 3.66 tiles centred at (-1, 3.66) on its rear axle line
     world::WheeledDrive drive(Truck);
 
     // When: a point ahead at the side but inside that circle
@@ -203,7 +233,7 @@ TEST(WheeledDrive, BacksUpToAPointTooCloseAtTheSideForItsTightestTurn) {
 
 TEST(WheeledDrive, OnceBackingUpItKeepsReversingUntilRoughlyFacingTheDirection) {
     // Given: already reversing
-    world::WheeledDrive reversing(Truck, {0.0f, -2.0f, -0.5f, {-2.0f, 0.0f}});
+    world::WheeledDrive reversing(Truck, {0.0f, -2.0f, -0.5f});
 
     // When: a right angle off, which a truck rolling forward would drive to
     const world::DriveControl control = reversing.control_towards({0.0f, 20.0f});
@@ -214,11 +244,11 @@ TEST(WheeledDrive, OnceBackingUpItKeepsReversingUntilRoughlyFacingTheDirection) 
 }
 
 TEST(WheeledDrive, OnceBackingUpItKeepsReversingUntilThePointIsClearOfItsTightestTurn) {
-    // Given: already reversing; its tightest turn is a circle of 3.66 tiles centred at (0, 3.66)
-    world::WheeledDrive reversing(Truck, {0.0f, -2.0f, -0.5f, {-2.0f, 0.0f}});
+    // Given: already reversing; its tightest turn is a circle of 3.66 tiles centred at (-1, 3.66) on its rear axle line
+    world::WheeledDrive reversing(Truck, {0.0f, -2.0f, -0.5f});
 
-    // When: a point just outside that circle, ahead at the side (3.76 tiles from its centre)
-    const world::DriveControl control = reversing.control_towards({3.0f, 1.4f});
+    // When: a point just outside that circle, ahead at the side (4.42 tiles from its centre, under 1.25 radii)
+    const world::DriveControl control = reversing.control_towards({2.8f, 1.4f});
 
     // Then: not far enough out yet to make the turn forward
     EXPECT_LT(control.throttle, 0.0f);
