@@ -10,6 +10,10 @@ Every new or changed behaviour in this project is driven by a test written befor
 
 Project conventions (build commands, Given/When/Then, naming, smart pointers, early return) are in `AGENTS.md` and `CLAUDE.md`. Follow them; this skill only adds the order of work.
 
+## Who runs the cycle
+
+In the main session, do step 1 (list the behaviours) yourself, and settle any open rule with the user. Then hand the red-green-refactor cycle to the `implementer` subagent, which runs on a cheaper model: give it the behaviour list, the files involved and the decisions made. Review its diff and run the full suite when it reports. Run the cycle yourself only for a step smaller than its brief, or when you are already the `implementer`.
+
 ## When this applies
 
 Applies to anything that adds or changes behaviour: new systems, new rules, changed calculations, state transitions, bug fixes.

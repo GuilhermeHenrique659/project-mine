@@ -14,10 +14,12 @@ Run from an MSYS2 UCRT64 environment (commands in AGENTS.md). Extras:
 
 ```
 build/project-mine-tests.exe --gtest_filter=Suite.Case   # single test (wildcards allowed: Suite.*)
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug    # debug build (default is Release)
+build/project-mine-sim.exe --seeds 1,42,2024 --minutes 10  # headless new games, one summary per seed (docs/testing.md)
+python tools/check_docs.py                               # broken doc links and docs pages past the size limit
+python tools/session_report.py --since YYYY-MM-DD        # time, tokens and estimated cost of recent Claude sessions
 ```
 
-No linter is configured; the compiler runs with `-Wall -Wextra`.
+For AI, balance or performance checks, run `project-mine-sim` instead of writing throwaway probe tests.
 
 ## Keeping output small (token budget)
 
@@ -31,6 +33,8 @@ Everything a command prints stays in the context for the rest of the session and
 - **Build:** `cmake --build build 2>&1 | grep -E 'error|warning' | head -40`. Run the build unfiltered only when that output isn't enough to find the cause.
 - **Simulations and probes:** throwaway programs that run the world headless, such as AI or performance checks, print one summary line per run (seed, result, worst tick), never per-tick logs. Write long output to a file in the scratchpad and read only the part you need.
 - **Reading code:** grep for the symbol and read the lines around it with an offset and limit. Read a whole file only when you are going to edit most of it, and don't re-read a file you already have in context.
+- **Fewer steps:** every step re-reads the whole context, so group independent work into one step: read several files, run several greps, or check git and the build together in parallel tool calls, or in one shell command. Go one call per step only when the next call depends on the result of the previous one.
+- **Docs pages stay small:** read only the docs page for the topic at hand (the world logic reference is split into `docs/world-*.md` pages; start from `docs/world-logic.md`). When a docs page grows past about 20k characters, split it by topic the same way.
 - **Delegate implementation:** the user asks for this standing delegation. Once a step's behaviours, files and decisions are settled, hand the test-first implementation to the `implementer` subagent (`.claude/agents/implementer.md`, runs on Sonnet). Give it the behaviour list, the files involved and the decisions made. Keep with the main agent: design and clarifying questions, open-ended debugging, performance work, simulate-and-fix rounds, and steps small enough that writing the brief would cost more than doing them. After it reports, read its diff, check it against the plan and the project rules, and run the full suite before telling the user the step is done.
 - **Long work:** after each committed step of a multi-step feature, suggest that the user runs `/clear` before the next step. The commit, the docs and `docs/issues.md` carry the state. If something isn't written down anywhere, write a short handoff note first.
 
@@ -38,7 +42,4 @@ Everything a command prints stays in the context for the rest of the session and
 
 - Sources are picked up by `GLOB_RECURSE ... CONFIGURE_DEPENDS` over `src/*.cpp` and `tests/*.cpp`: new files need no CMake edits.
 - The test executable compiles **all of `src/` except `src/main.cpp`** together with `tests/`. Keep only `main()` in `src/main.cpp`.
-- Both targets share `setup_target()`: `src/` and `include/` (as SYSTEM) on the include path, raylib + `opengl32 gdi32 winmm`, fully `-static` link.
-- GoogleTest is the MSYS2 package, found next to the compiler (`<compiler>/../lib`), not fetched.
 - enet and tmxlite are bundled but **not linked yet**. To use them, add `tmxlite` / `enet ws2_32` to `setup_target()` (and copy `lib/libenet-7.dll` next to the exe for enet).
-- `lib/` is passed to the linker as a relative path (see AGENTS.md). Don't replace it with an absolute path.

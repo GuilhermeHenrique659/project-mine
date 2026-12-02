@@ -28,7 +28,7 @@ For each, quote the line that breaks it:
 - **Early return** instead of nested if/else.
 - **Naming**: PascalCase types and constants/enumerators, snake_case functions/variables/files, trailing `_` on private members, `enum class`.
 - **Tests**: new or changed behaviour has a test written Given / When / Then; no test that only reads a constant or catalog value back (see the review-tests skill for the patterns); test names PascalCase and stating the behaviour.
-- **Docs**: the page describing the changed behaviour is updated in the same change (grep docs/ for the names touched).
+- **Docs**: the page describing the changed behaviour is updated in the same change (grep docs/ for the names touched); when docs or rules changed, run `python tools/check_docs.py` (broken links, pages past the size limit).
 - **A new building**: walk the new-building skill's checklist (enum + `Last<Enum>`, save key, catalog, worker type, items, docs).
 
 ## 3. Check the design of what was added
