@@ -23,6 +23,7 @@
 #include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/entities/worker.hpp"
 #include "scene/world/core/events/building_events.hpp"
+#include "scene/world/core/events/military_events.hpp"
 #include "scene/world/core/events/worker_events.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
@@ -612,4 +613,63 @@ TEST(AiSystem, ARouteWithoutItsHaulersCallsBackTheMinersOfAnOreInSurplus) {
     const auto back = std::find_if(base.assignments.begin(), base.assignments.end(),
                                    [&](const auto& request) { return request.building == mine && request.count < 0; });
     EXPECT_NE(back, base.assignments.end());
+}
+
+namespace {
+
+// An AI base with a finished barracks holding `weapons` and `soldiers` soldiers of its own
+// (armed when `armed`), its recruit requests recorded.
+struct BarracksBase : AiBase {
+    BarracksBase(int weapons, int soldiers, bool armed) : AiBase({}) {
+        barracks = place(world::BuildingType::Barracks, {6, 6}, true);
+        registry.get<world::SolidInventory>(barracks)->add(world::items::Weapon, weapons);
+        for (int i = 0; i < soldiers; ++i) {
+            const core::EntityId soldier = world::spawn_soldier(registry, "Soldier", {9.5f, 0.5f});
+            world::set_owner(registry, soldier, Rival);
+            if (armed) {
+                registry.get<world::SolidInventory>(soldier)->add(world::items::Weapon, 1);
+            }
+        }
+    }
+
+    core::EntityId barracks = 0;
+    std::vector<world::SoldierRecruitRequested> recruits;
+    event::ScopedSubscription on_recruit = event::subscribe_scoped<world::SoldierRecruitRequested>(
+        bus, [this](const world::SoldierRecruitRequested& request) { recruits.push_back(request); });
+};
+
+} // namespace
+
+TEST(AiSystem, TheAiRecruitsAtItsBarracksWhileItHoldsAWeaponForTheRecruit) {
+    // Given: three weapons in the barracks, no soldier yet
+    BarracksBase base(3, 0, false);
+
+    // When
+    base.think();
+
+    // Then: one recruit per decision
+    ASSERT_EQ(base.recruits.size(), 1u);
+    EXPECT_EQ(base.recruits[0].building, base.barracks);
+}
+
+TEST(AiSystem, TheAiRecruitsNobodyWithoutAWeaponLeftForThem) {
+    // Given: two weapons, already waited for by two unarmed soldiers
+    BarracksBase base(2, 2, false);
+
+    // When
+    base.think();
+
+    // Then
+    EXPECT_TRUE(base.recruits.empty());
+}
+
+TEST(AiSystem, TheAiRecruitsNoMoreThanItsArmySize) {
+    // Given: a full army, all armed, and weapons to spare
+    BarracksBase base(5, world::AiArmySize, true);
+
+    // When
+    base.think();
+
+    // Then
+    EXPECT_TRUE(base.recruits.empty());
 }

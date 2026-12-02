@@ -10,6 +10,8 @@
 #include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/hauler.hpp"
+#include "scene/world/core/components/military.hpp"
+#include "scene/world/core/events/military_events.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/systems/production_system.hpp"
 #include "scene/world/core/components/power.hpp"
@@ -228,6 +230,7 @@ void AiSystem::think(FactionId faction) {
     haul(faction, true, workforce);
     rebalance(faction, workforce);
     build(faction, headquarters);
+    recruit(faction);
 }
 
 void AiSystem::staff(FactionId faction, Workforce& workforce) {
@@ -286,6 +289,33 @@ void AiSystem::rebalance(FactionId faction, Workforce& workforce) {
         bus_.publish(WorkerAssignmentRequested{workplace.id, -workplace.assigned});
         wanted -= workplace.assigned;
     }
+}
+
+void AiSystem::recruit(FactionId faction) {
+    int soldiers = 0;
+    int unarmed = 0;
+    registry_.each<Soldier>([&](core::EntityId id, Soldier&) {
+        if (owner_of(registry_, id) != faction) {
+            return;
+        }
+        ++soldiers;
+        const auto* carried = registry_.get<SolidInventory>(id);
+        unarmed += carried == nullptr || carried->count(items::Weapon) == 0 ? 1 : 0;
+    });
+    if (soldiers >= AiArmySize) {
+        return;
+    }
+    // A recruit comes out empty-handed and fetches its weapon from a barracks of its own: only
+    // while one holds a weapon for it beyond those the unarmed soldiers are waiting for.
+    registry_.each<Recruiter, SolidInventory>([&](core::EntityId id, Recruiter&, SolidInventory& stock) {
+        if (soldiers >= AiArmySize || owner_of(registry_, id) != faction ||
+            registry_.has<ConstructionSite>(id) || stock.count(items::Weapon) <= unarmed) {
+            return;
+        }
+        bus_.publish(SoldierRecruitRequested{id});
+        ++soldiers;
+        ++unarmed;
+    });
 }
 
 HaulMode ai_haul_mode(const core::Registry& registry, core::EntityId destination) {

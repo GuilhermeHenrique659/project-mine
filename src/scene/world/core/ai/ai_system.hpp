@@ -44,6 +44,9 @@ inline constexpr int AiBuildRadius = 24;
 // How many idle workers an AI keeps for construction when it staffs its buildings.
 inline constexpr int AiBuilderReserve = 10;
 
+// How many soldiers an AI keeps at most.
+inline constexpr int AiArmySize = 12;
+
 // How much of an ore an AI's storages may hold before it calls its miners back when other
 // jobs lack workers.
 inline constexpr int AiOreSurplus = 500;
@@ -103,6 +106,9 @@ const std::vector<AiBuildStep>& ai_build_order();
 //   looked for again before AiSiteRetryInterval, and is skipped once the faction has a finished
 //   producer (before that it waits, keeping its ore for the first mine). An AI without a
 //   finished headquarters does nothing.
+// - recruits a soldier at each of its finished barracks that holds more weapons than it has
+//   unarmed soldiers (a recruit fetches its weapon there, see ResupplySystem), while it has
+//   fewer than AiArmySize soldiers (SoldierRecruitRequested).
 // Everything passed must outlive it.
 class AiSystem : public System {
 public:
@@ -125,6 +131,8 @@ private:
     // Factories or routes short of workers with none to spare: calls extra haulers back, then
     // the miners of an ore in surplus, so the next decision can give them out.
     void rebalance(FactionId faction, Workforce& workforce);
+    // One soldier per barracks holding a weapon for it, up to AiArmySize.
+    void recruit(FactionId faction);
     // Haulers for its routes: their minimum, or (extra) as many as their length asks for.
     void haul(FactionId faction, bool extra, Workforce& workforce);
     void build(FactionId faction, core::EntityId headquarters);
