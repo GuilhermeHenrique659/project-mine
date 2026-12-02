@@ -207,3 +207,19 @@ TEST_F(UnitCommand, ReleasingABoxSelectionDoesNotShoot) {
     // Then
     EXPECT_EQ(model.registry().get<::world::Health>(soldier)->current, ::world::MaxHealth);
 }
+
+TEST_F(UnitCommand, ARightClickBeforeTheFirstDrawOrdersNothing) {
+    // Given: a selection, and a UnitCommand never drawn, so it cannot tell which tile is
+    // under the pointer
+    select_soldier();
+    scene::world::UnitCommand undrawn(model, pointer);
+    pointer->at = {soldier_on_screen.x + 200, soldier_on_screen.y};
+    pointer->right_release = true;
+
+    // When
+    undrawn.update();
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    EXPECT_FALSE(model.registry().has<::world::PathFollower>(soldier));
+}

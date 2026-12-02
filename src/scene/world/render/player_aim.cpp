@@ -67,6 +67,10 @@ bool PlayerAim::captures_pointer(ui::Point) const {
 }
 
 void PlayerAim::update() {
+    // Until the first draw records the screen size, the pointer cannot be placed in the world.
+    if (screen_.width <= 0.0f || screen_.height <= 0.0f) {
+        return;
+    }
     const bool trigger = pointer_->down();
     const bool pressed = trigger && !trigger_held_;
     trigger_held_ = trigger;

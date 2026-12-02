@@ -196,3 +196,19 @@ TEST_F(PlayerAim, AimingTheArtilleryDrawsWhereItsShellWouldLand) {
     EXPECT_TRUE(model.aim_preview().empty());
     EXPECT_GT(canvas.triangles.size(), 0u);
 }
+
+TEST_F(PlayerAim, NothingIsAimedOrFiredBeforeTheFirstDrawKnowsTheScreen) {
+    // Given: a PlayerAim never drawn, so it cannot tell which world point is under the pointer
+    scene::world::PlayerAim undrawn(model, pointer);
+    pointer->at = on_screen({2.5f, 2.5f});
+    pointer->right_held = true;
+    pointer->held = true;
+
+    // When
+    undrawn.update();
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    EXPECT_FALSE(model.is_aiming());
+    EXPECT_EQ(rival_health(), ::world::MaxHealth);
+}

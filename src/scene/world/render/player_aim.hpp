@@ -27,7 +27,8 @@ public:
     bool visible() const override;
     bool captures_pointer(ui::Point) const override;
     void update() override;
-    // Draws the aim and records the screen size used to project.
+    // Draws the aim and records the screen size used to project; update() ignores the mouse
+    // until it is known.
     void draw(ui::Canvas& canvas, ui::Size screen) const override;
 
 private:

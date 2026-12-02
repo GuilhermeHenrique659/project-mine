@@ -27,7 +27,8 @@ public:
     // While a box is being dragged, so SiteWork below neither works nor opens a transfer.
     bool captures_pointer(ui::Point) const override;
     void update() override;
-    // Draws the selection box while dragging and records the screen size used to project.
+    // Draws the selection box while dragging and records the screen size used to project;
+    // update() ignores the mouse until it is known.
     void draw(ui::Canvas& canvas, ui::Size screen) const override;
 
 private:
