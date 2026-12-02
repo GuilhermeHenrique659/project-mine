@@ -181,6 +181,8 @@ void RouteTruckSystem::free_driver(core::EntityId driver, core::EntityId storage
         bus_.publish(VehicleExitRequested{driver});
     }
     registry_.remove<BoardOrder>(driver);
+    // Still walking to the truck: stop, or that walk fights the one home.
+    registry_.remove<PathFollower>(driver);
     registry_.remove<TruckDriver>(driver);
     send_worker_home(registry_, driver, storage);
 }
@@ -218,6 +220,11 @@ void RouteTruckSystem::resolve_loaded() {
     }
 }
 
+const Recipe* RouteTruckSystem::recipe_of(core::EntityId building) const {
+    const auto* producer = registry_.get<Producer>(building);
+    return producer == nullptr ? nullptr : &producer->recipe;
+}
+
 int RouteTruckSystem::transfer(core::EntityId truck, const RouteTruck& assignment,
                                 const Route& route) {
     const bool at_storage = assignment.leg == TruckLeg::ToStorage;
@@ -236,7 +243,7 @@ int RouteTruckSystem::transfer(core::EntityId truck, const RouteTruck& assignmen
         }
         return moved_units(
             *carried, receives, sends, [&] { unload_liquid(*carried, *from_here); },
-            [&] { load_liquid(*carried, *from_here, *to_there); });
+            [&] { load_liquid(*carried, *from_here, *to_there, recipe_of(here), recipe_of(there)); });
     }
     auto* carried = registry_.get<SolidInventory>(truck);
     auto* from_here = registry_.get<SolidInventory>(here);
@@ -259,7 +266,14 @@ void RouteTruckSystem::tick(core::EntityId truck, float delta_time) {
         return;
     }
     if (assignment.driver == 0) {
-        staff(truck);
+        // No idle worker last time: wait before scanning the workers again.
+        assignment.retry = std::max(0.0f, assignment.retry - delta_time);
+        if (assignment.retry > 0.0f) {
+            return;
+        }
+        if (!staff(truck)) {
+            assignment.retry = TruckPathRetrySeconds;
+        }
         return;
     }
     const auto* seat = registry_.get<Passenger>(assignment.driver);
@@ -270,6 +284,11 @@ void RouteTruckSystem::tick(core::EntityId truck, float delta_time) {
         return;
     }
     if (!seated) {
+        // The boarding failed (seats taken) or was dropped: hire someone else.
+        if (!assignment.boarded && !registry_.has<BoardOrder>(assignment.driver)) {
+            free_driver(assignment.driver, assignment.route.from);
+            assignment.driver = 0;
+        }
         return;
     }
     assignment.boarded = true;

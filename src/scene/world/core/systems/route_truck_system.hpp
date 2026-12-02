@@ -5,6 +5,7 @@
 
 #include "core/registry.hpp"
 #include "event/event_bus.hpp"
+#include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/route_truck.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
 #include "scene/world/core/system.hpp"
@@ -57,6 +58,8 @@ private:
     // Frees the worker from driving: out of the truck, idle, walking home.
     void free_driver(core::EntityId driver, core::EntityId storage);
     void tick(core::EntityId truck, float delta_time);
+    // The recipe a route end makes, or null (a storage).
+    const Recipe* recipe_of(core::EntityId building) const;
     // Moves the goods at once; returns the units moved (unloaded and loaded).
     int transfer(core::EntityId truck, const RouteTruck& assignment, const Route& route);
 

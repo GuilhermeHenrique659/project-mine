@@ -62,10 +62,21 @@ void load(SolidInventory& carrier, SolidInventory& source, const SolidInventory&
 }
 
 void load_all(SolidInventory& carrier, SolidInventory& source, const SolidInventory& destination) {
-    for (std::size_t i = 0; i < source.slots().size(); ++i) {
-        if (loadable(source, i, destination)) {
-            take_slot(carrier, source, i);
+    // What is already loaded counts against the destination's room.
+    SolidInventory room = destination;
+    for (const auto& slot : carrier.slots()) {
+        if (slot) {
+            room.add(slot->item, slot->count);
         }
+    }
+    for (std::size_t i = 0; i < source.slots().size(); ++i) {
+        if (!loadable(source, i, room)) {
+            continue;
+        }
+        const ItemStack stack = *source.slots()[i];
+        const int fits = stack.count - room.add(stack.item, stack.count);
+        const int taken = fits - carrier.add(stack.item, fits);
+        source.remove(stack.item, taken);
     }
 }
 
@@ -80,18 +91,45 @@ void unload(SolidInventory& carrier, SolidInventory& destination) {
     }
 }
 
+namespace {
+
+bool made_by(const Recipe* recipe, ItemType type) {
+    if (recipe == nullptr) {
+        return false;
+    }
+    if (recipe->output && recipe->output->type == type) {
+        return true;
+    }
+    return std::ranges::any_of(recipe->byproducts,
+                               [&](const ItemStack& made) { return made.item.type == type; });
+}
+
+bool used_by(const Recipe& recipe, ItemType type) {
+    return std::ranges::any_of(recipe.inputs,
+                               [&](const ItemStack& input) { return input.item.type == type; });
+}
+
+} // namespace
+
 void load_liquid(LiquidInventory& carrier, LiquidInventory& source,
-                 const LiquidInventory& destination) {
+                 const LiquidInventory& destination, const Recipe* source_recipe,
+                 const Recipe* destination_recipe) {
     for (const Tank& tank : source.tanks()) {
-        if (!tank.liquid || tank.filter || tank.amount == 0) {
+        if (!tank.liquid || tank.amount == 0) {
             continue;
         }
         const Item liquid = *tank.liquid;
-        LiquidInventory probe = destination;
-        if (probe.add(liquid, 1) != 0) {
+        // Filtered tanks hold the source's inputs, which stay, or its outputs, which go.
+        if (tank.filter && !made_by(source_recipe, liquid.type)) {
             continue;
         }
-        const int moved = tank.amount - carrier.add(liquid, tank.amount);
+        // A producer takes only its inputs; a storage takes anything.
+        if (destination_recipe != nullptr && !used_by(*destination_recipe, liquid.type)) {
+            continue;
+        }
+        LiquidInventory room = destination;
+        const int fits = tank.amount - room.add(liquid, tank.amount);
+        const int moved = fits - carrier.add(liquid, fits);
         if (moved == 0) {
             continue;
         }

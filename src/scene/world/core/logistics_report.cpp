@@ -36,12 +36,14 @@ std::vector<LogisticEntry> logistics_report(const core::Registry& registry,
             entry.to_type = to->type;
         }
         // The registry is const here, so walk the entities instead of each<Hauler>().
+        // A hauler's mode wins over a truck's, whichever entity comes first.
+        std::optional<HaulMode> truck_mode;
         for (const core::Entity& entity : registry.entities()) {
             const RouteTruck* truck = registry.get<RouteTruck>(entity.id);
             if (truck != nullptr && truck->route == route.key) {
                 ++entry.trucks;
-                if (!entry.mode) {
-                    entry.mode = truck->mode;
+                if (!truck_mode) {
+                    truck_mode = truck->mode;
                 }
             }
             const Hauler* hauler = registry.get<Hauler>(entity.id);
@@ -52,6 +54,9 @@ std::vector<LogisticEntry> logistics_report(const core::Registry& registry,
             if (!entry.mode) {
                 entry.mode = hauler->mode;
             }
+        }
+        if (!entry.mode) {
+            entry.mode = truck_mode;
         }
         entries.push_back(entry);
     }

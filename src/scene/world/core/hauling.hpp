@@ -2,6 +2,7 @@
 
 #include "core/entity.hpp"
 #include "core/registry.hpp"
+#include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/route_follower.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
@@ -24,17 +25,21 @@ bool wants(const SolidInventory& destination, Item item);
 void load(SolidInventory& carrier, SolidInventory& source, const SolidInventory& destination);
 
 // Like load(), but takes every such item (of every general slot) while the carrier has
-// room, empty or not: a truck's full load.
+// room, empty or not, and no more than `destination` has room for: a truck's full load.
 void load_all(SolidInventory& carrier, SolidInventory& source, const SolidInventory& destination);
 
 // Moves everything the carrier holds into `destination`, as much as fits.
 void unload(SolidInventory& carrier, SolidInventory& destination);
 
-// Liquid counterparts: load_liquid() moves one liquid held in a general (unfiltered) tank of
-// `source` that `destination` accepts, as much as fits (a carrier holds one liquid at a time);
-// unload_liquid() moves every liquid the carrier holds into `destination`, as much as fits.
+// Liquid counterparts: load_liquid() moves one liquid of `source` that `destination` wants,
+// as much as fits in both (a carrier holds one liquid at a time). It takes from general tanks
+// and from filtered tanks of what `source_recipe` makes (a refinery's fuel), never from the
+// tanks of its inputs. With a `destination_recipe` the destination wants only that recipe's
+// inputs; without one (a storage) it wants anything. unload_liquid() moves every liquid the
+// carrier holds into `destination`, as much as fits.
 void load_liquid(LiquidInventory& carrier, LiquidInventory& source,
-                 const LiquidInventory& destination);
+                 const LiquidInventory& destination, const Recipe* source_recipe = nullptr,
+                 const Recipe* destination_recipe = nullptr);
 void unload_liquid(LiquidInventory& carrier, LiquidInventory& destination);
 
 // Takes the worker off its logistic job: idle, walking back to its faction's headquarters
