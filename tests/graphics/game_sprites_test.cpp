@@ -33,11 +33,11 @@ SpriteDefinition character() {
              SpriteClip{"run", 1, 6, 16.0f, true}}};
 }
 
-// The character sheet with a 6-frame roll after the walk cycle, played once at 24 fps.
-SpriteDefinition rolling_character() {
+// The character sheet with a 6-frame roll after the walk cycle, played once at `fps`.
+SpriteDefinition rolling_character(float fps = 24.0f) {
     SpriteDefinition definition = character();
     definition.columns = 13;
-    definition.clips.push_back(SpriteClip{"dodge", 7, 6, 24.0f, false});
+    definition.clips.push_back(SpriteClip{"dodge", 7, 6, fps, false});
     return definition;
 }
 
@@ -138,20 +138,41 @@ TEST(GameSprites, ACharacterSheetWithoutARunClipWalksWhenRunning) {
     EXPECT_EQ(cell_of(*running).first, 1 + 2);
 }
 
-TEST(GameSprites, ADodgeRollsInTheRowOfItsDirectionAndHoldsItsLastFrame) {
+TEST(GameSprites, ADodgeRollsInTheRowOfItsDirectionAndEndsOnItsLastFrame) {
     // Given
     SpriteLibrary library;
     library.add(graphics::CharacterSpriteName, rolling_character(), graphics::TextureId{});
     const GameSprites sprites(std::move(library));
 
-    // When: 0.1 s into the roll is frame 2; long after it, past its last frame
-    const auto rolling = sprites.dodge(Direction::East, 0.1f);
-    const auto finished = sprites.dodge(Direction::East, 5.0f);
+    // When: 40% through the dash, then at its end
+    const auto rolling = sprites.dodge(Direction::East, 0.4f);
+    const auto finished = sprites.dodge(Direction::East, 1.0f);
 
-    // Then: row 2 (east), the roll starts at column 7
+    // Then: row 2 (east), the roll starts at column 7: frame 2 of 6, then the last one
     ASSERT_TRUE(rolling && finished);
     EXPECT_EQ(cell_of(*rolling), std::make_pair(7 + 2, 2));
     EXPECT_EQ(cell_of(*finished).first, 7 + 5);
+}
+
+TEST(GameSprites, TheRollSpansTheWholeDashWhateverTheRateOfItsClip) {
+    // Given: the same 6 frames at 24 fps and at 12 fps
+    SpriteLibrary fast_library;
+    fast_library.add(graphics::CharacterSpriteName, rolling_character(24.0f),
+                     graphics::TextureId{});
+    SpriteLibrary slow_library;
+    slow_library.add(graphics::CharacterSpriteName, rolling_character(12.0f),
+                     graphics::TextureId{});
+    const GameSprites fast(std::move(fast_library));
+    const GameSprites slow(std::move(slow_library));
+
+    // When: halfway through the dash
+    const auto fast_frame = fast.dodge(Direction::East, 0.5f);
+    const auto slow_frame = slow.dodge(Direction::East, 0.5f);
+
+    // Then: both are halfway through the roll
+    ASSERT_TRUE(fast_frame && slow_frame);
+    EXPECT_EQ(cell_of(*fast_frame).first, 7 + 3);
+    EXPECT_EQ(cell_of(*slow_frame).first, 7 + 3);
 }
 
 TEST(GameSprites, ACharacterSheetWithoutADodgeClipHasNoDodgeFrame) {
@@ -160,8 +181,11 @@ TEST(GameSprites, ACharacterSheetWithoutADodgeClipHasNoDodgeFrame) {
     library.add(graphics::CharacterSpriteName, character(), graphics::TextureId{});
     const GameSprites sprites(std::move(library));
 
-    // When / Then
-    EXPECT_FALSE(sprites.dodge(Direction::East, 0.1f));
+    // When
+    const auto frame = sprites.dodge(Direction::East, 0.4f);
+
+    // Then
+    EXPECT_FALSE(frame);
 }
 
 TEST(GameSprites, WithoutACharacterSpriteTheCharacterHasNone) {

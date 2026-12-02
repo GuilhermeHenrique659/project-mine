@@ -73,7 +73,7 @@ public:
 };
 
 // A character: the frame of its facing and state, labelled with its state ("Player (Moving)").
-// While it dodges it rolls along its dash instead, from the start of the dash.
+// While it dodges it rolls along its dash instead, the roll spanning the whole dash.
 class CharacterStyle : public EntityStyle {
 public:
     bool applies_to(const core::Registry& registry, core::EntityId id) const override {
@@ -103,7 +103,7 @@ public:
         }
         return context.sprites.dodge(
             graphics::compass_direction(::world::facing_of(dodger->direction)),
-            ::world::DodgeDuration - dodger->time_left);
+            1.0f - dodger->time_left / ::world::DodgeDuration);
     }
 
     // A passenger is inside its vehicle.

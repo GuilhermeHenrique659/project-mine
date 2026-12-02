@@ -22,7 +22,8 @@ ANCHOR = (16, 44)        # the feet on the ground point
 DIRECTIONS = 8
 WALK_FRAMES = 6
 WALK_FPS, RUN_FPS = 10, 16
-# The roll lasts the dodge (world::DodgeDuration, 0.25 s): DODGE_FRAMES / DODGE_FPS.
+# The roll: the game stretches it over the whole dash (GameSprites::dodge), so the rate
+# only matters as a ratio; 6 frames at 24 fps match world::DodgeDuration (0.25 s).
 DODGE_FRAMES, DODGE_FPS = 6, 24
 ROLL_CENTRE = 8.0        # height of the tucked body's centre, which it turns around
 COLUMNS = 1 + WALK_FRAMES + DODGE_FRAMES

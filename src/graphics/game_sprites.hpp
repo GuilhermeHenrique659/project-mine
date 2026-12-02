@@ -52,9 +52,10 @@ public:
     // None without a character sprite (it keeps its box).
     std::optional<SpriteFrame> character(Direction facing,
                                          ::world::CharacterState state, float seconds) const;
-    // The dodge roll, `seconds` after the dash began, in the row of the dash direction;
-    // none when the character sheet has no "dodge" clip (it keeps its usual frame).
-    std::optional<SpriteFrame> dodge(Direction direction, float seconds) const;
+    // The dodge roll `progress` of the way through the dash (0 = it starts, 1 = it ends),
+    // in the row of the dash direction: the whole clip spans the dash, whatever its rate.
+    // None when the character sheet has no "dodge" clip (it keeps its usual frame).
+    std::optional<SpriteFrame> dodge(Direction direction, float progress) const;
 
     // The vehicle sheet `sprite` (vehicle_sprite_name), none without one (it keeps its
     // box). Moving or running = "drive". `facing_degrees` is the model's angle

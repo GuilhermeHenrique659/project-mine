@@ -122,11 +122,12 @@ std::optional<SpriteFrame> GameSprites::character(Direction facing,
     return library_.frame(*clip, static_cast<int>(facing), seconds);
 }
 
-std::optional<SpriteFrame> GameSprites::dodge(Direction direction, float seconds) const {
+std::optional<SpriteFrame> GameSprites::dodge(Direction direction, float progress) const {
     if (!dodge_) {
         return std::nullopt;
     }
-    return library_.frame(*dodge_, static_cast<int>(direction), seconds);
+    return library_.frame(*dodge_, static_cast<int>(direction),
+                          progress * library_.clip_seconds(*dodge_));
 }
 
 GameSprites::FacingSheet GameSprites::facing_sheet(const std::string& name) const {

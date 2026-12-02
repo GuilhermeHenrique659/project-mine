@@ -80,6 +80,16 @@ SpriteFrame SpriteLibrary::frame(ClipHandle handle, int row, float seconds) cons
     return {entry.texture, source, {width, height}, definition.anchor};
 }
 
+float SpriteLibrary::clip_seconds(ClipHandle handle) const {
+    const SpriteDefinition& definition = sprites_[static_cast<std::size_t>(handle.sprite)].definition;
+    const SpriteClip& clip =
+        handle.clip < definition.clips.size() ? definition.clips[handle.clip] : StillClip;
+    if (clip.frames_per_second <= 0.0f) {
+        return 0.0f;
+    }
+    return static_cast<float>(clip.count) / clip.frames_per_second;
+}
+
 SpriteLibrary load_sprite_library(TextureManager& textures, const std::filesystem::path& root) {
     SpriteLibrary library;
     std::error_code error;
