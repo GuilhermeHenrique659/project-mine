@@ -5,6 +5,7 @@
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/production_methods.hpp"
+#include "scene/world/core/systems/resupply_system.hpp"
 #include "ui/grid.hpp"
 #include "scene/world/render/building_details.hpp"
 #include "scene/world/render/entity_name.hpp"
@@ -36,9 +37,12 @@ BuildingPanel::BuildingPanel(WorldModel& model, std::shared_ptr<const input::Poi
       pointer_(std::move(pointer)),
       player_grid_(std::make_unique<InventoryGrid>(model.registry(), model.player_id())),
       close_button_(std::make_unique<ui::Button>("X", ui::theme::close_button_style(), true)),
-      recruit_button_(std::make_unique<ui::Button>("Recruit", ui::theme::button_style(), true)) {
+      recruit_button_(std::make_unique<ui::Button>("Recruit", ui::theme::button_style(), true)),
+      resupply_button_(std::make_unique<ui::Button>("Resupply", ui::theme::button_style(), true)) {
     close_button_->set_on_click([&model] { model.close_transfer(); });
     recruit_button_->set_on_click([&model] { model.request_recruit(model.transfer_target()); });
+    resupply_button_->set_on_click(
+        [&model] { model.request_vehicle_resupply(model.transfer_target()); });
     player_grid_->set_on_slot_click([this](std::size_t slot) {
         move_stack(model_.player_id(), model_.transfer_target(), slot);
     });
@@ -46,6 +50,14 @@ BuildingPanel::BuildingPanel(WorldModel& model, std::shared_ptr<const input::Poi
 
 bool BuildingPanel::recruit_visible() const {
     return model_.registry().has<::world::Recruiter>(model_.transfer_target());
+}
+
+bool BuildingPanel::resupply_visible() const {
+    return ::world::can_resupply_vehicle(model_.registry(), model_.transfer_target());
+}
+
+ui::Rect BuildingPanel::resupply_bounds() const {
+    return resupply_visible() ? resupply_button_->bounds() : ui::Rect{};
 }
 
 std::size_t BuildingPanel::method_count() const {
@@ -132,6 +144,7 @@ void BuildingPanel::sync_tree() const {
     const auto* inventory = model_.registry().get<::world::SolidInventory>(target);
     building_view_->set_visible(inventory != nullptr && inventory->capacity() > 0);
     recruit_row_->set_visible(recruit_visible());
+    resupply_row_->set_visible(resupply_visible());
     methods_section_->set_visible(methods > 0);
     sync_methods();
 }
@@ -211,6 +224,9 @@ std::unique_ptr<ui::Box> BuildingPanel::build_tree(std::size_t detail_lines,
     auto recruit_row = ui::row().child_ref(*recruit_button_).build();
     recruit_row_ = recruit_row.get();
 
+    auto resupply_row = ui::row().child_ref(*resupply_button_).build();
+    resupply_row_ = resupply_row.get();
+
     return ui::column()
         .padding(Padding)
         .gap(SectionGap)
@@ -236,6 +252,7 @@ std::unique_ptr<ui::Box> BuildingPanel::build_tree(std::size_t detail_lines,
                    .build())
         .child(std::move(methods_section))
         .child(std::move(recruit_row))
+        .child(std::move(resupply_row))
         .build();
 }
 

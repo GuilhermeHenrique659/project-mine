@@ -289,6 +289,10 @@ void WorldModel::request_recruit(core::EntityId building) {
     enqueue(::world::SoldierRecruitRequested{building});
 }
 
+void WorldModel::request_vehicle_resupply(core::EntityId vehicle) {
+    enqueue(::world::VehicleResupplyRequested{vehicle});
+}
+
 void WorldModel::request_production_method(core::EntityId building, std::size_t method) {
     enqueue(::world::ProductionMethodRequested{building, method});
 }

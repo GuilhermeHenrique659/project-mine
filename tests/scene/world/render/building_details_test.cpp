@@ -5,6 +5,7 @@
 
 #include "core/registry.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/fuel_tank.hpp"
 #include "scene/world/core/components/power.hpp"
 #include "scene/world/core/entities/building.hpp"
 #include "scene/world/render/building_details.hpp"
@@ -86,4 +87,18 @@ TEST(BuildingDetails, ABuildingWithoutStatusOrPowerHasNoDetails) {
 
     // Then
     EXPECT_TRUE(lines.empty());
+}
+
+TEST(BuildingDetails, AVehicleShowsItsFuel) {
+    // Given: a tank of 300 with 120 burned
+    core::Registry registry;
+    const core::EntityId tank = registry.create("Tank");
+    registry.add(tank, world::FuelTank{300, 0.5f});
+    registry.get<world::FuelTank>(tank)->tank.remove(world::items::Diesel, 120);
+
+    // When
+    const Lines lines = scene::world::building_details(registry, tank);
+
+    // Then
+    EXPECT_EQ(lines, (Lines{"Fuel: 180 / 300"}));
 }

@@ -10,7 +10,8 @@ namespace world {
 // Moves every vehicle with a Drive by its strategy's velocity() (stepped before by the
 // VehicleDriveSystem); its Mover direction is ignored. With a terrain it collides like the
 // player (water and buildings, sliding along them, see slide()), and a step blocked to
-// less than half tells the strategy (on_blocked()), which reacts its own way.
+// less than half tells the strategy (on_blocked()), which reacts its own way. It also burns
+// the vehicle's FuelTank by the distance really moved (burn_fuel()).
 // The registry and the terrain must outlive the system.
 class VehicleMoveSystem : public System {
 public:

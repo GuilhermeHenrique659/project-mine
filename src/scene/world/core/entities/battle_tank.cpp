@@ -14,7 +14,7 @@ core::EntityId spawn_battle_tank(core::Registry& registry, std::string label, Wo
     const core::EntityId id =
         spawn_vehicle(registry, std::move(label), position,
                       {BattleTankSeats, BattleTankSpeed, BattleTankHealth, BattleTankInventorySlots,
-                       BattleTankArchetype});
+                       BattleTankArchetype, BattleTankFuelCapacity, BattleTankFuelPerTile});
     registry.add(id, Drive{std::make_unique<TrackedDrive>(BattleTankDrive)});
     registry.add(id, Shooter{});
     registry.add(id, MountedWeapon{TankCannon});

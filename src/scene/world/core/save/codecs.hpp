@@ -85,6 +85,15 @@ public:
     void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;
 };
 
+// "fuel.amount": the Diesel left in a vehicle's FuelTank (capped by the tank's capacity). The
+// capacity and burn rate come from the vehicle's spec, and the part of a unit already
+// burned is not saved. Without it the tank stays full.
+class FuelCodec : public ComponentCodec {
+public:
+    void write(const core::Registry& registry, core::EntityId id, Fields& fields) const override;
+    void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;
+};
+
 // "worker.state" ("Idle" / "Working") and, by building tile, "worker.workplace.x/y",
 // "worker.site.x/y" and "worker.route.x/y" + "worker.route.forward" ("1" / "0") for the
 // route being walked. On read the tiles become a PendingWorkerLinks the WorkerSystem

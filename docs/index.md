@@ -5,12 +5,14 @@ Reference material for project-mine. The rules every change must follow (build, 
 | Page | Contents |
 |---|---|
 | [gameplay.md](gameplay.md) | What the game does today, from the player's point of view |
+| [gameplay-military.md](gameplay-military.md) | Vehicles (driving, wheeled kinds, fuel, resupply) and commanding units |
 | [architecture.md](architecture.md) | Module map, how the layers communicate, adding a screen |
 | [world-scene.md](world-scene.md) | `scene/world/`: `WorldModel`, `WorldView` and the renderers |
 | [world-logic.md](world-logic.md) | `scene/world/core/` (`world::`): hub page linking the topic pages below |
 | [world-factions-ai.md](world-factions-ai.md) | Factions and the AI bases |
 | [world-systems.md](world-systems.md) | The systems and what each does on a tick |
 | [world-entities.md](world-entities.md) | Entity archetypes and their spawn functions |
+| [world-unit-orders.md](world-unit-orders.md) | Unit selection, move orders, paths, resupply (soldiers and vehicles) |
 | [world-construction.md](world-construction.md) | Building catalog, build rules, building numbers |
 | [world-components.md](world-components.md) | Components, occupancy, items, events, saving entities |
 | [world-map.md](world-map.md) | Terrain, pathfinding and routes, isometric math |

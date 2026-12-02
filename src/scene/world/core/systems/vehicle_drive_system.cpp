@@ -3,6 +3,7 @@
 #include "scene/world/core/components/character.hpp"
 #include "scene/world/core/components/drive.hpp"
 #include "scene/world/core/components/facing.hpp"
+#include "scene/world/core/components/fuel_tank.hpp"
 #include "scene/world/core/components/mover.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
 
@@ -15,7 +16,10 @@ void VehicleDriveSystem::update(float delta_time) {
         }
         VehicleDrive& vehicle = *drive.strategy;
         DriveControl control;
-        if (carries_player(registry_, id)) {
+        const FuelTank* fuel = registry_.get<FuelTank>(id);
+        if (fuel != nullptr && fuel->empty()) {
+            // No fuel, no throttle and no steering: it coasts to a stop (the turret still works).
+        } else if (carries_player(registry_, id)) {
             if (const DriveControl* player = registry_.get<DriveControl>(id)) {
                 control = *player;
             }

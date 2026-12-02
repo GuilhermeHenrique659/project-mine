@@ -21,6 +21,9 @@ inline constexpr float MobileArtillerySpeed = 9.0f;
 inline constexpr WheeledDriveSpec MobileArtilleryDrive{MobileArtillerySpeed, 4.0f, 3.0f, 8.0f,
                                                        1.4f, 0.52f, 2.0f, 15.0f};
 inline constexpr int MobileArtilleryHealth = 250;
+// Its fuel tank: Diesel it holds and burns per tile driven.
+inline constexpr int MobileArtilleryFuelCapacity = 300;
+inline constexpr float MobileArtilleryFuelPerTile = 0.5f;
 inline constexpr std::size_t MobileArtilleryInventorySlots = 10;
 // Its gun: 20 tiles but nothing within 6, 60 damage to everything within 2 tiles of the
 // target, one shell every 6 s, semi-automatic, 50%, fired only while standing still.

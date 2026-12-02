@@ -2,6 +2,7 @@
 
 #include "core/registry.hpp"
 #include "scene/world/core/components/combat.hpp"
+#include "scene/world/core/components/fuel_tank.hpp"
 #include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/mover.hpp"
@@ -9,6 +10,8 @@
 #include "scene/world/core/components/selected.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/entities/battle_tank.hpp"
+#include "scene/world/core/entities/cargo_truck.hpp"
+#include "scene/world/core/entities/mobile_artillery.hpp"
 #include "scene/world/core/entities/liquid_cargo_truck.hpp"
 #include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
@@ -194,4 +197,39 @@ TEST(Vehicle, ALiquidCargoTruckCarriesLiquidsButNoSolidCargo) {
     // Then
     EXPECT_EQ(diesel_left, 0);
     EXPECT_EQ(steel_left, 1);
+}
+
+TEST(VehicleFuel, EveryKindOfVehicleSpawnsWithAFullTank) {
+    // Given
+    core::Registry registry;
+
+    // When
+    const core::EntityId ids[] = {
+        world::spawn_battle_tank(registry, "Tank", {1.5f, 1.5f}),
+        world::spawn_mobile_artillery(registry, "Gun", {2.5f, 1.5f}),
+        world::spawn_cargo_truck(registry, "Cargo", {3.5f, 1.5f}),
+        world::spawn_liquid_cargo_truck(registry, "Tanker", {4.5f, 1.5f})};
+
+    // Then
+    for (const core::EntityId id : ids) {
+        const auto* fuel = registry.get<world::FuelTank>(id);
+        ASSERT_NE(fuel, nullptr);
+        EXPECT_GT(fuel->capacity(), 0);
+        EXPECT_EQ(fuel->amount(), fuel->capacity());
+        EXPECT_GT(fuel->per_tile, 0.0f);
+    }
+}
+
+TEST(VehicleFuel, ALiquidTruckKeepsItsFuelApartFromItsCargo) {
+    // Given
+    core::Registry registry;
+    const core::EntityId truck = world::spawn_liquid_cargo_truck(registry, "Tanker", {1.5f, 1.5f});
+
+    // When
+    const auto* cargo = registry.get<world::LiquidInventory>(truck);
+
+    // Then: the cargo tank is empty although the fuel tank is full
+    ASSERT_NE(cargo, nullptr);
+    EXPECT_TRUE(cargo->is_empty());
+    EXPECT_FALSE(registry.get<world::FuelTank>(truck)->empty());
 }

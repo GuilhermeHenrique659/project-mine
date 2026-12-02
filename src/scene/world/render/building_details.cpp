@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/fuel_tank.hpp"
 #include "scene/world/core/components/power.hpp"
 #include "text/parse.hpp"
 
@@ -50,6 +51,9 @@ std::vector<std::string> building_details(const core::Registry& registry, core::
                             text::format(generator->spec.power_kw) + " kW (" +
                             text::format(percent) + "% efficiency)");
         }
+    }
+    if (const auto* fuel = registry.get<::world::FuelTank>(id)) {
+        lines.push_back("Fuel: " + text::format(fuel->amount()) + " / " + text::format(fuel->capacity()));
     }
     return lines;
 }

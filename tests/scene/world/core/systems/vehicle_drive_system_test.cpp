@@ -4,6 +4,7 @@
 #include "scene/world/core/components/character.hpp"
 #include "scene/world/core/components/drive.hpp"
 #include "scene/world/core/components/facing.hpp"
+#include "scene/world/core/components/fuel_tank.hpp"
 #include "scene/world/core/components/mover.hpp"
 #include "scene/world/core/components/player_controlled.hpp"
 #include "scene/world/core/components/vehicle.hpp"
@@ -121,4 +122,52 @@ TEST(VehicleDriveSystem, AVehicleOnTheMoveIsMovingAndIdleOnceStopped) {
     // Then: its sheet plays "drive" while it rolls, "idle" once parked
     EXPECT_EQ(rolling, world::CharacterState::Moving);
     EXPECT_EQ(registry.get<world::Character>(tank)->state, world::CharacterState::Idle);
+}
+
+TEST(VehicleDriveSystemFuel, AnEmptyTankGivesNoControlToAPlayerOrAUnitDriver) {
+    // Given: a crewed vehicle with an empty tank, the player pushing full ahead
+    core::Registry registry;
+    world::VehicleDriveSystem system(registry);
+    const core::EntityId tank = spawn_vehicle(registry);
+    FakeDrive& drive = add_fake_drive(registry, tank);
+    registry.add(tank, world::FuelTank{100, 0.5f});
+    registry.get<world::FuelTank>(tank)->tank.remove(world::items::Diesel, 100);
+    registry.get<world::DriveControl>(tank)->throttle = 1.0f;
+    registry.get<world::DriveControl>(tank)->steer = 1.0f;
+    const core::EntityId driver = seat(registry, tank, true);
+
+    // When: the player drives, then a unit does
+    system.update(0.25f);
+    registry.remove<world::PlayerControlled>(driver);
+    system.update(0.25f);
+
+    // Then
+    ASSERT_EQ(drive.steps.size(), 2u);
+    for (const world::DriveControl& step : drive.steps) {
+        EXPECT_FLOAT_EQ(step.throttle, 0.0f);
+        EXPECT_FLOAT_EQ(step.steer, 0.0f);
+    }
+}
+
+TEST(VehicleDriveSystemFuel, TheVehicleDrivesAgainAsSoonAsItHasFuel) {
+    // Given: an empty tank
+    core::Registry registry;
+    world::VehicleDriveSystem system(registry);
+    const core::EntityId tank = spawn_vehicle(registry);
+    FakeDrive& drive = add_fake_drive(registry, tank);
+    registry.add(tank, world::FuelTank{100, 0.5f});
+    auto& fuel = *registry.get<world::FuelTank>(tank);
+    fuel.tank.remove(world::items::Diesel, 100);
+    registry.get<world::DriveControl>(tank)->throttle = 1.0f;
+    seat(registry, tank, true);
+    system.update(0.25f);
+
+    // When
+    fuel.tank.add(world::items::Diesel, 5);
+    system.update(0.25f);
+
+    // Then
+    ASSERT_EQ(drive.steps.size(), 2u);
+    EXPECT_FLOAT_EQ(drive.steps[0].throttle, 0.0f);
+    EXPECT_FLOAT_EQ(drive.steps[1].throttle, 1.0f);
 }
