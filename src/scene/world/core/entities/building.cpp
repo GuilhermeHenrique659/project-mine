@@ -1,8 +1,10 @@
 #include "scene/world/core/entities/building.hpp"
 
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/occupancy.hpp"
+#include "scene/world/core/site_health.hpp"
 
 namespace world {
 
@@ -25,6 +27,9 @@ void make_building(core::Registry& registry, core::EntityId id, const Constructi
         return;
     }
     registry.add(id, ConstructionSite{0.0f, construction.effort});
+    if (auto* health = registry.get<Health>(id)) {
+        health->current = site_start_health(health->max);
+    }
 }
 
 } // namespace world

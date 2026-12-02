@@ -9,6 +9,7 @@
 #include "core/registry.hpp"
 #include "graphics/game_sprites.hpp"
 #include "graphics/texture_manager.hpp"
+#include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/dodge.hpp"
 #include "scene/world/core/components/facing.hpp"
 #include "scene/world/core/camera.hpp"
@@ -513,4 +514,63 @@ TEST(EntityRenderer, LabelsShowWhichFactionOwnsWhatSeenFromTheViewer) {
     EXPECT_NE(colors["Red"], ui::theme::Muted);
     EXPECT_NE(colors["Blue"], ui::theme::Muted);
     EXPECT_NE(colors["Red"], colors["Blue"]);
+}
+
+TEST(EntityRenderer, ADamagedUnitShowsAHealthBarFilledByItsHealthShare) {
+    // Given
+    core::Registry registry;
+    const core::EntityId id = world::spawn_character(registry, "Player", {0.0f, 0.0f});
+    registry.get<world::Health>(id)->current = world::MaxHealth / 4;
+    const world::Camera camera;
+    const scene::world::EntityRenderer renderer(registry, camera);
+    FakeCanvas canvas;
+
+    // When
+    renderer.draw(canvas, Screen);
+
+    // Then: a background and a fill a quarter as wide, above the body
+    ASSERT_EQ(canvas.fills.size(), 2u);
+    const FilledRect& background = canvas.fills[0];
+    const FilledRect& fill = canvas.fills[1];
+    EXPECT_FLOAT_EQ(fill.rect.width, background.rect.width / 4.0f);
+    EXPECT_LT(background.rect.y, top_of(canvas, 0));
+}
+
+TEST(EntityRenderer, AUnitAtFullHealthShowsNoHealthBar) {
+    // Given
+    core::Registry registry;
+    world::spawn_character(registry, "Player", {0.0f, 0.0f});
+    const world::Camera camera;
+    const scene::world::EntityRenderer renderer(registry, camera);
+    FakeCanvas canvas;
+
+    // When
+    renderer.draw(canvas, Screen);
+
+    // Then
+    EXPECT_TRUE(canvas.fills.empty());
+}
+
+TEST(EntityRenderer, TheHealthBarColourTurnsFromGreenToYellowToRedAsHealthFalls) {
+    // Given
+    core::Registry registry;
+    const core::EntityId id = world::spawn_character(registry, "Player", {0.0f, 0.0f});
+    const world::Camera camera;
+    const scene::world::EntityRenderer renderer(registry, camera);
+    FakeCanvas green, yellow, red;
+
+    // When
+    registry.get<world::Health>(id)->current = 80;
+    renderer.draw(green, Screen);
+    registry.get<world::Health>(id)->current = 40;
+    renderer.draw(yellow, Screen);
+    registry.get<world::Health>(id)->current = 10;
+    renderer.draw(red, Screen);
+
+    // Then
+    const ui::Color g = green.fills[1].color, y = yellow.fills[1].color, r = red.fills[1].color;
+    EXPECT_GT(g.g, g.r);
+    EXPECT_GT(y.r, 200);
+    EXPECT_GE(y.g, 200);
+    EXPECT_GT(r.r, r.g);
 }

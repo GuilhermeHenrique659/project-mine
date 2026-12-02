@@ -123,7 +123,7 @@ void DevSystem::spawn(const DevSpawnRequested& request) {
 
 void DevSystem::heal(const DevHealRequested& request) {
     if (auto* health = registry_.get<Health>(request.target)) {
-        health->current = MaxHealth;
+        health->current = health->max;
     }
 }
 

@@ -47,6 +47,11 @@ ConstructionBuilder& ConstructionBuilder::needs_ore(ItemCategory category) {
     return *this;
 }
 
+ConstructionBuilder& ConstructionBuilder::health(int hit_points) {
+    health_ = hit_points;
+    return *this;
+}
+
 ConstructionBuilder& ConstructionBuilder::unique() {
     construction_.rules.push_back(std::make_shared<UniqueRule>());
     return *this;
@@ -218,8 +223,10 @@ Construction ConstructionBuilder::build() const {
     if (supplies_) {
         blueprint.with(Supply{});
     }
+    const int hit_points = health_.value_or(DefaultBuildingHealthPerTile * construction.size.width *
+                                            construction.size.height);
+    blueprint.with(Health{hit_points, hit_points});
     if (training_target_) {
-        blueprint.with(Health{});
         blueprint.with(TrainingTarget{});
     }
     if (made) {

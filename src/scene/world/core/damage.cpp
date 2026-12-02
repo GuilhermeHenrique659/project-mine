@@ -18,7 +18,7 @@ void apply_damage(core::Registry& registry, core::EntityId target, int amount) {
         return;
     }
     if (registry.has<TrainingTarget>(target)) {
-        health->current = MaxHealth;
+        health->current = health->max;
         return;
     }
     registry.destroy(target);

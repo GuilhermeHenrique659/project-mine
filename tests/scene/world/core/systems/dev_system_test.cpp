@@ -160,6 +160,20 @@ TEST(DevSystem, HealRestoresFullHealth) {
     EXPECT_EQ(world.registry.get<world::Health>(world.target)->current, world::MaxHealth);
 }
 
+TEST(DevSystem, HealReturnsAVehicleToItsOwnMaximum) {
+    // Given
+    Fixture world;
+    const core::EntityId tank = *world.factory.spawn(world.registry, world::BattleTankArchetype, "Battle Tank");
+    const int max = world.registry.get<world::Health>(tank)->max;
+    world::apply_damage(world.registry, tank, 60);
+
+    // When
+    world.bus.publish(world::DevHealRequested{tank});
+
+    // Then
+    EXPECT_EQ(world.registry.get<world::Health>(tank)->current, max);
+}
+
 TEST(DevSystem, GodModeTargetTakesNoDamage) {
     // Given
     Fixture world;

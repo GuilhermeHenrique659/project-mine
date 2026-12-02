@@ -18,10 +18,12 @@ struct Shooter {
     int experience = 0;
 };
 
-// Hit points of an entity that can be shot; it is destroyed when they reach 0. Not saved
-// (a loaded entity starts at full health).
+// Hit points of an entity that can be shot; it is destroyed when they reach 0. `max` is its
+// own ceiling (a tank has more than a soldier; a building's comes from its catalog entry).
+// Saved as "health.current" (see HealthCodec).
 struct Health {
     int current = MaxHealth;
+    int max = MaxHealth;
 };
 
 // A standing order to shoot `target` whenever the shooter can, kept until the target is
@@ -37,7 +39,7 @@ struct AttackOrder {
 };
 
 // Marks something to practise shooting on (the Training Target building): shots damage its
-// Health as usual, but at 0 it is restored to MaxHealth instead of being destroyed.
+// Health as usual, but at 0 it is restored to its max instead of being destroyed.
 struct TrainingTarget {};
 
 // Takes no damage at all (the developer tools' god mode, see DevGodModeRequested). Not saved.

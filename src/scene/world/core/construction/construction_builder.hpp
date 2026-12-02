@@ -26,9 +26,12 @@ namespace world {
 // slots + one filtered section per solid input or fuel) and/or a LiquidInventory (tank(), plus a
 // filtered tank per liquid input or product), a Producer + BuildingStatus when it
 // produces, Staffing, PowerConsumer, Generator, Housing, Recruiter, Supply and
-// Health + TrainingTarget when given.
+// Health (every building has one; see health()) and TrainingTarget when given.
 class ConstructionBuilder {
 public:
+    // Hit points per tile of its footprint for a building that does not say health().
+    static constexpr int DefaultBuildingHealthPerTile = 150;
+
     // Filtered slots given to each recipe input and fuel unless said otherwise.
     static constexpr std::size_t InputSlots = 5;
 
@@ -45,6 +48,8 @@ public:
     // Stands on an ore whose item is of `category` (see NeedsOreRule).
     ConstructionBuilder& needs_ore(ItemCategory category = ItemCategory::Solid);
     ConstructionBuilder& unique();
+    // Hit points of the finished building; without it, DefaultBuildingHealthPerTile per tile.
+    ConstructionBuilder& health(int hit_points);
 
     // What it consumes and makes. Each input gets its own filtered section of `slots` (a
     // liquid: its own tank of `slots` * max_stack units). The first produces() is the
@@ -79,7 +84,7 @@ public:
     ConstructionBuilder& stores(Item item, std::size_t slots);
     // Soldiers resupply at it (Supply): a filtered section of `slots` for Weapon and one for Ammo.
     ConstructionBuilder& supplies(std::size_t slots = InputSlots);
-    // It can be shot for practice: Health + TrainingTarget, never destroyed.
+    // It can be shot for practice: TrainingTarget, restored to full health instead of destroyed.
     ConstructionBuilder& training_target();
 
     // Power it generates: from nothing, or by burning `fuel` per second.
@@ -100,6 +105,7 @@ private:
     std::optional<Recipe> first_method_recipe_;
     std::vector<ItemType> consumed_;
     std::vector<ProductionMethod> methods_;
+    std::optional<int> health_;
     std::optional<int> workers_;
     std::optional<float> power_kw_;
     std::optional<int> houses_;
