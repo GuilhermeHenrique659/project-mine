@@ -4,6 +4,7 @@
 #include "event/event_bus.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/character.hpp"
+#include "scene/world/core/components/fuel_tank.hpp"
 #include "scene/world/core/components/mover.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/systems/character_move_system.hpp"
@@ -89,4 +90,48 @@ TEST(CharacterMoveSystem, LeavesAVehicleWithADriveToTheVehicleMoveSystem) {
 
     // Then
     EXPECT_FLOAT_EQ(registry.get<world::Position>(id)->point.x, 0.0f);
+}
+
+TEST(VehicleMoveSystemFuel, DrivingBurnsFuelInProportionToTheDistanceTravelled) {
+    // Given: a vehicle burning 0.5 per tile, driving 4 tiles in a second
+    core::Registry registry;
+    world::VehicleMoveSystem system(registry);
+    const core::EntityId id = spawn_vehicle(registry, {0.0f, 0.0f}, {0.0f, 4.0f});
+    registry.add(id, world::FuelTank{300, 0.5f});
+
+    // When
+    system.update(1.0f);
+
+    // Then: 2 diesel burned
+    EXPECT_EQ(registry.get<world::FuelTank>(id)->amount(), 298);
+}
+
+TEST(VehicleMoveSystemFuel, AParkedVehicleBurnsNothing) {
+    // Given
+    core::Registry registry;
+    world::VehicleMoveSystem system(registry);
+    const core::EntityId id = spawn_vehicle(registry, {0.0f, 0.0f}, {0.0f, 0.0f});
+    registry.add(id, world::FuelTank{300, 0.5f});
+
+    // When
+    system.update(10.0f);
+
+    // Then
+    EXPECT_EQ(registry.get<world::FuelTank>(id)->amount(), 300);
+}
+
+TEST(VehicleMoveSystemFuel, ASlowVehicleStillBurnsFuelOverManyTicks) {
+    // Given: 0.01 tiles per tick at 0.5 per tile: 0.005 diesel a tick
+    core::Registry registry;
+    world::VehicleMoveSystem system(registry);
+    const core::EntityId id = spawn_vehicle(registry, {0.0f, 0.0f}, {0.0f, 0.6f});
+    registry.add(id, world::FuelTank{300, 0.5f});
+
+    // When: 300 ticks, 3 tiles in all (1.5 diesel)
+    for (int i = 0; i < 300; ++i) {
+        system.update(1.0f / 60.0f);
+    }
+
+    // Then: one whole unit burned so far, the half stays as the remainder
+    EXPECT_EQ(registry.get<world::FuelTank>(id)->amount(), 299);
 }

@@ -13,7 +13,7 @@ core::EntityId spawn_liquid_cargo_truck(core::Registry& registry, std::string la
     const core::EntityId id =
         spawn_vehicle(registry, std::move(label), position,
                       {LiquidCargoTruckSeats, LiquidCargoTruckSpeed, LiquidCargoTruckHealth, 0,
-                       LiquidCargoTruckArchetype});
+                       LiquidCargoTruckArchetype, LiquidCargoTruckFuelCapacity, LiquidCargoTruckFuelPerTile});
     registry.add(id, LiquidInventory{LiquidCargoTruckCapacity});
     registry.add(id, Drive{std::make_unique<WheeledDrive>(LiquidCargoTruckDrive)});
     return id;

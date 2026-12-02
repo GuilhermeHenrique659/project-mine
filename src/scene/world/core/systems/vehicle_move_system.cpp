@@ -4,12 +4,13 @@
 
 #include "scene/world/core/collision.hpp"
 #include "scene/world/core/components/drive.hpp"
+#include "scene/world/core/components/fuel_tank.hpp"
 #include "scene/world/core/components/position.hpp"
 
 namespace world {
 
 void VehicleMoveSystem::update(float delta_time) {
-    registry_.each<Drive, Position>([&](core::EntityId, Drive& drive, Position& position) {
+    registry_.each<Drive, Position>([&](core::EntityId id, Drive& drive, Position& position) {
         if (!drive.strategy) {
             return;
         }
@@ -25,6 +26,10 @@ void VehicleMoveSystem::update(float delta_time) {
                              : WorldPoint{from.x + step.x, from.y + step.y};
         // Stopped by an obstacle: the drive reacts its own way.
         const float moved = distance(from, position.point);
+        // The fuel burns by the ground actually covered, not the ground asked for.
+        if (FuelTank* fuel = registry_.get<FuelTank>(id)) {
+            burn_fuel(*fuel, moved);
+        }
         if (moved < wanted / 2.0f) {
             drive.strategy->on_blocked();
         }

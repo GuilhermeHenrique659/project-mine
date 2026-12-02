@@ -1,5 +1,7 @@
 #include "scene/world/core/save/codecs.hpp"
 
+#include "scene/world/core/components/fuel_tank.hpp"
+
 #include <algorithm>
 #include <optional>
 #include <array>
@@ -432,6 +434,29 @@ void HealthCodec::read(core::Registry& registry, core::EntityId id, const Fields
     }
     const ConstructionSite* site = registry.get<ConstructionSite>(id);
     health->current = site != nullptr ? site_health_for(*health, *site) : health->max;
+}
+
+void FuelCodec::write(const core::Registry& registry, core::EntityId id, Fields& fields) const {
+    const FuelTank* fuel = registry.get<FuelTank>(id);
+    if (fuel == nullptr) {
+        return;
+    }
+    fields["fuel.amount"] = text::format(fuel->amount());
+}
+
+void FuelCodec::read(core::Registry& registry, core::EntityId id, const Fields& fields) const {
+    FuelTank* fuel = registry.get<FuelTank>(id);
+    const auto saved_text = fields.find("fuel.amount");
+    if (fuel == nullptr || saved_text == fields.end()) {
+        return;
+    }
+    const auto saved = text::parse<int>(saved_text->second);
+    if (!saved) {
+        return;
+    }
+    fuel->tank.remove(items::Diesel, fuel->amount());
+    fuel->tank.add(items::Diesel, std::max(0, *saved));
+    fuel->burned = 0.0f;
 }
 
 void ProductionMethodCodec::write(const core::Registry& registry, core::EntityId id,

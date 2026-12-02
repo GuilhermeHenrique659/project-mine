@@ -21,6 +21,9 @@ inline constexpr float CargoTruckSpeed = 16.0f;
 inline constexpr WheeledDriveSpec CargoTruckDrive{CargoTruckSpeed, 6.0f, 6.0f, 12.0f,
                                                   1.0f, 0.61f, 2.5f, 40.0f};
 inline constexpr int CargoTruckHealth = 200;
+// Its fuel tank: Diesel it holds and burns per tile driven.
+inline constexpr int CargoTruckFuelCapacity = 200;
+inline constexpr float CargoTruckFuelPerTile = 0.2f;
 inline constexpr std::size_t CargoTruckInventorySlots = 30;
 
 // A cargo truck: a vehicle (see spawn_vehicle) of CargoTruckSeats seats and

@@ -14,7 +14,7 @@ core::EntityId spawn_mobile_artillery(core::Registry& registry, std::string labe
     const core::EntityId id = spawn_vehicle(
         registry, std::move(label), position,
         {MobileArtillerySeats, MobileArtillerySpeed, MobileArtilleryHealth, MobileArtilleryInventorySlots,
-         MobileArtilleryArchetype});
+         MobileArtilleryArchetype, MobileArtilleryFuelCapacity, MobileArtilleryFuelPerTile});
     registry.add(id, Drive{std::make_unique<WheeledDrive>(MobileArtilleryDrive)});
     registry.add(id, Shooter{});
     registry.add(id, MountedWeapon{ArtilleryGun});
