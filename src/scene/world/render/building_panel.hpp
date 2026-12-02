@@ -21,7 +21,8 @@ namespace scene::world {
 // Clicking a filled slot moves that whole stack to the other inventory (as much as fits,
 // through WorldModel::request_transfer()); the red X closes it. A building that recruits
 // (a barracks) shows a "Recruit" button under its inventory: one soldier per click
-// (WorldModel::request_recruit()). A building with production methods (the Vehicle
+// (WorldModel::request_recruit()). The vehicle the player sits in, with a supply within reach,
+// shows a "Resupply" button instead (WorldModel::request_vehicle_resupply()). A building with production methods (the Vehicle
 // Factory) shows a "Production" section with one button per method: the selected one
 // highlighted, a method not available yet disabled and marked "(soon)"; clicking another
 // asks for it (WorldModel::request_production_method()). Visible while a transfer
@@ -47,6 +48,11 @@ public:
     ui::Rect recruit_bounds() const;
     // Whether the current building recruits soldiers (the Recruit button is shown).
     bool recruit_visible() const;
+    // Empty while the button is hidden.
+    ui::Rect resupply_bounds() const;
+    // Whether the current target is the vehicle the player sits in with a supply within
+    // reach (::world::can_resupply_vehicle): the Resupply button is shown.
+    bool resupply_visible() const;
     // The current building's production methods (0 = no Production section), the bounds of
     // one's button (empty when out of range) and the button itself (index < method_count()).
     std::size_t method_count() const;
@@ -74,6 +80,7 @@ private:
     std::unique_ptr<InventoryGrid> player_grid_;
     std::unique_ptr<ui::Button> close_button_;
     std::unique_ptr<ui::Button> recruit_button_;
+    std::unique_ptr<ui::Button> resupply_button_;
     // Layout state, recomputed by every layout(); mutable because draw() is const.
     mutable std::unique_ptr<InventoryGrid> building_grid_;
     mutable core::EntityId building_ = 0;
@@ -83,6 +90,7 @@ private:
     mutable std::vector<ui::Label*> detail_labels_;
     mutable ui::Widget* details_ = nullptr;
     mutable ui::Widget* recruit_row_ = nullptr;
+    mutable ui::Widget* resupply_row_ = nullptr;
     mutable ui::Widget* methods_section_ = nullptr;
     mutable std::vector<ui::Button*> method_buttons_;
     // Shows four rows of the building's grid at most (a storage scrolls).

@@ -36,4 +36,11 @@ struct UnitsResupplyRequested {
     core::EntityId supply = 0;
 };
 
+// The player asks to resupply the vehicle they sit in from a supply within reach (the
+// vehicle panel's Resupply button). The ResupplySystem refuels it and tops its Ammo up when
+// can_resupply_vehicle(); otherwise nothing.
+struct VehicleResupplyRequested {
+    core::EntityId vehicle = 0;
+};
+
 } // namespace world

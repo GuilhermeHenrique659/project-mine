@@ -7,6 +7,7 @@
 #include "graphics/texture_manager.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/military.hpp"
+#include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/events/building_events.hpp"
 #include "scene/world/render/building_panel.hpp"
 #include "support/fake_canvas.hpp"
@@ -380,4 +381,82 @@ TEST(BuildingPanelProduction, ClickingAnAvailableMethodRequestsIt) {
 TEST_F(BuildingPanel, AMineHasNoProductionMethods) {
     // Given / When / Then
     EXPECT_EQ(panel.method_count(), 0u);
+}
+
+namespace {
+
+// A finished Storage Outpost holding 50 Ammo beside the starting tank (at tile (1, 0)).
+game::SaveGame save_with_outpost() {
+    game::SaveGame save{"Alpha", 0};
+    save.entities.push_back({"building", "Storage Outpost",
+                             {{"building.type", "StorageOutpost"},
+                              {"building.x", "2"},
+                              {"building.y", "0"},
+                              {"inventory.20", "Ammo:50"}}});
+    return save;
+}
+
+class VehiclePanel : public testing::Test {
+protected:
+    VehiclePanel() : model(bus, input.handler, save_with_outpost()), panel(model, pointer) {
+        graphics::TextureManager::instance().reset();
+        graphics::TextureManager::instance().set_loader(std::make_unique<FakeTextureLoader>());
+        model.update(scene::world::SimulationTick);
+        for (const core::Entity& entity : model.registry().entities()) {
+            if (model.registry().has<::world::Vehicle>(entity.id)) {
+                tank = entity.id;
+            }
+        }
+    }
+    ~VehiclePanel() override { graphics::TextureManager::instance().reset(); }
+
+    // The player gets in and opens the tank's panel.
+    void drive_and_open() {
+        model.toggle_vehicle();
+        model.update(scene::world::SimulationTick);
+        model.open_transfer({1, 0});
+        panel.layout(canvas, Screen);
+    }
+
+    event::EventBus bus;
+    FakeInput input;
+    FakeCanvas canvas;
+    std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
+    scene::world::WorldModel model;
+    scene::world::BuildingPanel panel;
+    core::EntityId tank = 0;
+};
+
+} // namespace
+
+TEST_F(VehiclePanel, TheResupplyButtonOfThePlayersTankBesideASupplyTopsItsAmmoUp) {
+    // Given
+    drive_and_open();
+    ASSERT_TRUE(panel.resupply_visible());
+    ASSERT_EQ(model.registry().get<::world::SolidInventory>(tank)->count(::world::items::Ammo), 0);
+
+    // When
+    const ui::Point at = centre_of(panel.resupply_bounds());
+    pointer->at = {at.x, at.y};
+    pointer->release = true;
+    panel.update();
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    EXPECT_EQ(model.registry().get<::world::SolidInventory>(tank)->count(::world::items::Ammo), 50);
+}
+
+TEST_F(VehiclePanel, TheResupplyButtonIsHiddenWhenThePlayerIsNotInTheTank) {
+    // Given: the tank's panel opened from outside
+    model.open_transfer({1, 0});
+    panel.layout(canvas, Screen);
+
+    // When / Then
+    EXPECT_FALSE(panel.resupply_visible());
+    EXPECT_FLOAT_EQ(panel.resupply_bounds().width, 0.0f);
+}
+
+TEST_F(BuildingPanel, AMineHasNoResupplyButton) {
+    // Given / When / Then
+    EXPECT_FALSE(panel.resupply_visible());
 }

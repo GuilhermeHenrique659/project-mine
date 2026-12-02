@@ -9,6 +9,7 @@ The reference is split by topic so you can read only the page you need:
 | [world-factions-ai.md](world-factions-ai.md) | Factions (who owns what) and the AI bases that play rival factions. |
 | [world-systems.md](world-systems.md) | The systems (`systems/`) and what each one does on a tick. |
 | [world-entities.md](world-entities.md) | Every entity archetype (character, player, units, workers, soldiers, vehicles...) and its spawn function. |
+| [world-unit-orders.md](world-unit-orders.md) | Unit selection, move orders, paths, resupply (soldiers and vehicles) |
 | [world-construction.md](world-construction.md) | The building catalog, build rules and how a site becomes a building. Building numbers (cost, effort, staffing, power, recipes) live here. |
 | [world-components.md](world-components.md) | Components, occupancy, items, events, and how entities are saved. |
 | [world-map.md](world-map.md) | Terrain, pathfinding and routes, and the camera and isometric math. |

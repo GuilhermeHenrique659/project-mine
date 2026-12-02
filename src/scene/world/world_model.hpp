@@ -115,6 +115,9 @@ public:
     void request_workers(core::EntityId building, int count);
     // Asks to recruit one soldier at a barracks (::world::SoldierRecruitRequested, next tick).
     void request_recruit(core::EntityId building);
+    // Asks to refuel and re-arm the vehicle the player sits in from a supply within reach
+    // (::world::VehicleResupplyRequested, next tick).
+    void request_vehicle_resupply(core::EntityId vehicle);
     // Asks to set a building to make its production method `method`
     // (::world::ProductionMethodRequested, next tick).
     void request_production_method(core::EntityId building, std::size_t method);
