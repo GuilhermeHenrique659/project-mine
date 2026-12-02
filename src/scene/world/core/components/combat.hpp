@@ -31,6 +31,9 @@ struct AttackOrder {
     // The tile last sent as a UnitsApproachRequested goal: asked again only when the target
     // is on another tile, so an approach that cannot bring it in range is not re-sent each tick.
     std::optional<TileCoord> approach_goal;
+    // Whether the shooter walks after a target out of range (a player's or AI's order) or
+    // drops the order instead (an enemy it engaged on its own, see GuardSystem).
+    bool chase = true;
 };
 
 // Marks something to practise shooting on (the Training Target building): shots damage its

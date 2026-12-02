@@ -23,6 +23,15 @@ public:
     void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;
 };
 
+// "owner" = the number of the entity's faction, "0" for none; written for every saved
+// entity, so a save without it predates factions: its entities are read as PlayerFaction
+// (a single-player game had no other side). An unreadable value keeps the default.
+class OwnerCodec : public ComponentCodec {
+public:
+    void write(const core::Registry& registry, core::EntityId id, Fields& fields) const override;
+    void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;
+};
+
 // "player" = "1".
 class PlayerControlledCodec : public ComponentCodec {
 public:

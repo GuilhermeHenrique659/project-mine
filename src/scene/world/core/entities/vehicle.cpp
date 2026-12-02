@@ -14,6 +14,7 @@
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/entities/unit.hpp"
+#include "scene/world/core/faction.hpp"
 
 namespace world {
 
@@ -33,7 +34,8 @@ core::EntityId spawn_vehicle(core::Registry& registry, std::string label, WorldP
 bool board(core::Registry& registry, core::EntityId vehicle_id, core::EntityId passenger) {
     Vehicle* vehicle = registry.get<Vehicle>(vehicle_id);
     if (vehicle == nullptr || vehicle_id == passenger || registry.has<Vehicle>(passenger) ||
-        registry.has<Passenger>(passenger) || vehicle->passengers.size() >= vehicle->seats) {
+        registry.has<Passenger>(passenger) || vehicle->passengers.size() >= vehicle->seats ||
+        !same_faction(registry, vehicle_id, passenger)) {
         return false;
     }
     vehicle->passengers.push_back(passenger);
@@ -86,12 +88,12 @@ core::EntityId vehicle_at(const core::Registry& registry, TileCoord tile) {
     return 0;
 }
 
-core::EntityId nearest_vehicle(const core::Registry& registry, WorldPoint point, float reach) {
+core::EntityId nearest_vehicle(const core::Registry& registry, WorldPoint point, float reach, FactionId faction) {
     core::EntityId nearest = 0;
     float best = reach;
     for (const core::Entity& entity : registry.entities()) {
         const auto* position = registry.get<Position>(entity.id);
-        if (position == nullptr || !registry.has<Vehicle>(entity.id)) {
+        if (position == nullptr || !registry.has<Vehicle>(entity.id) || owner_of(registry, entity.id) != faction) {
             continue;
         }
         const float away = distance(point, position->point);

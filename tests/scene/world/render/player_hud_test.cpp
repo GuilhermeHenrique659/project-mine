@@ -187,8 +187,13 @@ TEST_F(PlayerHud, AnEntryThatCannotBeBuiltYetIsNotSelected) {
 TEST_F(PlayerHud, ClickingTheWorldWithASelectionBuildsItOnTheTileUnderThePointer) {
     // Given
     std::vector<::world::BuildRequested> requests;
+    // Only the player's: a new game also asks for the AI bases' headquarters.
     const auto subscription = event::subscribe_scoped<::world::BuildRequested>(
-        bus, [&](const ::world::BuildRequested& request) { requests.push_back(request); });
+        bus, [&](const ::world::BuildRequested& request) {
+            if (request.payer == model.player_id()) {
+                requests.push_back(request);
+            }
+        });
     click(centre_of(hud.tab_bounds(0)));
     click(centre_of(hud.item_bounds(0)));
     ASSERT_NE(hud.selected(), nullptr);
@@ -205,7 +210,7 @@ TEST_F(PlayerHud, ClickingTheWorldWithASelectionBuildsItOnTheTileUnderThePointer
     EXPECT_EQ(requests[0].type, ::world::BuildingType::Headquarters);
     EXPECT_EQ(requests[0].tile, expected);
     EXPECT_EQ(hud.selected(), nullptr);
-    EXPECT_TRUE(::world::has_headquarters(model.registry()));
+    EXPECT_TRUE(::world::has_headquarters(model.registry(), ::world::PlayerFaction));
 }
 
 TEST_F(PlayerHud, TheHeadquartersCannotBeSelectedOnceItExists) {
@@ -231,7 +236,7 @@ TEST_F(PlayerHud, ClickingTheBarWithASelectionDoesNotBuild) {
     click({bar.x + 2.0f, bar.y + 2.0f});
 
     // Then
-    EXPECT_FALSE(::world::has_headquarters(model.registry()));
+    EXPECT_FALSE(::world::has_headquarters(model.registry(), ::world::PlayerFaction));
     EXPECT_NE(hud.selected(), nullptr);
 }
 

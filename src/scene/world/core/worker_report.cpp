@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/components/builder.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/position.hpp"
@@ -10,9 +11,12 @@
 
 namespace world {
 
-WorkerReport worker_report(const core::Registry& registry) {
+WorkerReport worker_report(const core::Registry& registry, FactionId faction) {
     WorkerReport report;
     for (const core::Entity& entity : registry.entities()) {
+        if (owner_of(registry, entity.id) != faction) {
+            continue;
+        }
         const auto* worker = registry.get<Worker>(entity.id);
         if (worker != nullptr && worker->state == WorkerState::Idle) {
             ++report.idle;

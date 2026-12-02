@@ -4,6 +4,10 @@
 #include <iterator>
 #include <cmath>
 
+#include "scene/world/core/ai/ai_bases.hpp"
+#include "scene/world/core/ai/ai_system.hpp"
+#include "scene/world/core/systems/guard_system.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/components/builder.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/combat.hpp"
@@ -63,7 +67,13 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     save_.entities.clear();
     player_ = ::world::find_player(registry_);
     if (player_ == 0) {
-        player_ = ::world::spawn_new_player(registry_, factory_);
+        player_ = ::world::spawn_new_player(registry_, factory_, ::world::PlayerFaction);
+        // A new game: the rival bases are founded far away, built on the first tick like any
+        // other building (a loaded game already has them).
+        for (const ::world::BuildRequested& request :
+             ::world::start_ai_bases(registry_, factory_, terrain_, ::world::AiBaseCount)) {
+            enqueue(request);
+        }
     }
     shot_subscription_ = event::subscribe_scoped<::world::ShotFired>(
         bus_, [this](const ::world::ShotFired& shot) {
@@ -85,9 +95,14 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     // Workers spawn with the headquarters and take free construction sites, then follow
     // the route to them.
     systems_.push_back(std::make_unique<::world::WorkerSystem>(registry_, bus_, factory_, terrain_));
+    // The AI decides on this tick's routes and workers; its requests are applied at once by
+    // their systems' subscribers, like the player's queued ones.
+    systems_.push_back(std::make_unique<::world::AiSystem>(registry_, bus_, terrain_, routes_));
     systems_.push_back(std::make_unique<::world::RecruitSystem>(registry_, bus_, factory_, terrain_));
     // Switches what a factory makes before production runs this tick.
     systems_.push_back(std::make_unique<::world::ProductionMethodSystem>(registry_, bus_));
+    // Guards pick their targets just before the shots of this tick are fired.
+    systems_.push_back(std::make_unique<::world::GuardSystem>(registry_));
     systems_.push_back(std::make_unique<::world::ShootSystem>(registry_, bus_, std::move(roll)));
     // Move orders give the soldiers a path of their own, walked like a route.
     systems_.push_back(std::make_unique<::world::MoveOrderSystem>(registry_, bus_, terrain_));
@@ -105,7 +120,7 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     systems_.push_back(std::make_unique<::world::CameraFollowSystem>(registry_, camera_));
     // Builds on BuildRequested (paid by the player), then advances the construction sites.
     systems_.push_back(
-        std::make_unique<::world::BuildSystem>(registry_, bus_, terrain_, factory_, player_));
+        std::make_unique<::world::BuildSystem>(registry_, bus_, terrain_, factory_));
     systems_.push_back(std::make_unique<::world::ConstructionWorkSystem>(registry_, bus_));
     systems_.push_back(std::make_unique<::world::InventoryTransferSystem>(registry_, bus_));
     systems_.push_back(std::make_unique<::world::PowerSystem>(registry_));
@@ -192,16 +207,20 @@ void WorldModel::toggle_build_bar() {
 }
 
 void WorldModel::request_build(::world::BuildingType type, ::world::TileCoord tile) {
-    enqueue(::world::BuildRequested{type, tile});
+    enqueue(::world::BuildRequested{type, tile, player_});
+}
+
+::world::FactionId WorldModel::faction() const {
+    return ::world::owner_of(registry_, player_);
 }
 
 ::world::BuildResult WorldModel::build_status(const ::world::Construction& construction) const {
-    return ::world::check_unlocked(registry_, construction);
+    return ::world::check_unlocked(registry_, construction, faction());
 }
 
 ::world::BuildResult WorldModel::placement_status(const ::world::Construction& construction,
                                                   ::world::TileCoord tile) const {
-    return ::world::can_build(registry_, construction, tile, terrain_,
+    return ::world::can_build(registry_, construction, tile, terrain_, faction(),
                               registry_.get<::world::SolidInventory>(player_));
 }
 
@@ -228,6 +247,7 @@ void WorldModel::open_transfer(::world::TileCoord tile) {
     }
     if (building == 0 || registry_.has<::world::ConstructionSite>(building) ||
         !registry_.has<::world::SolidInventory>(building) ||
+        !::world::same_faction(registry_, player_, building) ||
         !::world::within_transfer_reach(registry_, player_, building)) {
         return;
     }
@@ -262,7 +282,7 @@ void WorldModel::request_haul_mode(::world::RouteKey route, ::world::HaulMode mo
 void WorldModel::select_units(const ::world::IsoProjection& projection, ::world::ScreenPoint a,
                               ::world::ScreenPoint b) {
     clear_selection();
-    for (const core::EntityId id : ::world::soldiers_in(registry_, projection, a, b)) {
+    for (const core::EntityId id : ::world::soldiers_in(registry_, projection, a, b, faction())) {
         registry_.add(id, ::world::Selected{});
     }
 }
@@ -300,7 +320,7 @@ void WorldModel::toggle_vehicle() {
     if (at == nullptr) {
         return;
     }
-    const core::EntityId nearest = ::world::nearest_vehicle(registry_, at->point, ::world::BoardReach);
+    const core::EntityId nearest = ::world::nearest_vehicle(registry_, at->point, ::world::BoardReach, faction());
     if (nearest == 0) {
         return;
     }
@@ -355,7 +375,7 @@ void WorldModel::order_units(::world::TileCoord tile) {
     // Onto a vehicle: the other selected units get in (the vehicle itself, if selected,
     // stays where it is).
     const core::EntityId vehicle = ::world::vehicle_at(registry_, tile);
-    if (vehicle != 0) {
+    if (vehicle != 0 && ::world::same_faction(registry_, player_, vehicle)) {
         std::vector<core::EntityId> boarding;
         std::copy_if(units.begin(), units.end(), std::back_inserter(boarding),
                      [vehicle](core::EntityId id) { return id != vehicle; });
@@ -365,7 +385,8 @@ void WorldModel::order_units(::world::TileCoord tile) {
         }
     }
     const core::EntityId supply = ::world::building_at(registry_, tile);
-    if (supply != 0 && registry_.has<::world::Supply>(supply)) {
+    if (supply != 0 && registry_.has<::world::Supply>(supply) &&
+        ::world::same_faction(registry_, player_, supply)) {
         enqueue(::world::UnitsResupplyRequested{units, supply});
         return;
     }

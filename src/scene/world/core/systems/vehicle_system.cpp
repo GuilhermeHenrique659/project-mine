@@ -13,6 +13,7 @@
 #include "scene/world/core/entities/vehicle.hpp"
 #include "scene/world/core/events/military_events.hpp"
 #include "scene/world/core/events/vehicle_events.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/selection.hpp"
 #include "scene/world/core/spawn.hpp"
 
@@ -39,7 +40,8 @@ VehicleSystem::VehicleSystem(core::Registry& registry, event::EventBus& bus, con
               }
               for (const core::EntityId unit : request.units) {
                   if (unit == request.vehicle || registry_.has<Vehicle>(unit) ||
-                      registry_.has<Passenger>(unit) || !registry_.has<Position>(unit)) {
+                      registry_.has<Passenger>(unit) || !registry_.has<Position>(unit) ||
+                      !same_faction(registry_, unit, request.vehicle)) {
                       continue;
                   }
                   registry_.add(unit, BoardOrder{request.vehicle, std::nullopt});

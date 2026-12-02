@@ -5,6 +5,7 @@
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/events/item_transfer_requested.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
 
 namespace world {
@@ -16,6 +17,7 @@ InventoryTransferSystem::InventoryTransferSystem(core::Registry& registry, event
               SolidInventory* from = registry_.get<SolidInventory>(request.from);
               SolidInventory* to = registry_.get<SolidInventory>(request.to);
               if (from == nullptr || to == nullptr || request.from == request.to ||
+                  !same_faction(registry_, request.from, request.to) ||
                   !within_transfer_reach(registry_, request.from, request.to)) {
                   return;
               }

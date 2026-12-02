@@ -11,5 +11,6 @@ Reference material for project-mine. The rules every change must follow (build, 
 | [persistence.md](persistence.md) | Settings, saves, data directory, entity serialization |
 | [engine-modules.md](engine-modules.md) | `core/` ECS, `event/`, `ui/`, `input/`, `graphics/`, `logging/`, `text/` |
 | [testing.md](testing.md) | Test layout and shared helpers |
+| [issues.md](issues.md) | Known issues we decided to fix later, and what was decided for each |
 
 Keep these pages up to date when the behaviour they describe changes.

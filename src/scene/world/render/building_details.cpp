@@ -33,7 +33,12 @@ std::vector<std::string> building_details(const core::Registry& registry, core::
         lines.push_back(state_text(*status));
     }
     if (const auto* consumer = registry.get<::world::PowerConsumer>(id)) {
-        lines.push_back("Power: " + text::format(consumer->demand_kw) + " kW");
+        std::string line = "Power: " + text::format(consumer->demand_kw) + " kW";
+        if (consumer->share < 1.0f) {
+            const auto percent = static_cast<int>(std::lround(consumer->share * 100.0f));
+            line += " (" + text::format(percent) + "% power)";
+        }
+        lines.push_back(line);
     }
     if (const auto* generator = registry.get<::world::Generator>(id)) {
         if (!generator->spec.input) {

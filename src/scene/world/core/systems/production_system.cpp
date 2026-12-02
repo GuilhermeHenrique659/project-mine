@@ -25,6 +25,12 @@ float crew_share(const Staffing* staffing, int present) {
     return std::min(1.0f, static_cast<float>(present) / static_cast<float>(staffing->needed));
 }
 
+// Share of the full rate the power at a building gives (see PowerConsumer::share); 1 for a
+// building that needs none.
+float power_share(const PowerConsumer* power) {
+    return power == nullptr ? 1.0f : power->share;
+}
+
 // A building's solid slots and liquid tanks seen as one inventory: each item goes to the
 // one of its category (none = refused).
 class BuildingInventory final : public Inventory {
@@ -109,7 +115,7 @@ void ProductionSystem::update(float delta_time) {
 IdleReason ProductionSystem::run(core::EntityId id, const Building& building, Producer& producer,
                                  Inventory& inventory, int present, float delta_time) {
     const PowerConsumer* power = registry_.get<PowerConsumer>(id);
-    if (power != nullptr && !power->powered) {
+    if (power != nullptr && !power->powered()) {
         return IdleReason::NoPower;
     }
     if (!has_output(building, producer.recipe)) {
@@ -119,9 +125,9 @@ IdleReason ProductionSystem::run(core::EntityId id, const Building& building, Pr
     if (crew <= 0.0f) {
         return IdleReason::NoWorkers;
     }
-    producer.progress += producer.recipe.rate * crew * delta_time;
+    producer.progress += producer.recipe.rate * crew * power_share(power) * delta_time;
     while (producer.progress >= 1.0f - ProgressEpsilon) {
-        const IdleReason reason = craft(building, inventory, producer.recipe);
+        const IdleReason reason = craft(id, building, inventory, producer.recipe);
         if (reason != IdleReason::None) {
             // Waiting: keep one output ready, do not bank more.
             producer.progress = 1.0f;

@@ -4,6 +4,7 @@
 #include <string>
 
 #include "core/registry.hpp"
+#include "scene/world/core/components/owner.hpp"
 #include "scene/world/core/isometric.hpp"
 
 namespace world {
@@ -28,7 +29,8 @@ core::EntityId spawn_vehicle(core::Registry& registry, std::string label, WorldP
 
 // Puts `passenger` in a free seat of `vehicle`, dropping whatever it was ordered to do and
 // its selection. False (nothing changes) when `vehicle` is not a vehicle, is full, is the
-// passenger itself, or the passenger is a vehicle or already inside one.
+// passenger itself, belongs to another faction, or the passenger is a vehicle or already
+// inside one.
 bool board(core::Registry& registry, core::EntityId vehicle, core::EntityId passenger);
 
 // Takes `passenger` out of its vehicle (it stays on the vehicle's position); nothing for a
@@ -44,8 +46,8 @@ bool carries_player(const core::Registry& registry, core::EntityId vehicle);
 // The first vehicle standing on `tile`, 0 when none.
 core::EntityId vehicle_at(const core::Registry& registry, TileCoord tile);
 
-// The vehicle closest to `point` within `reach` tiles (a tie goes to the later one), 0 when
-// none.
-core::EntityId nearest_vehicle(const core::Registry& registry, WorldPoint point, float reach);
+// The vehicle of `faction` closest to `point` within `reach` tiles (a tie goes to the later
+// one), 0 when none. Other factions' vehicles are skipped: nobody boards them.
+core::EntityId nearest_vehicle(const core::Registry& registry, WorldPoint point, float reach, FactionId faction);
 
 } // namespace world

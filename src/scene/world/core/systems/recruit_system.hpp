@@ -16,7 +16,8 @@ namespace world {
 // Recruits soldiers: on SoldierRecruitRequested at a finished (no ConstructionSite) and
 // powered Recruiter, it spawns one soldier on the centre of the nearest free tile around
 // the building (not a building, not water, no unit on it), ring by ring up to
-// MaxSpawnRing; on the building itself when none is free. Everything passed must outlive it.
+// MaxSpawnRing; on the building itself when none is free. The soldier belongs to the
+// building's faction. Everything passed must outlive it.
 class RecruitSystem : public System {
 public:
     RecruitSystem(core::Registry& registry, event::EventBus& bus, const EntityFactory& factory,

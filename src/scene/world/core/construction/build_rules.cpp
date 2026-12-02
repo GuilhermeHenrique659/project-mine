@@ -2,6 +2,7 @@
 
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/entities/building.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
 
 namespace world {
@@ -30,12 +31,13 @@ bool can_pay(const std::vector<ItemStack>& cost, const SolidInventory* payer) {
 
 } // namespace
 
-BuildResult check_unlocked(const core::Registry& registry, const Construction& construction) {
+BuildResult check_unlocked(const core::Registry& registry, const Construction& construction,
+                           FactionId faction) {
     if (!construction.type) {
         return BuildResult::NotBuildable;
     }
     for (const auto& rule : construction.rules) {
-        const BuildResult result = rule->check_unlocked(registry, *construction.type);
+        const BuildResult result = rule->check_unlocked(registry, *construction.type, faction);
         if (result != BuildResult::Ok) {
             return result;
         }
@@ -43,9 +45,9 @@ BuildResult check_unlocked(const core::Registry& registry, const Construction& c
     return BuildResult::Ok;
 }
 
-BuildResult can_build(const core::Registry& registry, const Construction& construction,
-                      TileCoord tile, const Terrain& terrain, const SolidInventory* payer) {
-    const BuildResult unlocked = check_unlocked(registry, construction);
+BuildResult can_place(const core::Registry& registry, const Construction& construction,
+                      TileCoord tile, const Terrain& terrain, FactionId faction) {
+    const BuildResult unlocked = check_unlocked(registry, construction, faction);
     if (unlocked != BuildResult::Ok) {
         return unlocked;
     }
@@ -58,17 +60,25 @@ BuildResult can_build(const core::Registry& registry, const Construction& constr
             return result;
         }
     }
-    if (!can_pay(construction.cost, payer)) {
-        return BuildResult::NotEnoughResources;
-    }
     return BuildResult::Ok;
+}
+
+BuildResult can_build(const core::Registry& registry, const Construction& construction,
+                      TileCoord tile, const Terrain& terrain, FactionId faction,
+                      const SolidInventory* payer) {
+    const BuildResult placed = can_place(registry, construction, tile, terrain, faction);
+    if (placed != BuildResult::Ok) {
+        return placed;
+    }
+    return can_pay(construction.cost, payer) ? BuildResult::Ok : BuildResult::NotEnoughResources;
 }
 
 BuildResult build(core::Registry& registry, const EntityFactory& factory,
                   const Construction& construction, TileCoord tile, const Terrain& terrain,
                   core::EntityId payer) {
     SolidInventory* inventory = registry.get<SolidInventory>(payer);
-    const BuildResult result = can_build(registry, construction, tile, terrain, inventory);
+    const BuildResult result =
+        can_build(registry, construction, tile, terrain, owner_of(registry, payer), inventory);
     if (result != BuildResult::Ok) {
         return result;
     }
@@ -77,6 +87,7 @@ BuildResult build(core::Registry& registry, const EntityFactory& factory,
     }
     const auto id = factory.spawn(registry, BuildingArchetype, construction.name);
     make_building(registry, *id, construction, tile);
+    inherit_owner(registry, *id, payer);
     return BuildResult::Ok;
 }
 

@@ -1,12 +1,13 @@
 #include "scene/world/core/systems/unit_production_system.hpp"
 
 #include "scene/world/core/components/position.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/spawn.hpp"
 
 namespace world {
 
-IdleReason UnitProductionSystem::craft(const Building& building, Inventory& inventory,
-                                       const Recipe& recipe) {
+IdleReason UnitProductionSystem::craft(core::EntityId id, const Building& building,
+                                       Inventory& inventory, const Recipe& recipe) {
     if (!has_inputs(inventory, recipe)) {
         return IdleReason::MissingInput;
     }
@@ -22,6 +23,7 @@ IdleReason UnitProductionSystem::craft(const Building& building, Inventory& inve
     if (Position* position = registry_.get<Position>(*made)) {
         position->point = centre_of(*tile);
     }
+    inherit_owner(registry_, *made, id);
     for (const ItemStack& input : recipe.inputs) {
         inventory.remove(input.item, input.count);
     }

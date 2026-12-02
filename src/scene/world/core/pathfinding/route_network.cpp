@@ -7,7 +7,9 @@
 
 #include "logging/logger.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/power.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
 #include "text/parse.hpp"
 
@@ -36,24 +38,23 @@ bool is_walked(const core::Registry& registry, RouteKey key) {
 } // namespace
 
 std::vector<RouteRequest> HeadquartersRoutePlanner::plan(const core::Registry& registry) const {
-    const auto& entities = registry.entities();
-    const auto hq = std::find_if(entities.begin(), entities.end(), [&](const core::Entity& entity) {
-        const Building* building = registry.get<Building>(entity.id);
-        return building != nullptr && building->type == BuildingType::Headquarters;
-    });
-    if (hq == entities.end()) {
-        return {};
-    }
     std::vector<RouteRequest> keys;
-    for (const core::Entity& entity : entities) {
-        if (entity.id == hq->id || !registry.has<Building>(entity.id)) {
+    for (const core::Entity& hq : registry.entities()) {
+        const Building* headquarters = registry.get<Building>(hq.id);
+        if (headquarters == nullptr || headquarters->type != BuildingType::Headquarters) {
             continue;
         }
-        const RouteKey key{hq->id, entity.id};
-        if (is_finished_pipe(registry, entity.id) && !is_walked(registry, key)) {
-            continue;
+        for (const core::Entity& entity : registry.entities()) {
+            if (entity.id == hq.id || !registry.has<Building>(entity.id) ||
+                !same_faction(registry, hq.id, entity.id)) {
+                continue;
+            }
+            const RouteKey key{hq.id, entity.id};
+            if (is_finished_pipe(registry, entity.id) && !is_walked(registry, key)) {
+                continue;
+            }
+            keys.push_back({key, RouteKind::Worker});
         }
-        keys.push_back({key, RouteKind::Worker});
     }
     return keys;
 }
@@ -69,7 +70,8 @@ std::vector<RouteRequest> LogisticRoutePlanner::plan(const core::Registry& regis
             const Generator* generator = registry.get<Generator>(producer.id);
             const bool fuelled = generator != nullptr && generator->spec.input.has_value();
             if (registry.has<Building>(producer.id) &&
-                (registry.has<Producer>(producer.id) || fuelled)) {
+                (registry.has<Producer>(producer.id) || fuelled || registry.has<Supply>(producer.id)) &&
+                same_faction(registry, storage.id, producer.id)) {
                 requests.push_back({{storage.id, producer.id}, RouteKind::Logistic});
             }
         }
@@ -100,7 +102,20 @@ RouteNetwork::RouteNetwork(std::unique_ptr<RoutePlanner> planner, int max_search
     : planner_(std::move(planner)), max_search_nodes_(max_search_nodes) {}
 
 void RouteNetwork::rebuild(const core::Registry& registry, const Terrain& terrain) {
+    // A building gone may open a way an unreachable route lacked; buildings added only block.
+    std::vector<core::EntityId> buildings;
+    for (const core::Entity& entity : registry.entities()) {
+        if (registry.has<Building>(entity.id)) {
+            buildings.push_back(entity.id);
+        }
+    }
+    const bool lost_a_building = !std::includes(buildings.begin(), buildings.end(),
+                                                known_buildings_.begin(), known_buildings_.end());
+    known_buildings_ = std::move(buildings);
+
+    std::vector<Route> previous = std::move(routes_);
     routes_.clear();
+    searched_ = 0;
     for (const RouteRequest& request : planner_->plan(registry)) {
         const RouteKey key = request.key;
         const Building* from = registry.get<Building>(key.from);
@@ -116,6 +131,34 @@ void RouteNetwork::rebuild(const core::Registry& registry, const Terrain& terrai
             }
             return terrain.tile_at(tile) == TileType::Water;
         };
+        // Kept when nothing was built on its path (or, unreachable, while nothing was removed):
+        // searching again would find the same.
+        const auto kept = std::find_if(previous.begin(), previous.end(), [&](const Route& route) {
+            if (!(route.key == key) || route.kind != request.kind) {
+                return false;
+            }
+            if (!route.reachable()) {
+                return !lost_a_building;
+            }
+            if (std::any_of(route.tiles.begin(), route.tiles.end(), is_blocked)) {
+                return false;
+            }
+            // A diagonal step past a new building's corner is refused too, as find_path would.
+            for (std::size_t step = 1; step < route.tiles.size(); ++step) {
+                const TileCoord at = route.tiles[step - 1];
+                const TileCoord next = route.tiles[step];
+                if (at.x != next.x && at.y != next.y &&
+                    (is_blocked({next.x, at.y}) || is_blocked({at.x, next.y}))) {
+                    return false;
+                }
+            }
+            return true;
+        });
+        if (kept != previous.end()) {
+            routes_.push_back(std::move(*kept));
+            continue;
+        }
+        ++searched_;
         auto path = find_path(from->tile, to->tile, is_blocked, max_search_nodes_);
         routes_.push_back({key, path ? std::move(*path) : std::vector<TileCoord>{}, request.kind});
     }
@@ -124,8 +167,8 @@ void RouteNetwork::rebuild(const core::Registry& registry, const Terrain& terrai
     const auto unreachable = std::count_if(routes_.begin(), routes_.end(),
                                            [](const Route& route) { return !route.reachable(); });
     logging::info("Routes recalculated (revision " + text::format(revision_) + "): " +
-                  text::format(routes_.size()) + " routes, " + text::format(unreachable) +
-                  " unreachable");
+                  text::format(routes_.size()) + " routes (" + text::format(searched_) + " searched), " +
+                  text::format(unreachable) + " unreachable");
 }
 
 const Route* RouteNetwork::find(RouteKey key) const {

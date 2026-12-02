@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -51,15 +52,17 @@ public:
     virtual std::vector<RouteRequest> plan(const core::Registry& registry) const = 0;
 };
 
-// One Worker route from the headquarters to every other building (none without a
-// headquarters), except finished pipes nobody is walking to or from.
+// One Worker route from each faction's headquarters to every other building of that
+// faction (none for a faction without a headquarters), except finished pipes nobody is
+// walking to or from.
 class HeadquartersRoutePlanner : public RoutePlanner {
 public:
     std::vector<RouteRequest> plan(const core::Registry& registry) const override;
 };
 
-// One Logistic route from every storage to every production building (one with a
-// Producer, finished or not).
+// One Logistic route from every storage to every building of its faction that makes or takes
+// goods (finished or not): one with a Producer, a fuelled Generator or a Supply (a barracks,
+// an outpost: Put haulers stock it with what its slots take).
 class LogisticRoutePlanner : public RoutePlanner {
 public:
     std::vector<RouteRequest> plan(const core::Registry& registry) const override;
@@ -86,7 +89,10 @@ public:
     explicit RouteNetwork(std::unique_ptr<RoutePlanner> planner,
                           int max_search_nodes = MaxPathSearchNodes);
 
-    // Recomputes every route the planner asks for and bumps the revision.
+    // Recomputes the routes the planner asks for and bumps the revision. A route already known
+    // is kept when nothing now stands on its path (a placed building only blocks tiles, so it
+    // is still the way), and an unreachable one while no building was removed (only that can
+    // open a way); the others are searched (searched() counts them).
     void rebuild(const core::Registry& registry, const Terrain& terrain);
 
     // The route for this pair, or null when the planner did not ask for it.
@@ -96,11 +102,17 @@ public:
     // Grows on each rebuild; followers compare it to notice that their route changed.
     std::uint64_t revision() const { return revision_; }
 
+    // How many paths the last rebuild searched (the others it kept).
+    std::size_t searched() const { return searched_; }
+
 private:
     std::unique_ptr<RoutePlanner> planner_;
     int max_search_nodes_;
     std::vector<Route> routes_;
     std::uint64_t revision_ = 0;
+    std::size_t searched_ = 0;
+    // The buildings of the last rebuild, in id order.
+    std::vector<core::EntityId> known_buildings_;
 };
 
 } // namespace world

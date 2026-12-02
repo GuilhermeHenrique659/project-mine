@@ -15,6 +15,7 @@
 #include "scene/world/core/components/player_controlled.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/entities/entity_factory.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/save/world_serializer.hpp"
 
 namespace {
@@ -322,7 +323,39 @@ TEST(WorldSerializer, AHeadquartersRoundTripsOnItsTile) {
     EXPECT_EQ(building->tile, (world::TileCoord{-3, 7}));
     EXPECT_FLOAT_EQ(loaded.registry.get<world::Position>(hq)->point.x, -0.5f); // centre of its 5x5 footprint
     EXPECT_FALSE(loaded.registry.has<world::ConstructionSite>(hq));
-    EXPECT_TRUE(world::has_headquarters(loaded.registry));
+    EXPECT_TRUE(world::has_headquarters(loaded.registry, world::NoFaction));
+}
+
+TEST(WorldSerializer, OwnershipRoundTrips) {
+    // Given: a rival's character and an unowned one
+    Fixture saved;
+    constexpr world::FactionId Rival{7};
+    const core::EntityId rival = saved.spawn_player({0.0f, 0.0f});
+    world::set_owner(saved.registry, rival, Rival);
+    saved.spawn_player({1.0f, 0.0f});
+    const auto records = saved.serializer.snapshot(saved.registry);
+
+    // When
+    Fixture loaded;
+    loaded.serializer.restore(loaded.registry, records);
+
+    // Then
+    ASSERT_EQ(loaded.registry.entities().size(), 2u);
+    EXPECT_EQ(world::owner_of(loaded.registry, loaded.registry.entities()[0].id), Rival);
+    EXPECT_EQ(world::owner_of(loaded.registry, loaded.registry.entities()[1].id), world::NoFaction);
+}
+
+TEST(WorldSerializer, EntitiesOfASaveWithoutFactionsBelongToThePlayer) {
+    // Given: a record written before ownership was saved
+    Fixture f;
+    const std::vector<game::EntityRecord> records{player_record({{"position.x", "1"}})};
+
+    // When
+    f.serializer.restore(f.registry, records);
+
+    // Then
+    ASSERT_EQ(f.registry.entities().size(), 1u);
+    EXPECT_EQ(world::owner_of(f.registry, f.registry.entities()[0].id), world::PlayerFaction);
 }
 
 TEST(ConstructionSiteCodec, KeepsTheProgressOfAHalfBuiltSite) {

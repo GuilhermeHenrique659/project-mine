@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
 
 #include <memory>
@@ -102,6 +103,22 @@ TEST(HaulSystem, RequestingHaulersMakesIdleWorkersHaulOnTheRoute) {
         EXPECT_EQ(f.registry.get<world::Hauler>(id)->mode, world::HaulMode::Put);
     }
     EXPECT_EQ(f.registry.get<world::Worker>(c)->state, world::WorkerState::Idle);
+}
+
+TEST(HaulSystem, OnlyWorkersOfTheRoutesFactionBecomeItsHaulers) {
+    // Given: an idle worker of a rival beside one of the route's own faction
+    Fixture f;
+    const auto rival = f.add_worker();
+    world::set_owner(f.registry, rival, world::FactionId{2});
+    const auto own = f.add_worker();
+
+    // When
+    f.bus.publish(world::HaulersRequested{f.route, world::HaulMode::Put, 2});
+
+    // Then
+    EXPECT_EQ(f.haulers(), 1);
+    EXPECT_FALSE(f.registry.has<world::Hauler>(rival));
+    EXPECT_TRUE(f.registry.has<world::Hauler>(own));
 }
 
 TEST(HaulSystem, ARequestNeverTakesMoreThanTheIdleWorkers) {

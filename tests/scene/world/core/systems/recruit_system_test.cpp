@@ -15,6 +15,7 @@
 #include "scene/world/core/entities/entity_factory.hpp"
 #include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/events/military_events.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
 #include "scene/world/core/systems/recruit_system.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
@@ -74,6 +75,23 @@ TEST(RecruitSystem, RecruitingAtAFinishedBarracksSpawnsASoldierWithTwoSlots) {
     });
 }
 
+TEST(RecruitSystem, ARecruitBelongsToTheFactionOfItsBarracks) {
+    // Given
+    Fixture f;
+    constexpr world::FactionId Rival{2};
+    const auto barracks = f.build(world::BuildingType::Barracks, true);
+    world::set_owner(f.registry, barracks, Rival);
+
+    // When
+    f.bus.publish(world::SoldierRecruitRequested{barracks});
+
+    // Then
+    ASSERT_EQ(f.soldiers(), 1);
+    f.registry.each<world::Soldier>([&](core::EntityId id, world::Soldier&) {
+        EXPECT_EQ(world::owner_of(f.registry, id), Rival);
+    });
+}
+
 TEST(RecruitSystem, ABarracksUnderConstructionRecruitsNobody) {
     // Given
     Fixture f;
@@ -90,13 +108,26 @@ TEST(RecruitSystem, AnUnpoweredBarracksRecruitsNobody) {
     // Given
     Fixture f;
     const auto barracks = f.build(world::BuildingType::Barracks, true);
-    f.registry.get<world::PowerConsumer>(barracks)->powered = false;
+    f.registry.get<world::PowerConsumer>(barracks)->share = 0.0f;
 
     // When
     f.bus.publish(world::SoldierRecruitRequested{barracks});
 
     // Then
     EXPECT_EQ(f.soldiers(), 0);
+}
+
+TEST(RecruitSystem, ABrownedOutBarracksStillRecruits) {
+    // Given: the barracks gets a tenth of its power
+    Fixture f;
+    const auto barracks = f.build(world::BuildingType::Barracks, true);
+    f.registry.get<world::PowerConsumer>(barracks)->share = 0.1f;
+
+    // When
+    f.bus.publish(world::SoldierRecruitRequested{barracks});
+
+    // Then
+    EXPECT_EQ(f.soldiers(), 1);
 }
 
 TEST(RecruitSystem, ABuildingThatIsNotABarracksRecruitsNobody) {

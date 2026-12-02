@@ -10,6 +10,7 @@
 #include "scene/world/core/components/unit.hpp"
 #include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/events/military_events.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/spawn.hpp"
 
 namespace world {
@@ -30,7 +31,7 @@ void RecruitSystem::recruit(core::EntityId building) {
         return;
     }
     const auto* power = registry_.get<PowerConsumer>(building);
-    if (power != nullptr && !power->powered) {
+    if (power != nullptr && !power->powered()) {
         return;
     }
     // Out of the barracks on a free tile; on the building itself only when none is free.
@@ -43,6 +44,7 @@ void RecruitSystem::recruit(core::EntityId building) {
         return;
     }
     registry_.get<Position>(*id)->point = point;
+    inherit_owner(registry_, *id, building);
 }
 
 } // namespace world

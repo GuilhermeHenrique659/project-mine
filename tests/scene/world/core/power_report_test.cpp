@@ -7,6 +7,7 @@
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/power.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/power_report.hpp"
 #include "scene/world/core/systems/power_system.hpp"
 
@@ -45,7 +46,7 @@ TEST(PowerReport, ListsGeneratorsAndConsumersWithTheTotals) {
     n.system.update(1.0f);
 
     // When
-    const world::PowerReport report = world::power_report(n.registry);
+    const world::PowerReport report = world::power_report(n.registry, world::NoFaction);
 
     // Then
     ASSERT_EQ(report.generators.size(), 1u);
@@ -61,18 +62,40 @@ TEST(PowerReport, ListsGeneratorsAndConsumersWithTheTotals) {
     EXPECT_FALSE(report.overloaded());
 }
 
-TEST(PowerReport, DemandAboveProductionIsOverloadedWithEveryConsumerUnpowered) {
+TEST(PowerReport, ListsOnlyTheBuildingsOfTheGivenFaction) {
     // Given
     Network n;
-    n.solar("Headquarters", 1000.0f);
-    n.consumer("Big", 1200.0f);
+    world::set_owner(n.registry, n.solar("Headquarters", 1000.0f), world::PlayerFaction);
+    world::set_owner(n.registry, n.consumer("Mine", 100.0f), world::PlayerFaction);
+    world::set_owner(n.registry, n.solar("Rival Headquarters", 1000.0f), world::FactionId{2});
+    world::set_owner(n.registry, n.consumer("Rival Mine", 300.0f), world::FactionId{2});
     n.system.update(1.0f);
 
     // When
-    const world::PowerReport report = world::power_report(n.registry);
+    const world::PowerReport report = world::power_report(n.registry, world::PlayerFaction);
+
+    // Then
+    ASSERT_EQ(report.generators.size(), 1u);
+    EXPECT_EQ(report.generators[0].name, "Headquarters");
+    ASSERT_EQ(report.consumers.size(), 1u);
+    EXPECT_EQ(report.consumers[0].name, "Mine");
+    EXPECT_FLOAT_EQ(report.produced_kw, 1000.0f);
+    EXPECT_FLOAT_EQ(report.demand_kw, 100.0f);
+}
+
+TEST(PowerReport, DemandAboveProductionIsABrownoutAtTheShareProductionCovers) {
+    // Given: 1000 kW for 1250 kW
+    Network n;
+    n.solar("Headquarters", 1000.0f);
+    n.consumer("Big", 1250.0f);
+    n.system.update(1.0f);
+
+    // When
+    const world::PowerReport report = world::power_report(n.registry, world::NoFaction);
 
     // Then
     EXPECT_TRUE(report.overloaded());
+    EXPECT_FLOAT_EQ(report.share(), 0.8f);
     ASSERT_EQ(report.consumers.size(), 1u);
     EXPECT_FALSE(report.consumers[0].active);
 }
@@ -87,7 +110,7 @@ TEST(PowerReport, ConstructionSitesAreLeftOut) {
     n.system.update(1.0f);
 
     // When
-    const world::PowerReport report = world::power_report(n.registry);
+    const world::PowerReport report = world::power_report(n.registry, world::NoFaction);
 
     // Then
     EXPECT_TRUE(report.generators.empty());
@@ -104,7 +127,7 @@ TEST(PowerReport, AGeneratorOutOfFuelIsListedAsStoppedAndProducesNothing) {
     n.system.update(1.0f);
 
     // When
-    const world::PowerReport report = world::power_report(n.registry);
+    const world::PowerReport report = world::power_report(n.registry, world::NoFaction);
 
     // Then
     ASSERT_EQ(report.generators.size(), 1u);

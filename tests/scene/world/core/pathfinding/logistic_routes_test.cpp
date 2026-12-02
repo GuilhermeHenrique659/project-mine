@@ -5,7 +5,10 @@
 
 #include "core/registry.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/power.hpp"
+#include "scene/world/core/faction.hpp"
+#include "scene/world/core/logistics_report.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
 
@@ -40,6 +43,46 @@ struct Fixture {
 };
 
 } // namespace
+
+TEST(LogisticRoutes, AStorageGetsNoRouteToAnotherFactionsProductionBuilding) {
+    // Given
+    Fixture f;
+    const auto storage = f.add(world::BuildingType::Storage, {0, 0});
+    world::set_owner(f.registry, storage, world::PlayerFaction);
+    const auto own = f.add_producer({5, 0});
+    world::set_owner(f.registry, own, world::PlayerFaction);
+    const auto rival = f.add_producer({0, -6});
+    world::set_owner(f.registry, rival, world::FactionId{2});
+
+    // When
+    f.network.rebuild(f.registry, f.terrain);
+
+    // Then
+    EXPECT_NE(f.network.find({storage, own}), nullptr);
+    EXPECT_EQ(f.network.find({storage, rival}), nullptr);
+}
+
+TEST(LogisticsReport, ListsOnlyTheRoutesOfTheGivenFaction) {
+    // Given: a storage and a mine for each faction
+    Fixture f;
+    constexpr world::FactionId Rival{2};
+    const auto storage = f.add(world::BuildingType::Storage, {0, 0});
+    const auto mine = f.add_producer({5, 0});
+    for (const auto id : {storage, mine}) {
+        world::set_owner(f.registry, id, world::PlayerFaction);
+    }
+    for (const auto id : {f.add(world::BuildingType::Storage, {0, 8}), f.add_producer({5, 8})}) {
+        world::set_owner(f.registry, id, Rival);
+    }
+    f.network.rebuild(f.registry, f.terrain);
+
+    // When
+    const auto report = world::logistics_report(f.registry, f.network, world::PlayerFaction);
+
+    // Then
+    ASSERT_EQ(report.size(), 1u);
+    EXPECT_EQ(report[0].key, (world::RouteKey{storage, mine}));
+}
 
 TEST(LogisticRoutes, EveryStorageGetsALogisticRouteToEveryProductionBuilding) {
     // Given
@@ -111,4 +154,20 @@ TEST(LogisticRoutes, HeadquartersRoutesStayWorkerRoutesNextToTheLogisticOnes) {
     EXPECT_EQ(f.network.find({hq, mine})->kind, world::RouteKind::Worker);
     ASSERT_NE(f.network.find({storage, mine}), nullptr);
     EXPECT_EQ(f.network.find({storage, mine})->kind, world::RouteKind::Logistic);
+}
+
+TEST(LogisticRoutes, AStorageGetsALogisticRouteToEverySupplyBuildingToStockIt) {
+    // Given: a storage and a barracks (a Supply, not a producer)
+    Fixture f;
+    const auto storage = f.add(world::BuildingType::Storage, {0, 0});
+    const auto barracks = f.add(world::BuildingType::Barracks, {5, 0});
+    f.registry.add(barracks, world::Supply{});
+
+    // When
+    f.network.rebuild(f.registry, f.terrain);
+
+    // Then
+    const world::Route* route = f.network.find({storage, barracks});
+    ASSERT_NE(route, nullptr);
+    EXPECT_EQ(route->kind, world::RouteKind::Logistic);
 }

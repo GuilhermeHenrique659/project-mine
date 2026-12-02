@@ -19,14 +19,14 @@ namespace scene::world {
 // "[+] ...") and shows them again on the next click; one row per shown workplace,
 // "<name> (x, y) - a/n workers" with a "-" and a "+" button that ask to release / assign
 // one worker through `on_assign(building, count)` ("No building needs workers" when there
-// is none). Every line is laid out (the player menu scrolls the page). A widget tree kept
+// is none). Only `faction`'s workers and workplaces are listed. Every line is laid out (the player menu scrolls the page). A widget tree kept
 // between frames: rebuilt only when the lines change (a workplace added or removed, a group
 // hidden or shown), otherwise only its texts are updated. The registry must outlive it.
 class WorkersPage : public ui::Composite {
 public:
     using AssignHandler = std::function<void(core::EntityId building, int count)>;
 
-    WorkersPage(const core::Registry& registry, AssignHandler on_assign);
+    WorkersPage(const core::Registry& registry, ::world::FactionId faction, AssignHandler on_assign);
 
     // The i-th shown group's heading button (valid after layout()).
     const ui::Button& heading_button(std::size_t group) const { return *headings_[group]; }
@@ -55,6 +55,7 @@ private:
     ::world::WorkerReport grouped_report() const;
 
     const core::Registry& registry_;
+    ::world::FactionId faction_;
     AssignHandler on_assign_;
     // Groups folded by their heading; page-local UI state, changed by the headings.
     mutable grouped_list::FoldedGroups folded_;

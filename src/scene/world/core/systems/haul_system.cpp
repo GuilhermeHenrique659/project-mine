@@ -10,22 +10,12 @@
 #include "scene/world/core/components/route_follower.hpp"
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/events/worker_events.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
 
 namespace world {
 
 namespace {
-
-core::EntityId find_headquarters(const core::Registry& registry) {
-    for (const core::Entity& entity : registry.entities()) {
-        const auto* building = registry.get<Building>(entity.id);
-        if (building != nullptr && building->type == BuildingType::Headquarters &&
-            !registry.has<ConstructionSite>(entity.id)) {
-            return entity.id;
-        }
-    }
-    return 0;
-}
 
 void follow(core::Registry& registry, core::EntityId id, RouteFollower follower) {
     if (auto* existing = registry.get<RouteFollower>(id)) {
@@ -108,13 +98,14 @@ HaulSystem::HaulSystem(core::Registry& registry, event::EventBus& bus, const Rou
 
 void HaulSystem::assign(RouteKey route, HaulMode mode, int count) {
     const Route* found = network_.find(route);
-    const core::EntityId headquarters = find_headquarters(registry_);
+    const core::EntityId headquarters = find_headquarters(registry_, owner_of(registry_, route.from));
     if (found == nullptr || found->kind != RouteKind::Logistic || headquarters == 0) {
         return;
     }
     std::vector<core::EntityId> hired;
     registry_.each<Worker>([&](core::EntityId id, Worker& worker) {
-        if (static_cast<int>(hired.size()) >= count || worker.state != WorkerState::Idle) {
+        if (static_cast<int>(hired.size()) >= count || worker.state != WorkerState::Idle ||
+            !same_faction(registry_, id, route.from)) {
             return;
         }
         worker.state = WorkerState::Working;
@@ -151,7 +142,7 @@ void HaulSystem::send_home(core::EntityId worker) {
         state->state = WorkerState::Idle;
         state->workplace = 0;
     }
-    const core::EntityId headquarters = find_headquarters(registry_);
+    const core::EntityId headquarters = find_headquarters(registry_, owner_of(registry_, worker));
     if (headquarters == 0 || !registry_.has<Building>(storage)) {
         registry_.remove<RouteFollower>(worker);
         return;
@@ -166,10 +157,10 @@ void HaulSystem::resolve_loaded() {
     std::vector<core::EntityId> loaded;
     registry_.each<PendingHaulerLinks>(
         [&](core::EntityId id, PendingHaulerLinks&) { loaded.push_back(id); });
-    const core::EntityId headquarters = find_headquarters(registry_);
     for (const core::EntityId id : loaded) {
         const PendingHaulerLinks links = *registry_.get<PendingHaulerLinks>(id);
         registry_.remove<PendingHaulerLinks>(id);
+        const core::EntityId headquarters = find_headquarters(registry_, owner_of(registry_, id));
         const RouteKey route{building_at(registry_, links.from), building_at(registry_, links.to)};
         const Route* found = network_.find(route);
         Worker* worker = registry_.get<Worker>(id);

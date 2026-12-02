@@ -88,9 +88,19 @@ void ShootSystem::update(float delta_time) {
         }
         const auto reach = reach_of(id, target);
         if (reach == Reach::TooClose) {
-            return; // it cannot fire this close, nor would walking up help: it holds
+            // It cannot fire this close, nor would walking up help: an ordered attack holds, a
+            // guard goes back to guarding (and may pick an enemy it can hit).
+            if (!order.chase) {
+                registry_.remove<AttackOrder>(id);
+            }
+            return;
         }
         if (reach == Reach::TooFar) {
+            // An enemy it engaged on its own got away: back to guarding, no chase.
+            if (!order.chase) {
+                registry_.remove<AttackOrder>(id);
+                return;
+            }
             const TileCoord goal = tile_containing(registry_.get<Position>(target)->point);
             if (order.approach_goal == goal) {
                 return;

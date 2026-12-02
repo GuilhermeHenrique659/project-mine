@@ -8,10 +8,13 @@
 
 namespace world {
 
-// The player asked to place a building on a tile (the build system checks the rules).
+// Someone asked to place a building on a tile (the build system checks the rules). The
+// cost comes out of the SolidInventory of `payer`, and the building belongs to the
+// payer's faction (see Owner): a player places it with their character, an AI with its own.
 struct BuildRequested {
     BuildingType type = BuildingType::Headquarters;
     TileCoord tile{};
+    core::EntityId payer = 0;
 };
 
 // A building was placed on a tile (a construction site or, with no effort, a finished

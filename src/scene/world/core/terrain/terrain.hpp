@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
 #include "scene/world/core/isometric.hpp"
 
@@ -26,6 +27,10 @@ inline constexpr int SpawnClearRadius = 12;
 // starting nodes (iron, copper, coal) are there.
 inline constexpr int StartingAreaRadius = 64;
 
+// How far an ore node's tiles reach from its centre, times its radius (its edge is
+// irregular, between 0.7 and 1.3 radius).
+inline constexpr float OreNodeShapeMax = 1.3f;
+
 // An ore node: a blob of tiles of one type around a centre.
 struct OreNode {
     float x = 0.0f;
@@ -45,6 +50,11 @@ public:
 
     std::uint64_t seed() const { return seed_; }
     TileType tile_at(TileCoord tile) const;
+
+    // The ore nodes (starting and scattered) whose centre lies within `radius` tiles of
+    // `centre`, nearest first. Every ore tile belongs to one; its tiles lie within
+    // radius * OreNodeShapeMax of the centre (part of a node may be under water).
+    std::vector<OreNode> nodes_near(TileCoord centre, float radius) const;
 
 private:
     std::uint64_t seed_;

@@ -21,7 +21,8 @@ public:
 protected:
     bool handles(const Recipe& recipe) const override { return !recipe.spawns; }
     bool has_output(const Building& building, const Recipe& recipe) const override;
-    IdleReason craft(const Building& building, Inventory& inventory, const Recipe& recipe) override;
+    IdleReason craft(core::EntityId id, const Building& building, Inventory& inventory,
+                     const Recipe& recipe) override;
 
 private:
     std::optional<Item> output_of(const Building& building, const Recipe& recipe) const;

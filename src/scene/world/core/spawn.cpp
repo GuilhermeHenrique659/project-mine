@@ -1,6 +1,7 @@
 #include "scene/world/core/spawn.hpp"
 
-#include <algorithm>
+#include <set>
+#include <utility>
 
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/unit.hpp"
@@ -10,23 +11,28 @@ namespace world {
 
 namespace {
 
-// Whether a unit already stands on `tile`.
-bool unit_on(const core::Registry& registry, TileCoord tile) {
-    const auto& entities = registry.entities();
-    return std::any_of(entities.begin(), entities.end(), [&](const core::Entity& entity) {
+// The tiles a unit stands on, collected once per search: a building bringing out many units
+// at once (a headquarters' workers) would otherwise rescan every entity for every tile tried.
+std::set<std::pair<int, int>> unit_tiles(const core::Registry& registry) {
+    std::set<std::pair<int, int>> tiles;
+    for (const core::Entity& entity : registry.entities()) {
         const Position* position = registry.get<Position>(entity.id);
-        return position != nullptr && registry.has<Unit>(entity.id) &&
-               tile_containing(position->point) == tile;
-    });
+        if (position != nullptr && registry.has<Unit>(entity.id)) {
+            const TileCoord tile = tile_containing(position->point);
+            tiles.insert({tile.x, tile.y});
+        }
+    }
+    return tiles;
 }
 
 } // namespace
 
 std::optional<TileCoord> spawn_tile(const core::Registry& registry, const Terrain& terrain,
                                     const Building& building) {
+    const std::set<std::pair<int, int>> units = unit_tiles(registry);
     const auto is_free = [&](TileCoord tile) {
         return building_at(registry, tile) == 0 && terrain.tile_at(tile) != TileType::Water &&
-               !unit_on(registry, tile);
+               !units.contains({tile.x, tile.y});
     };
     // Rings around the footprint, nearest first; each ring only adds its border tiles.
     const int left = building.tile.x;

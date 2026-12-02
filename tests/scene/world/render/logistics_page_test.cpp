@@ -34,7 +34,7 @@ struct Page {
     std::vector<Assign> assigns;
     std::vector<ModeChange> modes;
     scene::world::LogisticsPage page{
-        registry, network,
+        registry, network, ::world::NoFaction,
         [this](world::RouteKey route, world::HaulMode mode, int count) {
             assigns.push_back({route, mode, count});
         },

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "core/registry.hpp"
+#include "scene/world/core/faction.hpp"
 #include "event/event_bus.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
@@ -66,6 +67,21 @@ TEST(ResupplySystem, ASoldierNextToTheSupplyTakesOneWeaponAndOneAmmoStack) {
     EXPECT_EQ(f.supply().count(world::items::Weapon), 2);
     EXPECT_EQ(f.supply().count(world::items::Ammo), 200);
     EXPECT_FALSE(f.registry.has<world::ResupplyOrder>(soldier));
+}
+
+TEST(ResupplySystem, ASoldierTakesNothingFromAnotherFactionsSupply) {
+    // Given: a rival soldier next to the barracks
+    Fixture f;
+    const core::EntityId soldier = world::spawn_soldier(f.registry, "Soldier", {1.5f, 0.5f});
+    world::set_owner(f.registry, soldier, world::FactionId{2});
+
+    // When
+    f.bus.publish(world::UnitsResupplyRequested{{soldier}, f.barracks});
+    f.system.update(0.1f);
+
+    // Then
+    EXPECT_EQ(f.carried(soldier).count(world::items::Weapon), 0);
+    EXPECT_EQ(f.supply().count(world::items::Weapon), 3);
 }
 
 TEST(ResupplySystem, AnArmedSoldierKeepsItsWeaponAndOnlyTopsUpItsAmmo) {
@@ -166,6 +182,19 @@ TEST(ResupplySystem, EveryFiveSecondsAnUnarmedSoldierSeeksTheNearestSupply) {
     ASSERT_NE(f.order(soldier), nullptr);
     EXPECT_EQ(f.order(soldier)->supply, f.barracks);
     EXPECT_NE(f.registry.get<world::PathFollower>(soldier), nullptr);
+}
+
+TEST(ResupplySystem, AnUnarmedSoldierSeeksOnlyTheSuppliesOfItsFaction) {
+    // Given: the stocked barracks belongs to nobody, the soldier to a rival
+    Fixture f;
+    const core::EntityId soldier = world::spawn_soldier(f.registry, "Soldier", {-1.5f, 4.5f});
+    world::set_owner(f.registry, soldier, world::FactionId{2});
+
+    // When
+    f.system.update(world::AutoResupplyInterval);
+
+    // Then
+    EXPECT_EQ(f.order(soldier), nullptr);
 }
 
 TEST(ResupplySystem, NoSoldierSeeksASupplyBeforeFiveSecondsPass) {

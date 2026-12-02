@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "core/registry.hpp"
+#include "scene/world/core/faction.hpp"
 #include "event/event_bus.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/position.hpp"
@@ -46,6 +47,19 @@ TEST(InventoryTransferSystem, MovesTheRequestedItemsBetweenEntitiesInReach) {
 TEST(InventoryTransferSystem, IgnoresARequestBetweenEntitiesTooFarApart) {
     // Given
     Fixture f({world::TransferReach + 0.5f, 0.0f});
+
+    // When
+    f.bus.publish(world::ItemTransferRequested{f.mine, f.player, world::items::Coal, 60});
+
+    // Then
+    EXPECT_EQ(f.count(f.mine), 60);
+    EXPECT_EQ(f.count(f.player), 0);
+}
+
+TEST(InventoryTransferSystem, IgnoresARequestWithAnotherFactionsInventory) {
+    // Given: the mine in reach belongs to a rival
+    Fixture f({1.5f, 0.0f});
+    world::set_owner(f.registry, f.mine, world::FactionId{2});
 
     // When
     f.bus.publish(world::ItemTransferRequested{f.mine, f.player, world::items::Coal, 60});

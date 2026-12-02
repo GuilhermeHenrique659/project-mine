@@ -612,3 +612,21 @@ TEST(ShootSystem, AWeaponFiredStandingStillHoldsFireWhileItsVehicleMoves) {
     EXPECT_EQ(while_moving, 5);
     EXPECT_EQ(f.ammo(shooter), 4);
 }
+
+TEST(ShootSystem, AnOrderThatDoesNotChaseIsDroppedOnceTheTargetIsOutOfRange) {
+    // Given: an engagement (no chase) on a target 10 tiles away, beyond the gun's 6
+    Fixture f;
+    const core::EntityId shooter = f.shooter(1, 10);
+    const core::EntityId target = f.target(10.0f);
+    f.registry.add(shooter, world::AttackOrder{target, std::nullopt, false});
+    std::vector<world::UnitsApproachRequested> approaches;
+    const auto subscription = event::subscribe_scoped<world::UnitsApproachRequested>(
+        f.bus, [&](const world::UnitsApproachRequested& request) { approaches.push_back(request); });
+
+    // When
+    f.system.update(0.1f);
+
+    // Then: no walk after it, and the order is over
+    EXPECT_TRUE(approaches.empty());
+    EXPECT_FALSE(f.registry.has<world::AttackOrder>(shooter));
+}

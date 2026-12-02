@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/registry.hpp"
+#include "scene/world/core/faction.hpp"
 #include "event/event_bus.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/liquid_inventory.hpp"
@@ -79,6 +80,27 @@ TEST(PipeNetwork, TanksBesideAPipeJoinItsGroupButNotDiagonalOnes) {
     // Then
     ASSERT_EQ(network.groups().size(), 1u);
     EXPECT_EQ(network.groups()[0].members, std::vector<core::EntityId>{storage});
+}
+
+TEST(PipeNetwork, PipesAndTanksOfDifferentFactionsDoNotConnect) {
+    // Given: a rival's storage on (0..1, 0..1) and pipe on (3, 0) around the player's pipe on (2, 0)
+    Fixture f;
+    constexpr world::FactionId Rival{2};
+    world::set_owner(f.registry, f.add(BuildingType::LiquidStorage, {0, 0}), Rival);
+    const auto own = f.add(BuildingType::Pipe, {2, 0});
+    world::set_owner(f.registry, own, world::PlayerFaction);
+    const auto rival = f.add(BuildingType::Pipe, {3, 0});
+    world::set_owner(f.registry, rival, Rival);
+    world::PipeNetwork network;
+
+    // When
+    network.rebuild(f.registry);
+
+    // Then
+    ASSERT_EQ(network.groups().size(), 2u);
+    EXPECT_EQ(network.groups()[0].pipes, std::vector<core::EntityId>{own});
+    EXPECT_TRUE(network.groups()[0].members.empty());
+    EXPECT_EQ(network.groups()[1].pipes, std::vector<core::EntityId>{rival});
 }
 
 TEST(PipeNetwork, AnUnfinishedPipeConnectsNothing) {

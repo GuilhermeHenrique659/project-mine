@@ -7,6 +7,7 @@
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
+#include "scene/world/core/faction.hpp"
 
 namespace world {
 
@@ -19,7 +20,7 @@ bool takes_orders(const core::Registry& registry, core::EntityId id) {
 
 std::vector<core::EntityId> soldiers_in(const core::Registry& registry,
                                         const IsoProjection& projection, ScreenPoint a,
-                                        ScreenPoint b) {
+                                        ScreenPoint b, FactionId faction) {
     const float left = std::min(a.x, b.x);
     const float right = std::max(a.x, b.x);
     const float top = std::min(a.y, b.y);
@@ -29,7 +30,8 @@ std::vector<core::EntityId> soldiers_in(const core::Registry& registry,
         const Position* position = registry.get<Position>(entity.id);
         // Only what can be ordered: soldiers on foot and crewed vehicles the player does
         // not drive (an empty tank is boarded by right-clicking it, not selected).
-        if (position == nullptr || !takes_orders(registry, entity.id)) {
+        if (position == nullptr || !takes_orders(registry, entity.id) ||
+            owner_of(registry, entity.id) != faction) {
             continue;
         }
         const ScreenPoint at = projection.world_to_screen(position->point);

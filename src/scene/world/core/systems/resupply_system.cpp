@@ -10,6 +10,7 @@
 #include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/path_follower.hpp"
 #include "scene/world/core/components/position.hpp"
+#include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
 #include "scene/world/core/pathfinding/pathfinder.hpp"
 
@@ -85,7 +86,8 @@ void ResupplySystem::order(const UnitsResupplyRequested& request) {
         return;
     }
     for (const core::EntityId id : request.units) {
-        if (registry_.has<Position>(id) && registry_.has<Soldier>(id)) {
+        if (registry_.has<Position>(id) && registry_.has<Soldier>(id) &&
+            same_faction(registry_, id, request.supply)) {
             send(id, request.supply);
         }
     }
@@ -114,12 +116,13 @@ void ResupplySystem::send(core::EntityId soldier, core::EntityId supply) {
     }
 }
 
-core::EntityId ResupplySystem::nearest_supply(WorldPoint point, const SolidInventory& carried) const {
+core::EntityId ResupplySystem::nearest_supply(core::EntityId soldier, WorldPoint point,
+                                              const SolidInventory& carried) const {
     core::EntityId nearest = 0;
     float best = 0.0f;
     registry_.each<Supply, SolidInventory>([&](core::EntityId id, const Supply&, const SolidInventory& stock) {
         if (!registry_.has<Building>(id) || registry_.has<ConstructionSite>(id) ||
-            !has_what_is_missing(stock, carried)) {
+            !same_faction(registry_, id, soldier) || !has_what_is_missing(stock, carried)) {
             return;
         }
         const float distance = distance_to_building(registry_, id, point);
@@ -139,7 +142,7 @@ void ResupplySystem::seek_supplies() {
                 !needs_supplies(carried)) {
                 return;
             }
-            if (const core::EntityId supply = nearest_supply(position.point, carried)) {
+            if (const core::EntityId supply = nearest_supply(id, position.point, carried)) {
                 sends.emplace_back(id, supply);
             }
         });

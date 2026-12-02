@@ -5,6 +5,7 @@
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/entities/battle_tank.hpp"
 #include "scene/world/core/entities/character.hpp"
+#include "scene/world/core/faction.hpp"
 
 namespace world {
 
@@ -17,15 +18,18 @@ core::EntityId find_player(const core::Registry& registry) {
     return 0;
 }
 
-core::EntityId spawn_new_player(core::Registry& registry, const EntityFactory& factory) {
+core::EntityId spawn_new_player(core::Registry& registry, const EntityFactory& factory,
+                                FactionId faction) {
     const core::EntityId player = *factory.spawn(registry, "character", "Player");
     registry.add(player, PlayerControlled{});
+    set_owner(registry, player, faction);
     SolidInventory& inventory = *registry.get<SolidInventory>(player);
     inventory.add(items::IronOre, StartingIronOre);
     inventory.add(items::Weapon, StartingWeapons);
     inventory.add(items::Ammo, StartingAmmo);
     const auto tank = factory.spawn(registry, BattleTankArchetype, "Battle Tank");
     registry.get<Position>(*tank)->point = StartingTankPosition;
+    set_owner(registry, *tank, faction);
     return player;
 }
 

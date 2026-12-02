@@ -15,8 +15,17 @@
 #include "scene/world/core/items/item.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/entities/battle_tank.hpp"
+#include "scene/world/core/entities/vehicle.hpp"
+#include "scene/world/core/faction.hpp"
+#include "scene/world/core/ai/ai_bases.hpp"
+#include "scene/world/core/components/ai_commander.hpp"
+#include "scene/world/core/components/worker.hpp"
+#include "scene/world/core/entities/ai_commander.hpp"
+#include "scene/world/core/terrain/terrain.hpp"
 
+#include <cmath>
 #include <optional>
+#include <set>
 #include <string>
 
 namespace {
@@ -204,10 +213,110 @@ TEST(WorldModel, SaveWithoutEntitiesStillSpawnsThePlayerAtTheOriginWithATank) {
     // Then
     EXPECT_EQ(model.registry().find(model.player_id())->label, "Player");
     EXPECT_FLOAT_EQ(player_position(model).x, 0.0f);
-    // The player and the starting Battle Tank.
+    // The player, the starting Battle Tank and the commanders of the AI bases.
     const auto entities = model.save_game().entities;
-    ASSERT_EQ(entities.size(), 2u);
+    ASSERT_EQ(entities.size(), 2u + ::world::AiBaseCount);
     EXPECT_EQ(entities[1].archetype, ::world::BattleTankArchetype);
+    EXPECT_EQ(entities[2].archetype, ::world::AiCommanderArchetype);
+}
+
+namespace {
+
+// The finished headquarters of factions other than the player's, and their workers.
+struct AiBases {
+    int headquarters = 0;
+    int workers = 0;
+};
+
+AiBases ai_bases(const scene::world::WorldModel& model) {
+    AiBases found;
+    const core::Registry& registry = model.registry();
+    for (const core::Entity& entity : registry.entities()) {
+        const ::world::FactionId faction = ::world::owner_of(registry, entity.id);
+        if (faction == ::world::PlayerFaction || faction == ::world::NoFaction) {
+            continue;
+        }
+        const auto* building = registry.get<::world::Building>(entity.id);
+        if (building != nullptr && building->type == ::world::BuildingType::Headquarters &&
+            ::world::find_headquarters(registry, faction) == entity.id) {
+            ++found.headquarters;
+        }
+        found.workers += registry.has<::world::Worker>(entity.id) ? 1 : 0;
+    }
+    return found;
+}
+
+} // namespace
+
+TEST(WorldModel, ANewGameFoundsTheAiBasesWithTheirWorkersFarFromThePlayer) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", 0, 1}, AlwaysHit);
+
+    // When
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    const AiBases bases = ai_bases(model);
+    EXPECT_EQ(bases.headquarters, ::world::AiBaseCount);
+    EXPECT_EQ(bases.workers, ::world::AiBaseCount * ::world::HeadquartersWorkers);
+    for (const core::Entity& entity : model.registry().entities()) {
+        const auto* building = model.registry().get<::world::Building>(entity.id);
+        if (building != nullptr && ::world::owner_of(model.registry(), entity.id) != ::world::PlayerFaction) {
+            EXPECT_GT(std::hypot(building->tile.x, building->tile.y), ::world::StartingAreaRadius);
+        }
+    }
+}
+
+TEST(WorldModel, EachAiBaseBuildsAnIronMineOfItsOwnWithinAMinute) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", 0, 1}, AlwaysHit);
+
+    // When: one minute of play
+    for (int second = 0; second < 60; ++second) {
+        model.update(1.0f);
+    }
+
+    // Then: a finished mine on iron ore for every AI faction
+    const core::Registry& registry = model.registry();
+    std::set<std::uint16_t> with_mine;
+    for (const core::Entity& entity : registry.entities()) {
+        const auto* building = registry.get<::world::Building>(entity.id);
+        const ::world::FactionId faction = ::world::owner_of(registry, entity.id);
+        if (building != nullptr && building->type == ::world::BuildingType::Mine &&
+            !registry.has<::world::ConstructionSite>(entity.id) && faction != ::world::PlayerFaction &&
+            model.terrain().tile_at(building->tile) == ::world::TileType::IronOre) {
+            with_mine.insert(static_cast<std::uint16_t>(faction));
+        }
+    }
+    EXPECT_EQ(with_mine.size(), static_cast<std::size_t>(::world::AiBaseCount));
+}
+
+TEST(WorldModel, ALoadedGameKeepsItsAiBasesAndFoundsNoNewOnes) {
+    // Given: a new game with its bases founded, saved
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", 0, 1}, AlwaysHit);
+    model.update(scene::world::SimulationTick);
+    const game::SaveGame saved = model.save_game();
+
+    // When
+    event::EventBus other_bus;
+    scene::world::WorldModel loaded(other_bus, input.handler, saved, AlwaysHit);
+    loaded.update(scene::world::SimulationTick);
+
+    // Then
+    const AiBases bases = ai_bases(loaded);
+    EXPECT_EQ(bases.headquarters, ::world::AiBaseCount);
+    EXPECT_EQ(bases.workers, ::world::AiBaseCount * ::world::HeadquartersWorkers);
+    int commanders = 0;
+    for (const core::Entity& entity : loaded.registry().entities()) {
+        commanders += loaded.registry().has<::world::AiCommander>(entity.id) ? 1 : 0;
+    }
+    EXPECT_EQ(commanders, ::world::AiBaseCount);
 }
 
 TEST(WorldModel, SaveWithoutAPlayerRecordGetsADefaultPlayer) {
@@ -394,7 +503,7 @@ TEST(WorldModel, ARequestedHeadquartersIsBuiltAndSurvivesASave) {
     EXPECT_EQ(model.build_status(hq), ::world::BuildResult::AlreadyExists);
     event::EventBus other_bus;
     const scene::world::WorldModel loaded(other_bus, input.handler, model.save_game());
-    EXPECT_TRUE(::world::has_headquarters(loaded.registry()));
+    EXPECT_TRUE(::world::has_headquarters(loaded.registry(), ::world::PlayerFaction));
 }
 
 namespace {
@@ -525,6 +634,22 @@ TEST(WorldModel, TheTransferDoesNotOpenOnABuildingOutOfReachOrWithoutAnInventory
 
     // Then
     EXPECT_EQ(w.model.transfer_target(), 0u);
+}
+
+TEST(WorldModel, TheTransferDoesNotOpenOnAnotherFactionsBuilding) {
+    // Given: the mine within reach belongs to a rival
+    event::EventBus bus;
+    FakeInput input;
+    const ::world::TileCoord ore = *find_ore(::world::Terrain(game::SaveGame{"Alpha", {}}.seed));
+    game::SaveGame save = save_with_mine(ore);
+    save.entities.back().fields["owner"] = "2";
+    scene::world::WorldModel model(bus, input.handler, save, AlwaysHit);
+
+    // When
+    model.open_transfer(ore);
+
+    // Then
+    EXPECT_EQ(model.transfer_target(), 0u);
 }
 
 TEST(WorldModel, WalkingOutOfReachClosesTheTransfer) {
@@ -681,6 +806,20 @@ TEST(WorldModel, ANewPlayerStartsWithAWeaponAndAFullStackOfAmmo) {
     const auto* inventory = model.registry().get<::world::SolidInventory>(model.player_id());
     EXPECT_EQ(inventory->count(::world::items::Weapon), 1);
     EXPECT_EQ(inventory->count(::world::items::Ammo), ::world::items::Ammo.max_stack);
+}
+
+TEST(WorldModel, ANewPlayerAndItsStartingTankBelongToThePlayerFaction) {
+    // Given / When
+    event::EventBus bus;
+    FakeInput input;
+    const scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+
+    // Then
+    const core::EntityId tank =
+        ::world::nearest_vehicle(model.registry(), ::world::StartingTankPosition, 1.0f, ::world::PlayerFaction);
+    ASSERT_NE(tank, 0u);
+    EXPECT_EQ(model.faction(), ::world::PlayerFaction);
+    EXPECT_EQ(::world::owner_of(model.registry(), tank), ::world::PlayerFaction);
 }
 
 TEST(WorldModel, ShootingATileWithATargetInRangeHitsIt) {
@@ -919,6 +1058,34 @@ TEST(WorldModel, RightClickingTheTankSendsTheSelectedSoldiersIn) {
     EXPECT_TRUE(is_inside(model, soldier, tank));
 }
 
+TEST(WorldModel, RightClickingARivalsTankMakesTheSelectedSoldiersAttackIt) {
+    // Given: a selected, armed soldier and a rival's tank on (4, 1)
+    event::EventBus bus;
+    FakeInput input;
+    game::SaveGame save = save_with_soldier_at("1.5", "1.5");
+    save.entities.back().fields["inventory.0"] = "Weapon:1";
+    save.entities.back().fields["inventory.1"] = "Ammo:100";
+    save.entities.push_back({::world::BattleTankArchetype, "Battle Tank",
+                             {{"position.x", "4.5"}, {"position.y", "1.5"}, {"owner", "2"}}});
+    scene::world::WorldModel model(bus, input.handler, save, AlwaysHit);
+    const core::EntityId soldier = first_soldier(model);
+    const core::EntityId rival_tank = ::world::vehicle_at(model.registry(), {4, 1});
+    ASSERT_NE(rival_tank, 0u);
+    const ::world::IsoProjection projection = model.camera().projection(800.0f, 600.0f);
+    const ::world::ScreenPoint at = projection.world_to_screen({1.5f, 1.5f});
+    model.select_units(projection, {at.x - 5.0f, at.y - 5.0f}, {at.x + 5.0f, at.y + 5.0f});
+    ASSERT_EQ(model.selected_units(), std::vector<core::EntityId>{soldier});
+
+    // When
+    model.order_units({4, 1});
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    const auto* order = model.registry().get<::world::AttackOrder>(soldier);
+    ASSERT_NE(order, nullptr);
+    EXPECT_EQ(order->target, rival_tank);
+}
+
 TEST(WorldModel, ShootingFromInsideTheTankFiresItsCannonWithItsAmmo) {
     // Given
     event::EventBus bus;
@@ -1049,4 +1216,21 @@ TEST(WorldModel, SoldiersBoxedTogetherWithAnEmptyTankCanBeSentIntoIt) {
 
     // Then
     EXPECT_TRUE(is_inside(model, soldier, tank));
+}
+
+TEST(WorldModel, AnArmedEnemySoldierNearThePlayerShootsThem) {
+    // Given: an armed rival soldier 3.5 tiles from the player (the starting tank is further)
+    event::EventBus bus;
+    FakeInput input;
+    game::SaveGame save{"Alpha", 0};
+    save.entities.push_back({"soldier", "Soldier",
+                             {{"position.x", "-3.5"}, {"position.y", "0.5"}, {"owner", "2"},
+                              {"inventory.0", "Weapon:1"}, {"inventory.1", "Ammo:100"}}});
+    scene::world::WorldModel model(bus, input.handler, save, AlwaysHit);
+
+    // When: a second of play
+    model.update(1.0f);
+
+    // Then
+    EXPECT_LT(model.registry().get<::world::Health>(model.player_id())->current, ::world::MaxHealth);
 }

@@ -28,11 +28,15 @@ std::string idle_text(const ::world::WorkerReport& report) {
 
 } // namespace
 
-WorkersPage::WorkersPage(const core::Registry& registry, AssignHandler on_assign)
-    : ui::Composite(ui::theme::label_style()), registry_(registry), on_assign_(std::move(on_assign)) {}
+WorkersPage::WorkersPage(const core::Registry& registry, ::world::FactionId faction,
+                         AssignHandler on_assign)
+    : ui::Composite(ui::theme::label_style()),
+      registry_(registry),
+      faction_(faction),
+      on_assign_(std::move(on_assign)) {}
 
 ::world::WorkerReport WorkersPage::grouped_report() const {
-    ::world::WorkerReport report = ::world::worker_report(registry_);
+    ::world::WorkerReport report = ::world::worker_report(registry_, faction_);
     std::stable_sort(report.workplaces.begin(), report.workplaces.end(),
                      [](const ::world::WorkplaceEntry& a, const ::world::WorkplaceEntry& b) {
                          return a.type < b.type;
