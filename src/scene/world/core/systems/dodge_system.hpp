@@ -8,11 +8,11 @@
 
 namespace world {
 
-// Dodging (Space). On DodgeRequested, a Dodger that is not dashing, is off cooldown and is
-// not in a vehicle starts a dash along the direction: for DodgeDuration it moves
+// Dodging (Space). On DodgeRequested, a Dodger that is not dashing and is not in a
+// vehicle starts a dash along the direction: for DodgeDuration it moves
 // DodgeDistance in a straight line, whatever its Mover asks (the walk is cancelled each
 // tick), sliding along water and buildings like a walk (with a terrain), and cannot be hit.
-// Once the dash ends the DodgeCooldown starts. It must run after the input system and
+// Another dodge can start as soon as the dash ends. It must run after the input system and
 // before the CharacterMoveSystem. Everything passed must outlive it.
 class DodgeSystem : public System {
 public:

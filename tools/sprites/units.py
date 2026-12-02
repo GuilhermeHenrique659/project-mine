@@ -3,8 +3,9 @@
 Run from the project root:  python tools/sprites/units.py [output_dir]
 
 character_sheet.png: one row per facing, in world::Direction order (N, NE, E, SE, S, SW,
-W, NW); column 0 is standing, columns 1..WALK_FRAMES the walk cycle. Frame size, anchor
-and clips (idle, walk, run) go to character.sprite (pixel.write_sprite), read by the game.
+W, NW); column 0 is standing, columns 1..WALK_FRAMES the walk cycle, then DODGE_FRAMES of
+a forward roll (the dodge, played once). Frame size, anchor and clips (idle, walk, run,
+dodge) go to character.sprite (pixel.write_sprite), read by the game.
 
 The figure is a little 3D model (capsules and spheres in the character's own frame),
 turned to each facing and projected the way the game's camera sees it, so all eight
@@ -21,7 +22,11 @@ ANCHOR = (16, 44)        # the feet on the ground point
 DIRECTIONS = 8
 WALK_FRAMES = 6
 WALK_FPS, RUN_FPS = 10, 16
-COLUMNS = 1 + WALK_FRAMES
+# The roll: the game stretches it over the whole dash (GameSprites::dodge), so the rate
+# only matters as a ratio; 6 frames at 24 fps match world::DodgeDuration (0.25 s).
+DODGE_FRAMES, DODGE_FPS = 6, 24
+ROLL_CENTRE = 8.0        # height of the tucked body's centre, which it turns around
+COLUMNS = 1 + WALK_FRAMES + DODGE_FRAMES
 
 # Cyberpunk-industrial worker: hi-vis jumpsuit, dark armour bits, glowing visor.
 SUIT = (214, 120, 40)
@@ -130,6 +135,41 @@ def character(direction, phase, walking):
     return fig.render()
 
 
+def rolling(direction, angle):
+    """Tucked into a ball, turned `angle` radians forward around the body's centre."""
+    forward, right = facing_vectors(direction)
+    fig = Figure()
+    cos_a, sin_a = math.cos(angle), math.sin(angle)
+
+    def at(f, r, z):
+        # Forward roll: the top of the ball goes forward, then down.
+        z -= ROLL_CENTRE
+        f, z = f * cos_a + z * sin_a, z * cos_a - f * sin_a + ROLL_CENTRE
+        return (forward[0] * f + right[0] * r, forward[1] * f + right[1] * r, z)
+
+    # Back and backpack, the curled spine.
+    fig.capsule(at(-0.5, 0, 4), at(0.5, 0, 12), 4.6, SUIT)
+    fig.capsule(at(-4.2, 0, 6), at(-3.6, 0, 12), 3.0, PACK)
+    fig.capsule(at(-6.4, 0, 10), at(-6.4, 0, 10.5), 0.9, PACK_LIGHT, bias=-0.1)
+    # Knees pulled up to the chest, boots under them.
+    for side in (-1, 1):
+        hip, knee, foot = at(0, side * 2.5, 4), at(5.0, side * 2.5, 9), at(2.5, side * 2.5, 2.5)
+        color = SUIT_DARK if side < 0 else SUIT
+        fig.capsule(hip, knee, 2.2, color, bias=0.1)
+        fig.capsule(knee, foot, 2.0, color, bias=0.15)
+        fig.capsule(foot, at(4.0, side * 2.5, 1.8), 1.8, BOOTS, bias=0.2)
+    # Arms hugging the knees.
+    for side in (-1, 1):
+        shoulder, hand = at(1, side * 5.0, 12), at(5.5, side * 3.8, 8)
+        fig.capsule(shoulder, hand, 1.8, SUIT_DARK if side < 0 else SUIT, bias=0.25)
+        fig.capsule(hand, hand, 1.6, SKIN, bias=0.3)
+    # Head tucked down, the visor towards the knees.
+    head = at(2.5, 0, 15)
+    fig.capsule(head, head, 4.4, ARMOUR, bias=0.05)
+    fig.capsule(at(5.2, -2.2, 13.5), at(5.2, 2.2, 13.5), 1.3, VISOR, bias=0.35)
+    return fig.render()
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join("resource", "sprite", "units")
     os.makedirs(out, exist_ok=True)
@@ -138,9 +178,13 @@ def main():
         frames.append(character(direction, 0.0, False))
         frames += [character(direction, i / WALK_FRAMES * 2 * math.pi, True)
                    for i in range(WALK_FRAMES)]
+        # One full turn, starting a little past upright and ending just short of it.
+        frames += [rolling(direction, (i + 0.5) / DODGE_FRAMES * 2 * math.pi)
+                   for i in range(DODGE_FRAMES)]
     write_sprite(out, "character", frames, COLUMNS, anchor=ANCHOR,
                  clips={"idle": (0, 1, 0, True), "walk": (1, WALK_FRAMES, WALK_FPS, True),
-                        "run": (1, WALK_FRAMES, RUN_FPS, True)})
+                        "run": (1, WALK_FRAMES, RUN_FPS, True),
+                        "dodge": (1 + WALK_FRAMES, DODGE_FRAMES, DODGE_FPS, False)})
     print(f"wrote unit sprites to {out}")
 
 

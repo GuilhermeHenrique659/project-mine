@@ -58,6 +58,8 @@ public:
     // The frame of `clip` in sheet row `row` (wrapped into the sheet) after `seconds`:
     // looping clips start over after their last frame, the others hold it.
     SpriteFrame frame(ClipHandle clip, int row, float seconds) const;
+    // How long `clip` takes to show each of its frames once; 0 for a still clip.
+    float clip_seconds(ClipHandle clip) const;
 
     std::size_t size() const { return sprites_.size(); }
 

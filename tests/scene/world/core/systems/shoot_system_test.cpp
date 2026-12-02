@@ -637,7 +637,7 @@ TEST(ShootSystem, ATargetInTheMiddleOfADodgeTakesNoDamage) {
     Fixture f;
     const auto shooter = f.shooter(1, 5);
     const auto target = f.target(1.0f);
-    f.registry.add(target, world::Dodger{world::DodgeDuration, 0.0f, {0.0f, 1.0f}});
+    f.registry.add(target, world::Dodger{world::DodgeDuration, {0.0f, 1.0f}});
 
     // When
     f.shoot(shooter, target);

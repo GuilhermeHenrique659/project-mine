@@ -21,8 +21,7 @@ DodgeSystem::DodgeSystem(core::Registry& registry, event::EventBus& bus, const T
 void DodgeSystem::start(core::EntityId id, WorldPoint direction) {
     auto* dodger = registry_.get<Dodger>(id);
     const float magnitude = length(direction);
-    if (dodger == nullptr || is_dodging(*dodger) || dodger->cooldown > 0.0f ||
-        magnitude <= 0.0f || registry_.has<Passenger>(id)) {
+    if (dodger == nullptr || is_dodging(*dodger) || magnitude <= 0.0f || registry_.has<Passenger>(id)) {
         return;
     }
     dodger->time_left = DodgeDuration;
@@ -33,7 +32,6 @@ void DodgeSystem::update(float delta_time) {
     constexpr float Speed = DodgeDistance / DodgeDuration;
     registry_.each<Dodger, Position>([&](core::EntityId id, Dodger& dodger, Position& position) {
         if (!is_dodging(dodger)) {
-            dodger.cooldown = std::max(0.0f, dodger.cooldown - delta_time);
             return;
         }
         if (auto* mover = registry_.get<Mover>(id)) {
@@ -45,9 +43,6 @@ void DodgeSystem::update(float delta_time) {
                              ? WorldPoint{position.point.x + step.x, position.point.y + step.y}
                              : slide(registry_, *terrain_, position.point, step, PlayerRadius);
         dodger.time_left = std::max(0.0f, dodger.time_left - delta_time);
-        if (!is_dodging(dodger)) {
-            dodger.cooldown = DodgeCooldown;
-        }
     });
 }
 
