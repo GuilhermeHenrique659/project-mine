@@ -24,6 +24,8 @@ inline constexpr int MobileArtilleryHealth = 250;
 // Its fuel tank: Fuel it holds and burns per tile driven.
 inline constexpr int MobileArtilleryFuelCapacity = 300;
 inline constexpr float MobileArtilleryFuelPerTile = 0.5f;
+// Its body is about 2.5 m (1.25 tiles) wide: it reaches 0.75 tiles around its centre.
+inline constexpr float MobileArtilleryBodyRadius = 0.75f;
 inline constexpr std::size_t MobileArtilleryInventorySlots = 10;
 // Its gun: 20 tiles but nothing within 6, 60 damage to everything within 2 tiles of the
 // target, one shell every 6 s, semi-automatic, 50%, fired only while standing still.

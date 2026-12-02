@@ -6,6 +6,7 @@
 #include "scene/world/core/components/drive.hpp"
 #include "scene/world/core/components/fuel_tank.hpp"
 #include "scene/world/core/components/position.hpp"
+#include "scene/world/core/entities/vehicle.hpp"
 
 namespace world {
 
@@ -21,8 +22,9 @@ void VehicleMoveSystem::update(float delta_time) {
             return;
         }
         const WorldPoint from = position.point;
+        const float radius = body_radius_of(registry_, id, VehicleRadius);
         position.point = terrain_ != nullptr
-                             ? slide(registry_, *terrain_, from, step, VehicleRadius)
+                             ? slide(registry_, *terrain_, from, step, radius)
                              : WorldPoint{from.x + step.x, from.y + step.y};
         // Stopped by an obstacle: the drive reacts its own way.
         const float moved = distance(from, position.point);

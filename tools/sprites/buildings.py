@@ -15,7 +15,6 @@ import sys
 from iso import IsoCanvas, lit_faces
 from pixel import blank, mix, shade, write_sprite
 
-# Headquarters: 5x5 tiles -> a 320x160 ground diamond.
 # Designed on a 5x5 footprint (frame 336x352, anchor (168, 264)) and drawn scaled to the
 # game's 14x14 headquarters (1 tile ~ 2 m).
 HQ_SCALE = 14 / 5

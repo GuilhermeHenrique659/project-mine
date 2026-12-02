@@ -27,6 +27,8 @@ inline constexpr int BattleTankHealth = 400;
 // Its fuel tank: Fuel it holds and burns per tile driven.
 inline constexpr int BattleTankFuelCapacity = 300;
 inline constexpr float BattleTankFuelPerTile = 0.5f;
+// Its hull is about 3.6 m (1.8 tiles) wide: the body reaches 1 tile around its centre.
+inline constexpr float BattleTankBodyRadius = 1.0f;
 inline constexpr std::size_t BattleTankInventorySlots = 10;
 // The tank's cannon: 8 tiles, 50 damage, one shell every 2 s, semi-automatic, 60%.
 inline constexpr WeaponStats TankCannon{8.0f, 50, 2.0f, FireMode::SemiAutomatic, 0.6f};

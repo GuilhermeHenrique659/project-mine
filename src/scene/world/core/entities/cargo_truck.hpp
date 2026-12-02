@@ -24,6 +24,8 @@ inline constexpr int CargoTruckHealth = 200;
 // Its fuel tank: Fuel it holds and burns per tile driven.
 inline constexpr int CargoTruckFuelCapacity = 200;
 inline constexpr float CargoTruckFuelPerTile = 0.2f;
+// Its body is about 2.5 m (1.25 tiles) wide: it reaches 0.75 tiles around its centre.
+inline constexpr float CargoTruckBodyRadius = 0.75f;
 inline constexpr std::size_t CargoTruckInventorySlots = 30;
 
 // A cargo truck: a vehicle (see spawn_vehicle) of CargoTruckSeats seats and

@@ -233,3 +233,17 @@ TEST(VehicleFuel, ALiquidTruckKeepsItsFuelApartFromItsCargo) {
     EXPECT_TRUE(cargo->is_empty());
     EXPECT_FALSE(registry.get<world::FuelTank>(truck)->empty());
 }
+
+TEST(Vehicle, ATankIsFoundOnATileItsHullCoversBesideItsCentre) {
+    // Given: a tank whose hull reaches a tile around its centre tile (3, 2)
+    core::Registry registry;
+    const core::EntityId tank = world::spawn_battle_tank(registry, "Tank", {3.5f, 2.5f});
+
+    // When
+    const core::EntityId beside = world::vehicle_at(registry, {4, 3});
+    const core::EntityId beyond = world::vehicle_at(registry, {6, 2});
+
+    // Then
+    EXPECT_EQ(beside, tank);
+    EXPECT_EQ(beyond, 0u);
+}

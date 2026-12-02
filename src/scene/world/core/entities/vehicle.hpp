@@ -20,6 +20,8 @@ struct VehicleSpec {
     // Its fuel tank (FuelTank): Fuel it holds and burns per tile driven.
     int fuel_capacity = 0;
     float fuel_per_tile = 0.0f;
+    // How far its body reaches for collisions (Vehicle::body_radius), in tiles.
+    float body_radius = 0.5f;
 };
 
 // The base of every vehicle archetype ("abstract": it is never spawned on its own, see
@@ -47,6 +49,10 @@ bool is_crewed(const core::Registry& registry, core::EntityId vehicle);
 bool carries_player(const core::Registry& registry, core::EntityId vehicle);
 
 // The first vehicle standing on `tile`, 0 when none.
+// How far the body of `id` reaches from its position (tiles): its Vehicle::body_radius,
+// `fallback` for anything that is not a vehicle.
+float body_radius_of(const core::Registry& registry, core::EntityId id, float fallback);
+
 core::EntityId vehicle_at(const core::Registry& registry, TileCoord tile);
 
 // The vehicle of `faction` closest to `point` within `reach` tiles (a tie goes to the later

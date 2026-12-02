@@ -1,4 +1,5 @@
 #include "scene/world/core/aiming.hpp"
+#include "scene/world/core/entities/vehicle.hpp"
 
 #include <cmath>
 #include <numbers>
@@ -58,12 +59,13 @@ Pellet trace(const core::Registry& registry, core::EntityId shooter, WorldPoint 
         const WorldPoint offset{at->point.x - from.x, at->point.y - from.y};
         const float ahead = offset.x * direction.x + offset.y * direction.y;
         const float aside = std::abs(offset.x * direction.y - offset.y * direction.x);
-        if (ahead < 0.0f || aside > ShotHitRadius) {
+        // A vehicle is hit anywhere on its hull, a character within ShotHitRadius.
+        const float radius = std::max(ShotHitRadius, body_radius_of(registry, id, 0.0f));
+        if (ahead < 0.0f || aside > radius) {
             continue;
         }
         // Where the line enters the body's circle.
-        const float entry =
-            std::max(0.0f, ahead - std::sqrt(ShotHitRadius * ShotHitRadius - aside * aside));
+        const float entry = std::max(0.0f, ahead - std::sqrt(radius * radius - aside * aside));
         if (entry < nearest) {
             nearest = entry;
             target = id;

@@ -23,7 +23,6 @@ const ui::Color SiteTop{170, 170, 170, 255};
 const ui::Color VehicleFront{70, 90, 55, 255};
 const ui::Color VehicleTop{110, 135, 85, 255};
 // A vehicle fills most of its tile.
-constexpr float VehicleCubeSize = 0.8f * BuildingCubeSize;
 
 // Where the entity faces, in degrees (world::Facing); the default facing without one.
 float facing_degrees(const core::Registry& registry, core::EntityId id) {
@@ -128,7 +127,9 @@ public:
     // it moves); the box without one.
     EntityLook look(const core::Registry& registry, core::EntityId id,
                     const LookContext& context) const override {
-        const Cube box(VehicleCubeSize * context.scale, VehicleFront, VehicleTop);
+        // As wide as its hull (Vehicle::body_radius each way), for drawing and clicking.
+        const float hull = 2.0f * registry.get<::world::Vehicle>(id)->body_radius;
+        const Cube box(hull * BuildingCubeSize * context.scale, VehicleFront, VehicleTop);
         const auto* character = registry.get<::world::Character>(id);
         if (character == nullptr) {
             return {box, std::nullopt, std::nullopt};

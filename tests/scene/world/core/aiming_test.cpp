@@ -264,3 +264,17 @@ TEST(Aiming, AWeaponWithoutABlastHasNoBlastPreview) {
     // When / Then
     EXPECT_FALSE(world::blast_preview(f.registry, f.shooter, {3.5f, 0.5f}).has_value());
 }
+
+TEST(Aiming, AShotPassingOverAVehiclesHullHitsItAwayFromItsCentre) {
+    // Given: an enemy tank whose centre is 0.8 tiles off the line of fire
+    Fixture f;
+    const core::EntityId tank = world::spawn_battle_tank(f.registry, "Tank", {4.0f, 0.8f});
+    world::set_owner(f.registry, tank, Them);
+
+    // When
+    const auto targets = f.hits(East, Handgun);
+
+    // Then: the hull reaches the line (a character that far off would be missed)
+    ASSERT_EQ(targets.size(), 1u);
+    EXPECT_EQ(targets[0], tank);
+}

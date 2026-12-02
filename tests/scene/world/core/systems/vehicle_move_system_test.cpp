@@ -7,6 +7,7 @@
 #include "scene/world/core/components/fuel_tank.hpp"
 #include "scene/world/core/components/mover.hpp"
 #include "scene/world/core/components/position.hpp"
+#include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/systems/character_move_system.hpp"
 #include "scene/world/core/systems/vehicle_move_system.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
@@ -75,6 +76,24 @@ TEST(VehicleMoveSystem, DrivingIntoABuildingStopsItThereAndTellsTheDrive) {
 
     // Then
     EXPECT_LT(registry.get<world::Position>(id)->point.x, 1.0f);
+    EXPECT_GT(drive_of(registry, id).blocked, 0);
+}
+
+TEST(VehicleMoveSystem, ABigVehicleStopsAsFarFromABuildingAsItsBodyReaches) {
+    // Given: a vehicle whose body reaches 1 tile, driving at a building 3 tiles ahead
+    core::Registry registry;
+    const world::Terrain terrain(777);
+    world::VehicleMoveSystem system(registry, &terrain);
+    const core::EntityId building = registry.create("Mine");
+    registry.add(building, world::Building{world::BuildingType::Mine, {3, 0}, {1, 1}});
+    const core::EntityId id = spawn_vehicle(registry, {0.5f, 0.5f}, {5.0f, 0.0f});
+    registry.add(id, world::Vehicle{2, {}, {}, 1.0f});
+
+    // When
+    for (int tick = 0; tick < 20; ++tick) system.update(0.05f);
+
+    // Then: its front stops at the wall, its centre a whole tile short of it
+    EXPECT_LE(registry.get<world::Position>(id)->point.x, 2.0f);
     EXPECT_GT(drive_of(registry, id).blocked, 0);
 }
 
