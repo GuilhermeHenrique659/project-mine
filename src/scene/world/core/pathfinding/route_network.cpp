@@ -7,6 +7,7 @@
 
 #include "logging/logger.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/power.hpp"
 #include "scene/world/core/faction.hpp"
@@ -59,24 +60,46 @@ std::vector<RouteRequest> HeadquartersRoutePlanner::plan(const core::Registry& r
     return keys;
 }
 
-std::vector<RouteRequest> LogisticRoutePlanner::plan(const core::Registry& registry) const {
+namespace {
+
+// A Logistic route of `cargo` from every `storage_type` building to each building of its
+// faction that `wants` says takes that cargo.
+template <typename Wants>
+std::vector<RouteRequest> plan_logistic(const core::Registry& registry, BuildingType storage_type,
+                                        RouteCargo cargo, Wants wants) {
     std::vector<RouteRequest> requests;
     for (const core::Entity& storage : registry.entities()) {
         const Building* building = registry.get<Building>(storage.id);
-        if (building == nullptr || building->type != BuildingType::Storage) {
+        if (building == nullptr || building->type != storage_type) {
             continue;
         }
-        for (const core::Entity& producer : registry.entities()) {
-            const Generator* generator = registry.get<Generator>(producer.id);
-            const bool fuelled = generator != nullptr && generator->spec.input.has_value();
-            if (registry.has<Building>(producer.id) &&
-                (registry.has<Producer>(producer.id) || fuelled || registry.has<Supply>(producer.id)) &&
-                same_faction(registry, storage.id, producer.id)) {
-                requests.push_back({{storage.id, producer.id}, RouteKind::Logistic});
+        for (const core::Entity& target : registry.entities()) {
+            if (registry.has<Building>(target.id) && wants(target.id) &&
+                same_faction(registry, storage.id, target.id)) {
+                requests.push_back({{storage.id, target.id}, RouteKind::Logistic, cargo});
             }
         }
     }
     return requests;
+}
+
+} // namespace
+
+std::vector<RouteRequest> LogisticRoutePlanner::plan(const core::Registry& registry) const {
+    return plan_logistic(registry, BuildingType::Storage, RouteCargo::Solid, [&](core::EntityId id) {
+        const Generator* generator = registry.get<Generator>(id);
+        const bool fuelled = generator != nullptr && generator->spec.input.has_value();
+        return registry.has<Producer>(id) || fuelled || registry.has<Supply>(id);
+    });
+}
+
+std::vector<RouteRequest> LiquidLogisticRoutePlanner::plan(const core::Registry& registry) const {
+    return plan_logistic(registry, BuildingType::LiquidStorage, RouteCargo::Liquid,
+                         [&](core::EntityId id) {
+                             const BuildingType type = registry.get<Building>(id)->type;
+                             return registry.has<LiquidInventory>(id) &&
+                                    type != BuildingType::LiquidStorage && type != BuildingType::Pipe;
+                         });
 }
 
 CompositeRoutePlanner::CompositeRoutePlanner(std::vector<std::unique_ptr<RoutePlanner>> planners)
@@ -95,6 +118,7 @@ std::unique_ptr<RoutePlanner> default_route_planner() {
     std::vector<std::unique_ptr<RoutePlanner>> planners;
     planners.push_back(std::make_unique<HeadquartersRoutePlanner>());
     planners.push_back(std::make_unique<LogisticRoutePlanner>());
+    planners.push_back(std::make_unique<LiquidLogisticRoutePlanner>());
     return std::make_unique<CompositeRoutePlanner>(std::move(planners));
 }
 
@@ -134,7 +158,7 @@ void RouteNetwork::rebuild(const core::Registry& registry, const Terrain& terrai
         // Kept when nothing was built on its path (or, unreachable, while nothing was removed):
         // searching again would find the same.
         const auto kept = std::find_if(previous.begin(), previous.end(), [&](const Route& route) {
-            if (!(route.key == key) || route.kind != request.kind) {
+            if (!(route.key == key) || route.kind != request.kind || route.cargo != request.cargo) {
                 return false;
             }
             if (!route.reachable()) {
@@ -160,7 +184,8 @@ void RouteNetwork::rebuild(const core::Registry& registry, const Terrain& terrai
         }
         ++searched_;
         auto path = find_path(from->tile, to->tile, is_blocked, max_search_nodes_);
-        routes_.push_back({key, path ? std::move(*path) : std::vector<TileCoord>{}, request.kind});
+        routes_.push_back({key, path ? std::move(*path) : std::vector<TileCoord>{}, request.kind,
+                           request.cargo});
     }
     ++revision_;
 

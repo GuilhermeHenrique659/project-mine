@@ -9,6 +9,7 @@
 #include "event/event_bus.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/hauler.hpp"
+#include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/route_follower.hpp"
@@ -450,4 +451,22 @@ TEST(HaulSystem, TakeModeNeverUnloadsIntoTheProducer) {
     // Then: it keeps the steel instead of dropping it back
     EXPECT_EQ(f.inventory(worker).count(world::items::Steel), 40);
     EXPECT_EQ(f.inventory(f.mine).count(world::items::Steel), 0);
+}
+
+TEST(HaulSystem, ARequestForALiquidRouteIsIgnored) {
+    // Given: a liquid storage and an oil pump
+    Fixture f;
+    const auto tank = f.add(world::BuildingType::LiquidStorage, {3, 4});
+    const auto pump = f.add(world::BuildingType::OilPump, {6, 4});
+    f.registry.add(tank, world::LiquidInventory{100});
+    f.registry.add(pump, world::LiquidInventory{100});
+    f.network.rebuild(f.registry, f.terrain);
+    f.add_worker();
+
+    // When
+    f.bus.publish(world::HaulersRequested{{tank, pump}, world::HaulMode::Take, 1});
+
+    // Then
+    ASSERT_NE(f.network.find({tank, pump}), nullptr);
+    EXPECT_EQ(f.haulers(), 0);
 }

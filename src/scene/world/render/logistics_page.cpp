@@ -100,6 +100,10 @@ void LogisticsPage::build_tree(const std::vector<Line>& lines) const {
         auto add = ui::button("+")
                        .on_click([this, route] { on_assign_(route, chosen_mode(route), 1); })
                        .build();
+        // Workers cannot carry liquids.
+        const bool workers = line.cargo == ::world::RouteCargo::Solid;
+        remove->set_visible(workers);
+        add->set_visible(workers);
         auto label = gl::text(ui::theme::Text);
         rows_.push_back({label.get(), take.get(), put.get(), remove.get(), add.get()});
         list.child(gl::indented_row()
@@ -122,10 +126,10 @@ void LogisticsPage::sync(const ui::Canvas& canvas) const {
     std::vector<Line> lines;
     for (std::size_t i = 0; i < report.size(); ++i) {
         if (gl::starts_group(report, i, type_of)) {
-            lines.push_back({true, report[i].to_type, {}});
+            lines.push_back({true, report[i].to_type, {}, {}});
         }
         if (!folded_.contains(report[i].to_type)) {
-            lines.push_back({false, report[i].to_type, report[i].key});
+            lines.push_back({false, report[i].to_type, report[i].key, report[i].cargo});
         }
     }
     if (!built_ || lines != lines_) {

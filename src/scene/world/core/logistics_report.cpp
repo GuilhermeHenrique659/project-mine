@@ -30,6 +30,7 @@ std::vector<LogisticEntry> logistics_report(const core::Registry& registry,
         }
         LogisticEntry entry{route.key, end_of(registry, route.key.from),
                             end_of(registry, route.key.to), route.tiles.size()};
+        entry.cargo = route.cargo;
         if (const Building* to = registry.get<Building>(route.key.to)) {
             entry.to_type = to->type;
         }

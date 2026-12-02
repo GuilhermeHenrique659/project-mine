@@ -99,7 +99,9 @@ HaulSystem::HaulSystem(core::Registry& registry, event::EventBus& bus, const Rou
 void HaulSystem::assign(RouteKey route, HaulMode mode, int count) {
     const Route* found = network_.find(route);
     const core::EntityId headquarters = find_headquarters(registry_, owner_of(registry_, route.from));
-    if (found == nullptr || found->kind != RouteKind::Logistic || headquarters == 0) {
+    // Workers cannot carry liquids: only solid routes take haulers.
+    if (found == nullptr || found->kind != RouteKind::Logistic ||
+        found->cargo != RouteCargo::Solid || headquarters == 0) {
         return;
     }
     std::vector<core::EntityId> hired;

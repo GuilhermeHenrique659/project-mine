@@ -28,6 +28,7 @@ struct LogisticEntry {
     std::size_t length = 0; // tiles; 0 = unreachable
     int haulers = 0;
     std::optional<HaulMode> mode = std::nullopt;
+    RouteCargo cargo = RouteCargo::Solid;
     BuildingType to_type = BuildingType::Headquarters; // the destination's type
 };
 

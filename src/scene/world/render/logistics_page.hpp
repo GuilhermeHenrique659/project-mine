@@ -29,7 +29,7 @@ namespace scene::world {
 // two checkbox columns "Take" and "Put" (each click asks for the mode with that direction
 // switched through `on_mode`: both checked = Both; the last checked box cannot be
 // unchecked), then "-" and "+" (ask to release / assign one hauler in that mode through
-// `on_assign`). A route with haulers shows their mode; one without shows the mode last
+// `on_assign`; hidden on a Liquid route: workers cannot carry liquids). A route with haulers shows their mode; one without shows the mode last
 // chosen here (Take at first). A hint to build a storage when there is no route. A widget
 // tree kept between frames, listing only `faction`'s routes: rebuilt only when the lines change (a route added or removed, a
 // group hidden or shown), otherwise only texts and checkboxes are updated. The registry and
@@ -57,6 +57,7 @@ private:
         bool heading = false;
         ::world::BuildingType type{};
         ::world::RouteKey route{};
+        ::world::RouteCargo cargo = ::world::RouteCargo::Solid;
         bool operator==(const Line&) const = default;
     };
     struct Row {

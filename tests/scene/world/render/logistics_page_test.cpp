@@ -8,6 +8,7 @@
 #include "core/registry.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/hauler.hpp"
+#include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
@@ -30,7 +31,7 @@ struct ModeChange {
 struct Page {
     core::Registry registry;
     world::Terrain terrain{7};
-    world::RouteNetwork network{std::make_unique<world::LogisticRoutePlanner>()};
+    world::RouteNetwork network{world::default_route_planner()};
     std::vector<Assign> assigns;
     std::vector<ModeChange> modes;
     scene::world::LogisticsPage page{
@@ -278,4 +279,22 @@ TEST(LogisticsPage, KeepsItsControlsBetweenLayoutsWhileNothingChanges) {
 
     // Then
     EXPECT_EQ(&p.page.take_checkbox(0), before);
+}
+
+TEST(LogisticsPage, ALiquidRouteHasNoWorkerButtons) {
+    // Given: a liquid storage and an oil pump (the page's planner is the default one)
+    Page p;
+    const auto tank = p.add(world::BuildingType::LiquidStorage, {0, 0});
+    const auto pump = p.add(world::BuildingType::OilPump, {3, 0});
+    p.registry.add(tank, world::LiquidInventory{100});
+    p.registry.add(pump, world::LiquidInventory{100});
+    p.network.rebuild(p.registry, p.terrain);
+
+    // When
+    p.page.layout({0.0f, 0.0f, 1000.0f, 600.0f}, p.canvas);
+
+    // Then
+    EXPECT_FALSE(p.page.remove_button(0).visible());
+    EXPECT_FALSE(p.page.add_button(0).visible());
+    EXPECT_TRUE(p.page.take_checkbox(0).visible());
 }

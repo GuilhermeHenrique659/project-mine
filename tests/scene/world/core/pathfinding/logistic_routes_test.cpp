@@ -5,6 +5,7 @@
 
 #include "core/registry.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/power.hpp"
 #include "scene/world/core/faction.hpp"
@@ -20,6 +21,7 @@ std::unique_ptr<world::RoutePlanner> hq_and_logistics() {
     std::vector<std::unique_ptr<world::RoutePlanner>> planners;
     planners.push_back(std::make_unique<world::HeadquartersRoutePlanner>());
     planners.push_back(std::make_unique<world::LogisticRoutePlanner>());
+    planners.push_back(std::make_unique<world::LiquidLogisticRoutePlanner>());
     return std::make_unique<world::CompositeRoutePlanner>(std::move(planners));
 }
 
@@ -170,4 +172,49 @@ TEST(LogisticRoutes, AStorageGetsALogisticRouteToEverySupplyBuildingToStockIt) {
     const world::Route* route = f.network.find({storage, barracks});
     ASSERT_NE(route, nullptr);
     EXPECT_EQ(route->kind, world::RouteKind::Logistic);
+}
+
+TEST(LogisticRoutes, ALiquidStorageGetsLiquidRoutesToBuildingsWithTanksOnly) {
+    // Given: a liquid storage, an oil pump and a pipe with tanks, a mine and another liquid storage
+    Fixture f;
+    const auto tank = f.add(world::BuildingType::LiquidStorage, {0, 0});
+    const auto pump = f.add(world::BuildingType::OilPump, {5, 0});
+    const auto pipe = f.add(world::BuildingType::Pipe, {0, 5});
+    const auto other_tank = f.add(world::BuildingType::LiquidStorage, {5, 5});
+    const auto mine = f.add_producer({-5, 0});
+    for (const auto id : {pump, pipe, other_tank, tank}) {
+        f.registry.add(id, world::LiquidInventory{100});
+    }
+
+    // When
+    f.network.rebuild(f.registry, f.terrain);
+
+    // Then
+    const world::Route* to_pump = f.network.find({tank, pump});
+    ASSERT_NE(to_pump, nullptr);
+    EXPECT_EQ(to_pump->kind, world::RouteKind::Logistic);
+    EXPECT_EQ(to_pump->cargo, world::RouteCargo::Liquid);
+    EXPECT_EQ(f.network.find({tank, pipe}), nullptr);
+    EXPECT_EQ(f.network.find({tank, other_tank}), nullptr);
+    EXPECT_EQ(f.network.find({tank, mine}), nullptr);
+}
+
+TEST(LogisticsReport, IncludesTheLiquidRoutesWithTheirCargo) {
+    // Given
+    Fixture f;
+    const auto tank = f.add(world::BuildingType::LiquidStorage, {0, 0});
+    const auto pump = f.add(world::BuildingType::OilPump, {5, 0});
+    f.registry.add(pump, world::LiquidInventory{100});
+    for (const auto id : {tank, pump}) {
+        world::set_owner(f.registry, id, world::PlayerFaction);
+    }
+    f.network.rebuild(f.registry, f.terrain);
+
+    // When
+    const auto report = world::logistics_report(f.registry, f.network, world::PlayerFaction);
+
+    // Then
+    ASSERT_EQ(report.size(), 1u);
+    EXPECT_EQ(report[0].key, (world::RouteKey{tank, pump}));
+    EXPECT_EQ(report[0].cargo, world::RouteCargo::Liquid);
 }
