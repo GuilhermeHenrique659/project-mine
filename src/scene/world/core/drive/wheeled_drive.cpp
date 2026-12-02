@@ -69,7 +69,8 @@ DriveControl WheeledDrive::control_towards(WorldPoint direction) const {
     const float left = length(direction);
     // Its tightest forward turn to that side is a circle touching it at its position; a
     // point inside that circle cannot be reached by rolling forward.
-    const float radius = turn_radius();
+    // At speed the tyres' grip opens the tightest arc wider than full lock.
+    const float radius = std::max(turn_radius(), state_.speed * state_.speed / spec_.grip);
     const WorldPoint side{-std::sin(state_.heading), std::cos(state_.heading)};
     const float side_sign = off >= 0.0f ? 1.0f : -1.0f;
     // It turns about its rear axle, half a wheelbase behind its position.
@@ -78,7 +79,10 @@ DriveControl WheeledDrive::control_towards(WorldPoint direction) const {
     const WorldPoint centre{side.x * radius * side_sign - ahead.x * back,
                             side.y * radius * side_sign - ahead.y * back};
     const bool reversing = state_.speed < 0.0f;
-    const bool inside_turn = distance(centre, direction) < radius * (reversing ? ClearOfTurn : 1.0f);
+    // The body's centre circles that centre half a wheelbase off the axle, a bit wider.
+    const float body_radius = std::hypot(radius, back);
+    const bool inside_turn =
+        distance(centre, direction) < body_radius * (reversing ? ClearOfTurn : 1.0f);
     const float reverse_beyond = reversing ? StopReversingAngle : StartReversingAngle;
     if (std::abs(off) > reverse_beyond || inside_turn) {
         // Backing up with the wheels turned the other way swings the nose towards it.

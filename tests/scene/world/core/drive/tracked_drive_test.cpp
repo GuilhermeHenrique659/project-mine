@@ -194,10 +194,10 @@ TEST(TrackedDrive, TheBattleTankStopsAFullPivotWithinAFewDegreesOfLettingGo) {
     // When: the steering is let go
     drive_for(drive, {}, 2.0f);
 
-    // Then: it stopped turning less than 30 degrees further on
+    // Then: it stopped turning less than 25 degrees further on
     const float overshoot = std::remainder(drive.state().heading - released_at,
                                            2.0f * std::numbers::pi_v<float>);
-    EXPECT_LT(std::abs(overshoot), 30.0f * std::numbers::pi_v<float> / 180.0f);
+    EXPECT_LT(std::abs(overshoot), 25.0f * std::numbers::pi_v<float> / 180.0f);
     EXPECT_NEAR(drive.state().turn_rate, 0.0f, 0.01f);
 }
 
