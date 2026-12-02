@@ -22,10 +22,13 @@ bool tile_blocked(const core::Registry& registry, const Terrain& terrain, TileCo
 
 bool body_blocked(const core::Registry& registry, const Terrain& terrain, WorldPoint point,
                   float radius, RouteKey passable) {
-    for (const float dx : {-radius, radius}) {
-        for (const float dy : {-radius, radius}) {
-            if (tile_blocked(registry, terrain, tile_containing({point.x + dx, point.y + dy}),
-                             passable)) {
+    // Every tile the square covers, not only its corners: a body wider than a tile
+    // (a vehicle) would otherwise pass over a narrow obstacle between them.
+    const TileCoord low = tile_containing({point.x - radius, point.y - radius});
+    const TileCoord high = tile_containing({point.x + radius, point.y + radius});
+    for (int x = low.x; x <= high.x; ++x) {
+        for (int y = low.y; y <= high.y; ++y) {
+            if (tile_blocked(registry, terrain, TileCoord{x, y}, passable)) {
                 return true;
             }
         }

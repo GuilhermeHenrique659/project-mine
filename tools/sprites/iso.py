@@ -10,13 +10,17 @@ from pixel import TILE_HEIGHT, TILE_WIDTH, shade
 
 
 class IsoCanvas:
-    def __init__(self, image, origin):
-        """`origin`: the screen pixel of world (0, 0, 0)."""
+    def __init__(self, image, origin, scale=1.0):
+        """`origin`: the screen pixel of world (0, 0, 0). `scale` enlarges everything drawn
+        (positions, heights, line widths), so a shape designed for a small footprint fills a
+        bigger one."""
         self.image = image
+        self.scale = scale
         self.ox, self.oy = origin
         self.height, self.width = len(image), len(image[0])
 
     def to_screen(self, x, y, z=0.0):
+        x, y, z = x * self.scale, y * self.scale, z * self.scale
         return (self.ox + (x - y) * TILE_WIDTH / 2, self.oy + (x + y) * TILE_HEIGHT / 2 - z)
 
     def put(self, sx, sy, color):
@@ -27,8 +31,11 @@ class IsoCanvas:
     def box(self, x0, y0, x1, y1, z0, z1, top, left, right):
         """A box over [x0, x1] x [y0, y1] x [z0, z1]. Each face is a color or a function
         (u, v) -> color with u, v in [0, 1] across the face (v = 0 at the bottom / back)."""
+        k = self.scale
+        x0, y0, x1, y1, z0, z1 = x0 * k, y0 * k, x1 * k, y1 * k, z0 * k, z1 * k
         hw, hh = TILE_WIDTH / 2, TILE_HEIGHT / 2
-        corners = [self.to_screen(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+        corners = [(self.ox + (x - y) * hw, self.oy + (x + y) * hh - z)
+                   for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
         min_x = max(0, int(min(c[0] for c in corners)) - 1)
         max_x = min(self.width - 1, int(max(c[0] for c in corners)) + 1)
         min_y = max(0, int(min(c[1] for c in corners)) - 1)
@@ -58,6 +65,7 @@ class IsoCanvas:
     def line(self, a, b, color, thickness=1):
         """A line between two world points (x, y, z)."""
         (ax, ay), (bx, by) = self.to_screen(*a), self.to_screen(*b)
+        thickness = max(1, round(thickness * self.scale))
         steps = int(max(abs(bx - ax), abs(by - ay))) + 1
         for i in range(steps + 1):
             t = i / steps
@@ -68,6 +76,7 @@ class IsoCanvas:
 
     def dot(self, point, color, radius=1.0):
         sx, sy = self.to_screen(*point)
+        radius *= self.scale
         r = math.ceil(radius)
         for dy in range(-r, r + 1):
             for dx in range(-r, r + 1):

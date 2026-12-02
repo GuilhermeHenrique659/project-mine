@@ -40,7 +40,7 @@ inline constexpr int AiUnreachableRadius = 16;
 inline constexpr int AiSiteAttempts = 4;
 
 // How far (in tiles, from its headquarters' centre) an AI places buildings that need no ore.
-inline constexpr int AiBuildRadius = 24;
+inline constexpr int AiBuildRadius = 48;
 
 // How many idle workers an AI keeps for construction when it staffs its buildings.
 inline constexpr int AiBuilderReserve = 10;

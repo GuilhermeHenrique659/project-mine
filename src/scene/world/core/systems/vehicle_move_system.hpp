@@ -25,8 +25,8 @@ private:
     const Terrain* terrain_;
 };
 
-// How far (in tiles) a vehicle's body reaches from its position, for collisions: as
-// far as a character's for now.
+// How far (in tiles) the body of a driven entity without a Vehicle (its own
+// Vehicle::body_radius otherwise) reaches from its position, for collisions.
 constexpr float VehicleRadius = CharacterSize / 2.0f;
 
 } // namespace world

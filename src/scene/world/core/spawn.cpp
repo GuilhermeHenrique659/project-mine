@@ -3,6 +3,7 @@
 #include <set>
 #include <utility>
 
+#include "scene/world/core/collision.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/unit.hpp"
 #include "scene/world/core/occupancy.hpp"
@@ -28,11 +29,12 @@ std::set<std::pair<int, int>> unit_tiles(const core::Registry& registry) {
 } // namespace
 
 std::optional<TileCoord> spawn_tile(const core::Registry& registry, const Terrain& terrain,
-                                    const Building& building) {
+                                    const Building& building, float clearance) {
     const std::set<std::pair<int, int>> units = unit_tiles(registry);
     const auto is_free = [&](TileCoord tile) {
         return building_at(registry, tile) == 0 && terrain.tile_at(tile) != TileType::Water &&
-               !units.contains({tile.x, tile.y});
+               !units.contains({tile.x, tile.y}) &&
+               !body_blocked(registry, terrain, centre_of(tile), clearance);
     };
     // Rings around the footprint, nearest first; each ring only adds its border tiles.
     const int left = building.tile.x;

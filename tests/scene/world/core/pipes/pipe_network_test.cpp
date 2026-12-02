@@ -235,14 +235,14 @@ TEST(PipeFlowSystem, ANewPipeConnectsOnceItIsCompleted) {
 }
 
 TEST(PipeFlowSystem, APumpFeedsOilToARefineryWhichSendsOnlyItsFuelToAStorage) {
-    // Given: pump (0..1, 0..1), pipe line on y = 2, refinery (0..2, 3..5), storage (4..5, 0..1)
+    // Given: pump (0..3, 0..3), pipe line on y = 4, refinery (0..11, 5..16), storage (6..10, -1..3)
     Fixture f;
-    for (int x = 0; x < 6; ++x) {
-        f.add(BuildingType::Pipe, {x, 2});
+    for (int x = 0; x < 11; ++x) {
+        f.add(BuildingType::Pipe, {x, 4});
     }
     const auto pump = f.add(BuildingType::OilPump, {0, 0});
-    const auto refinery = f.add(BuildingType::Refinery, {0, 3});
-    const auto storage = f.add(BuildingType::LiquidStorage, {4, 0});
+    const auto refinery = f.add(BuildingType::Refinery, {0, 5});
+    const auto storage = f.add(BuildingType::LiquidStorage, {6, -1});
     f.tank(pump).add(world::items::Oil, 20);
     f.tank(refinery).add(world::items::Fuel, 30);
     world::PipeFlowSystem system{f.registry, f.bus};

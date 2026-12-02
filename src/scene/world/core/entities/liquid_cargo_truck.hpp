@@ -23,6 +23,8 @@ inline constexpr int LiquidCargoTruckHealth = 200;
 // Its fuel tank: Fuel it holds and burns per tile driven.
 inline constexpr int LiquidCargoTruckFuelCapacity = 200;
 inline constexpr float LiquidCargoTruckFuelPerTile = 0.2f;
+// Its body is about 2.5 m (1.25 tiles) wide: it reaches 0.75 tiles around its centre.
+inline constexpr float LiquidCargoTruckBodyRadius = 0.75f;
 // Its tank: any one liquid at a time (Fuel, Oil...).
 inline constexpr int LiquidCargoTruckCapacity = 3000;
 

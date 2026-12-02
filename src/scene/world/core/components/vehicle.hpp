@@ -18,10 +18,13 @@ inline constexpr float BoardReach = 2.0f;
 // boarding order. A vehicle moves and shoots only while someone is inside (is_crewed).
 // The passengers are not saved: a loaded vehicle is empty. `sprite` names the sheet it is
 // drawn with (graphics::vehicle_sprite_name: "battle_tank" = units/battle_tank).
+// `body_radius` (tiles) is how far its body reaches from its position for collisions
+// (see VehicleMoveSystem), sized to the drawn hull.
 struct Vehicle {
     std::size_t seats = 0;
     std::vector<core::EntityId> passengers;
     std::string sprite;
+    float body_radius = 0.5f;
 };
 
 // A character sitting in `vehicle`: it is not drawn, does not walk, collide, shoot or get

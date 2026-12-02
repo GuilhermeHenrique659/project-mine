@@ -86,14 +86,15 @@ void DevSystem::spawn(const DevSpawnRequested& request) {
         return;
     }
     // Out on a free tile around the one `near` stands on; on it only when none is free.
-    WorldPoint point = near->point;
-    const Building around{BuildingType::Headquarters, tile_containing(near->point), {1, 1}};
-    if (const auto tile = spawn_tile(registry_, terrain_, around)) {
-        point = centre_of(*tile);
-    }
     const auto id = factory_.spawn(registry_, request.archetype, request.label);
     if (!id) {
         return;
+    }
+    WorldPoint point = near->point;
+    const Building around{BuildingType::Headquarters, tile_containing(near->point), {1, 1}};
+    if (const auto tile =
+            spawn_tile(registry_, terrain_, around, body_radius_of(registry_, *id, 0.0f))) {
+        point = centre_of(*tile);
     }
     if (auto* position = registry_.get<Position>(*id)) {
         position->point = point;

@@ -24,7 +24,7 @@ core::EntityId spawn_vehicle(core::Registry& registry, std::string label, WorldP
     const core::EntityId id = spawn_unit(registry, std::move(label), position);
     // A vehicle carries people, it does not build.
     registry.remove<Builder>(id);
-    registry.add(id, Vehicle{spec.seats, {}, spec.sprite});
+    registry.add(id, Vehicle{spec.seats, {}, spec.sprite, spec.body_radius});
     registry.add(id, Mover{spec.speed});
     registry.add(id, DriveControl{});
     registry.add(id, Health{spec.health, spec.health});
@@ -82,11 +82,24 @@ bool carries_player(const core::Registry& registry, core::EntityId vehicle) {
                        [&](core::EntityId id) { return registry.has<PlayerControlled>(id); });
 }
 
+float body_radius_of(const core::Registry& registry, core::EntityId id, float fallback) {
+    const Vehicle* vehicle = registry.get<Vehicle>(id);
+    return vehicle != nullptr ? vehicle->body_radius : fallback;
+}
+
 core::EntityId vehicle_at(const core::Registry& registry, TileCoord tile) {
     for (const core::Entity& entity : registry.entities()) {
         const auto* position = registry.get<Position>(entity.id);
-        if (position != nullptr && registry.has<Vehicle>(entity.id) &&
-            tile_containing(position->point) == tile) {
+        const auto* vehicle = registry.get<Vehicle>(entity.id);
+        if (position == nullptr || vehicle == nullptr) {
+            continue;
+        }
+        // Any tile its hull covers, not only the one its centre is on.
+        const float reach = vehicle->body_radius;
+        const WorldPoint at = position->point;
+        const TileCoord low = tile_containing({at.x - reach, at.y - reach});
+        const TileCoord high = tile_containing({at.x + reach, at.y + reach});
+        if (tile.x >= low.x && tile.x <= high.x && tile.y >= low.y && tile.y <= high.y) {
             return entity.id;
         }
     }

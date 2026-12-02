@@ -10,7 +10,8 @@
 
 namespace world {
 
-// How close (tiles) a pellet must pass to a character's or vehicle's position to hit it.
+// How close (tiles) a pellet must pass to a character's position to hit it; a vehicle is
+// hit within its Vehicle::body_radius when that is larger.
 inline constexpr float ShotHitRadius = 0.35f;
 
 // Where one pellet of an aimed shot ends: on what it hit (`target`), or at the weapon's
@@ -23,7 +24,7 @@ struct Pellet {
 // The pellets `shooter` fires with `weapon` along world `direction` (any length): weapon.pellets
 // straight lines from its position, spread evenly over the weapon's cone. Each stops at the
 // first thing it meets that can be hit: a building covering the tile it crosses, or a
-// character or vehicle it passes within ShotHitRadius of. Passed through: the shooter,
+// character it passes within ShotHitRadius of, or vehicle within its body_radius. Passed through: the shooter,
 // passengers, dodging bodies (see Dodger) and everything of the shooter's own faction except
 // a TrainingTarget. Empty when the shooter has no position or the direction is zero. Used
 // both to fire (AimedFireSystem) and to show the aim.

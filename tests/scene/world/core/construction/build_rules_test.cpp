@@ -75,7 +75,7 @@ TEST(BuildRules, EachFactionMayBuildItsOwnHeadquarters) {
     // Given: the player's headquarters stands, away from Grass
     core::Registry registry;
     const world::Terrain terrain(7);
-    place(registry, world::BuildingType::Headquarters, {10, 10}, world::PlayerFaction);
+    place(registry, world::BuildingType::Headquarters, {40, 40}, world::PlayerFaction);
 
     // When
     const auto rival = world::can_build(registry, headquarters(), Grass, terrain, Rival, nullptr);
@@ -168,18 +168,32 @@ TEST(BuildRules, TheCostMustBeInThePayersInventory) {
 
 namespace {
 
+world::Construction catalog_mine() { return *world::find_construction(world::BuildingType::Mine); }
+
+// Whether no tile of a mine's footprint from `origin` is water.
+bool dry_footprint(const world::Terrain& terrain, world::TileCoord origin) {
+    const world::TileSize size = catalog_mine().size;
+    for (int dy = 0; dy < size.height; ++dy) {
+        for (int dx = 0; dx < size.width; ++dx) {
+            if (terrain.tile_at({origin.x + dx, origin.y + dy}) == world::TileType::Water) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 std::optional<world::TileCoord> find_ore(const world::Terrain& terrain) {
     for (int x = -60; x < 60; ++x) {
         for (int y = -60; y < 60; ++y) {
-            if (world::is_ore(terrain.tile_at({x, y}))) {
+            const world::TileType type = terrain.tile_at({x, y});
+            if (world::is_ore(type) && type != world::TileType::CrudeOil && dry_footprint(terrain, {x, y})) {
                 return world::TileCoord{x, y};
             }
         }
     }
     return std::nullopt;
 }
-
-world::Construction catalog_mine() { return *world::find_construction(world::BuildingType::Mine); }
 
 } // namespace
 
@@ -198,7 +212,7 @@ TEST(BuildRules, AMineMustStandOnAnOreTile) {
     // Given
     core::Registry registry;
     const world::Terrain terrain(7);
-    place(registry, world::BuildingType::Headquarters, {5, 5});
+    place(registry, world::BuildingType::Headquarters, {-40, -40});
     world::SolidInventory inventory(10);
     inventory.add(world::items::IronOre, 100);
     const auto ore = find_ore(terrain);

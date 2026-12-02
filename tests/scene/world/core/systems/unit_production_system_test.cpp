@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/registry.hpp"
+#include "scene/world/core/collision.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/persistent.hpp"
 #include "scene/world/core/components/production_methods.hpp"
@@ -37,7 +38,7 @@ struct VehicleFactoryFixture {
         if (walled_in) {
             // A wall over every tile the factory could spawn on; the factory sits inside it.
             const core::EntityId wall = registry.create("Wall");
-            registry.add(wall, world::Building{world::BuildingType::Storage, {-9, -9}, {21, 21}});
+            registry.add(wall, world::Building{world::BuildingType::Storage, {-9, -9}, {30, 30}});
         }
         const world::Construction& entry = *world::find_construction(world::BuildingType::VehicleFactory);
         id = registry.create("Vehicle Factory");
@@ -97,16 +98,17 @@ TEST(UnitProductionSystem, AStaffedVehicleFactoryRollsOutABattleTankBesideItAfte
     const std::size_t before = f.tanks().size();
     f.run(1);
 
-    // Then: on a free tile just outside the 3x3 footprint (1..3), every part used up
+    // Then: outside the 12x12 footprint (1..12) with its whole hull clear of it (the tank
+    // reaches a tile around its centre), every part used up
     EXPECT_EQ(before, 0u);
     ASSERT_EQ(f.tanks().size(), 1u);
-    const world::TileCoord tile =
-        world::tile_containing(f.registry.get<world::Position>(f.tanks()[0])->point);
-    EXPECT_EQ(world::building_at(f.registry, tile), 0u);
-    EXPECT_GE(tile.x, 0);
-    EXPECT_LE(tile.x, 4);
-    EXPECT_GE(tile.y, 0);
-    EXPECT_LE(tile.y, 4);
+    const world::WorldPoint at = f.registry.get<world::Position>(f.tanks()[0])->point;
+    EXPECT_FALSE(world::body_blocked(f.registry, f.terrain, at, world::BattleTankBodyRadius));
+    const world::TileCoord tile = world::tile_containing(at);
+    EXPECT_GE(tile.x, -1);
+    EXPECT_LE(tile.x, 14);
+    EXPECT_GE(tile.y, -1);
+    EXPECT_LE(tile.y, 14);
     EXPECT_EQ(f.count(f.id, world::items::Engine), 0);
     EXPECT_EQ(f.count(f.id, world::items::Weapon), 0);
     EXPECT_EQ(f.count(f.id, world::items::Steel), 0);

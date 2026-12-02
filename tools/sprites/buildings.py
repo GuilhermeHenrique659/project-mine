@@ -15,9 +15,11 @@ import sys
 from iso import IsoCanvas, lit_faces
 from pixel import blank, mix, shade, write_sprite
 
-# Headquarters: 5x5 tiles -> a 320x160 ground diamond.
-HQ_FRAME_W, HQ_FRAME_H = 336, 352
-HQ_ANCHOR = (168, 264)          # the footprint centre
+# Designed on a 5x5 footprint (frame 336x352, anchor (168, 264)) and drawn scaled to the
+# game's 14x14 headquarters (1 tile ~ 2 m).
+HQ_SCALE = 14 / 5
+HQ_FRAME_W, HQ_FRAME_H = round(336 * HQ_SCALE), round(352 * HQ_SCALE)
+HQ_ANCHOR = (HQ_FRAME_W // 2, round(264 * HQ_SCALE))  # the footprint centre
 HQ_FRAMES = 8                   # one antenna turn
 HQ_FPS = 4
 
@@ -80,7 +82,7 @@ def neon_band(color, low, high):
 
 def headquarters(frame):
     image = blank(HQ_FRAME_W, HQ_FRAME_H)
-    canvas = IsoCanvas(image, HQ_ANCHOR)
+    canvas = IsoCanvas(image, HQ_ANCHOR, HQ_SCALE)
     rng = random.Random(7)
 
     # Concrete plinth with hazard edges.

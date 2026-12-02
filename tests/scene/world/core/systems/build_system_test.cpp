@@ -61,8 +61,8 @@ TEST(BuildSystem, ARequestedHeadquartersStandsFinishedOnItsTile) {
     EXPECT_EQ(f.registry.get<world::Persistent>(hq.id)->archetype, "building");
     const world::Position* position = f.registry.get<world::Position>(hq.id);
     ASSERT_NE(position, nullptr);
-    EXPECT_FLOAT_EQ(position->point.x, 4.5f); // centre of its 5x5 footprint
-    EXPECT_FLOAT_EQ(position->point.y, 5.5f);
+    EXPECT_FLOAT_EQ(position->point.x, 9.0f); // centre of its 14x14 footprint
+    EXPECT_FLOAT_EQ(position->point.y, 10.0f);
 }
 
 TEST(BuildSystem, ARefusedRequestBuildsNothing) {
@@ -128,7 +128,7 @@ TEST(Build, PaysTheCostAndStartsAConstructionSite) {
     // Given
     Fixture f;
     world::build(f.registry, f.factory, *world::find_construction(world::BuildingType::Headquarters),
-                 {-3, -3}, f.terrain, f.player); // 5x5: clear of Grass
+                 {-20, -20}, f.terrain, f.player); // 14x14: clear of Grass
     world::SolidInventory* inventory = f.registry.get<world::SolidInventory>(f.player);
     inventory->add(world::items::IronOre, 15);
 
@@ -149,7 +149,7 @@ TEST(Build, WithoutEnoughResourcesTakesNothing) {
     // Given
     Fixture f;
     world::build(f.registry, f.factory, *world::find_construction(world::BuildingType::Headquarters),
-                 {-3, -3}, f.terrain, f.player); // 5x5: clear of Grass
+                 {-20, -20}, f.terrain, f.player); // 14x14: clear of Grass
     world::SolidInventory* inventory = f.registry.get<world::SolidInventory>(f.player);
     inventory->add(world::items::IronOre, 9);
 

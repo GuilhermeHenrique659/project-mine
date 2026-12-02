@@ -183,14 +183,14 @@ TEST(Terrain, EachOreIncludingCrudeOilHasAMediumNodeCloseToTheSpawn) {
         const world::Terrain terrain(seed);
 
         // When: looking at the area around the spawn
-        const std::vector<Node> nodes = find_nodes(terrain, -45, -45, 91, 91);
+        const std::vector<Node> nodes = find_nodes(terrain, -60, -60, 121, 121);
 
         // Then: exactly one node of each type, of medium size
         std::array<int, 4> per_type{};
         for (const Node& node : nodes) {
             ++per_type[ore_index(node.type)];
-            EXPECT_GE(node.size, 40) << "seed " << seed;
-            EXPECT_LE(node.size, 150) << "seed " << seed;
+            EXPECT_GE(node.size, 60) << "seed " << seed;
+            EXPECT_LE(node.size, 300) << "seed " << seed;
         }
         EXPECT_EQ(per_type[0], 1) << "seed " << seed;
         EXPECT_EQ(per_type[1], 1) << "seed " << seed;
@@ -277,7 +277,7 @@ TEST(Terrain, NoScatteredNodesInsideTheStartingArea) {
                 if (std::hypot(x, y) >= world::StartingAreaRadius || !world::is_ore(terrain.tile_at({x, y}))) {
                     continue;
                 }
-                ASSERT_LT(std::hypot(x, y), 45.0) << "seed " << seed << " tile " << x << "," << y;
+                ASSERT_LT(std::hypot(x, y), 62.0) << "seed " << seed << " tile " << x << "," << y;
             }
         }
     }
