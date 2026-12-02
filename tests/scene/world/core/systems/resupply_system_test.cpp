@@ -397,12 +397,12 @@ TEST(ResupplySystem, ThePlayersTankIsResuppliedOnRequestWhenASupplyIsInReach) {
     const core::EntityId outpost = add_outpost(f, {2, 0}, 5000, 500);
     const core::EntityId tank = crewed_tank(f, {1.5f, 0.5f}, 10, 0, true);
     const int capacity = f.registry.get<world::FuelTank>(tank)->capacity();
+    ASSERT_TRUE(world::can_resupply_vehicle(f.registry, tank));
 
     // When
     f.bus.publish(world::VehicleResupplyRequested{tank});
 
     // Then
-    EXPECT_TRUE(world::can_resupply_vehicle(f.registry, tank));
     EXPECT_EQ(diesel_of(f, tank), capacity);
     EXPECT_EQ(f.carried(tank).count(world::items::Ammo), 100);
     EXPECT_EQ(f.registry.get<world::SolidInventory>(outpost)->count(world::items::Ammo), 400);

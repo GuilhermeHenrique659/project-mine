@@ -29,7 +29,10 @@ core::EntityId spawn_vehicle(core::Registry& registry, std::string label, WorldP
     registry.add(id, DriveControl{});
     registry.add(id, Health{spec.health, spec.health});
     registry.add(id, SolidInventory{spec.inventory_slots});
-    registry.add(id, FuelTank{spec.fuel_capacity, spec.fuel_per_tile});
+    // A spec without fuel fields gets no tank (a 0-capacity tank would be empty for good).
+    if (spec.fuel_capacity > 0) {
+        registry.add(id, FuelTank{spec.fuel_capacity, spec.fuel_per_tile});
+    }
     return id;
 }
 

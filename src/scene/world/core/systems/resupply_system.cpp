@@ -13,6 +13,8 @@
 #include "scene/world/core/systems/shoot_system.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/military.hpp"
+#include "scene/world/core/components/combat.hpp"
+#include "scene/world/core/systems/path_follow_system.hpp"
 #include "scene/world/core/components/path_follower.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/vehicle.hpp"
@@ -82,10 +84,45 @@ bool is_finished_supply_of(const core::Registry& registry, core::EntityId supply
            !registry.has<ConstructionSite>(supply) && same_faction(registry, supply, unit);
 }
 
-// Whether a Supply can serve a vehicle at all: a Diesel tank or Ammo slots.
-bool supplies_vehicles(const core::Registry& registry, core::EntityId supply) {
+// Whether a vehicle's own weapon fires Ammo (Weapon items it hauls as cargo do not count).
+bool is_armed(const core::Registry& registry, core::EntityId vehicle) {
+    return registry.has<MountedWeapon>(vehicle);
+}
+
+// Whether a Supply can serve this vehicle at all: a Diesel tank, or Ammo slots for an armed one.
+bool supplies_vehicle(const core::Registry& registry, core::EntityId supply, core::EntityId vehicle) {
     const auto* liquid = registry.get<LiquidInventory>(supply);
-    return (liquid != nullptr && liquid->capacity() > 0) || registry.has<SolidInventory>(supply);
+    return (liquid != nullptr && liquid->capacity() > 0) ||
+           (is_armed(registry, vehicle) && registry.has<SolidInventory>(supply));
+}
+
+// Whether `supply` holds Diesel the vehicle's tank has room for, or Ammo an armed vehicle lacks.
+bool has_what_vehicle_lacks(const core::Registry& registry, core::EntityId supply, core::EntityId vehicle) {
+    const auto* liquid = registry.get<LiquidInventory>(supply);
+    const auto* fuel = registry.get<FuelTank>(vehicle);
+    if (liquid != nullptr && fuel != nullptr && liquid->count(items::Diesel) > 0 &&
+        fuel->amount() < fuel->capacity()) {
+        return true;
+    }
+    const auto* stock = registry.get<SolidInventory>(supply);
+    const auto* cargo = registry.get<SolidInventory>(vehicle);
+    return is_armed(registry, vehicle) && stock != nullptr && cargo != nullptr &&
+           stock->count(items::Ammo) > 0 && cargo->count(items::Ammo) < items::Ammo.max_stack;
+}
+
+// How far (in tiles) the vehicle can still drive; unlimited without a tank or burn rate.
+float fuel_range(const core::Registry& registry, core::EntityId vehicle) {
+    const auto* fuel = registry.get<FuelTank>(vehicle);
+    if (fuel == nullptr || fuel->per_tile <= 0.0f) {
+        return -1.0f;
+    }
+    return static_cast<float>(fuel->amount()) / fuel->per_tile;
+}
+
+// How close a unit must stop to take supplies: a vehicle arrives within VehicleArriveReach of
+// its goal tile (a corner tile's centre is ~0.71 from the footprint) and may coast a little.
+float reach_of(const core::Registry& registry, core::EntityId unit) {
+    return registry.has<Vehicle>(unit) ? SupplyReach + VehicleArriveReach + 0.5f : SupplyReach;
 }
 
 } // namespace
@@ -97,7 +134,7 @@ bool lacks_fuel(const core::Registry& registry, core::EntityId vehicle) {
 
 bool lacks_ammo(const core::Registry& registry, core::EntityId vehicle) {
     const auto* cargo = registry.get<SolidInventory>(vehicle);
-    return cargo != nullptr && weapon_of(registry, vehicle) && cargo->count(items::Ammo) == 0;
+    return cargo != nullptr && is_armed(registry, vehicle) && cargo->count(items::Ammo) == 0;
 }
 
 core::EntityId nearest_supply_for(const core::Registry& registry, core::EntityId vehicle) {
@@ -107,6 +144,7 @@ core::EntityId nearest_supply_for(const core::Registry& registry, core::EntityId
     }
     const bool fuel_wanted = lacks_fuel(registry, vehicle);
     const bool ammo_wanted = lacks_ammo(registry, vehicle);
+    const float range = fuel_range(registry, vehicle);
     core::EntityId nearest = 0;
     float best = 0.0f;
     each_supply(registry, [&](core::EntityId id) {
@@ -121,6 +159,9 @@ core::EntityId nearest_supply_for(const core::Registry& registry, core::EntityId
             return;
         }
         const float distance = distance_to_building(registry, id, position->point);
+        if (range >= 0.0f && distance > range) {
+            return;
+        }
         if (nearest == 0 || distance < best) {
             nearest = id;
             best = distance;
@@ -137,7 +178,7 @@ core::EntityId supply_in_reach(const core::Registry& registry, core::EntityId ve
     core::EntityId nearest = 0;
     float best = SupplyReach;
     each_supply(registry, [&](core::EntityId id) {
-        if (!is_finished_supply_of(registry, id, vehicle)) {
+        if (!is_finished_supply_of(registry, id, vehicle) || !has_what_vehicle_lacks(registry, id, vehicle)) {
             return;
         }
         const float distance = distance_to_building(registry, id, position->point);
@@ -159,7 +200,7 @@ void resupply_vehicle(core::Registry& registry, core::EntityId vehicle, core::En
     }
     auto* stock = registry.get<SolidInventory>(supply);
     auto* cargo = registry.get<SolidInventory>(vehicle);
-    if (stock == nullptr || cargo == nullptr) {
+    if (!is_armed(registry, vehicle) || stock == nullptr || cargo == nullptr) {
         return;
     }
     const int missing = items::Ammo.max_stack - cargo->count(items::Ammo);
@@ -203,7 +244,7 @@ void ResupplySystem::order(const UnitsResupplyRequested& request) {
             continue;
         }
         if (registry_.has<Vehicle>(id)) {
-            if (takes_orders(registry_, id) && supplies_vehicles(registry_, request.supply)) {
+            if (takes_orders(registry_, id) && supplies_vehicle(registry_, request.supply, id)) {
                 send(id, request.supply);
             }
             continue;
@@ -218,7 +259,7 @@ void ResupplySystem::send(core::EntityId soldier, core::EntityId supply) {
     const WorldPoint point = registry_.get<Position>(soldier)->point;
     registry_.remove<PathFollower>(soldier);
     registry_.add(soldier, ResupplyOrder{supply});
-    if (distance_to_building(registry_, supply, point) <= SupplyReach) {
+    if (distance_to_building(registry_, supply, point) <= reach_of(registry_, soldier)) {
         return;
     }
     const BlockedFn blocked = [this](TileCoord tile) { return is_blocked(tile); };
@@ -270,7 +311,11 @@ void ResupplySystem::seek_supplies() {
     // Vehicles the units drive: low on fuel or out of ammo.
     registry_.each<Vehicle, Position>([&](core::EntityId id, const Vehicle&, const Position&) {
         if (!takes_orders(registry_, id) || registry_.has<ResupplyOrder>(id) ||
-            registry_.has<PathFollower>(id)) {
+            registry_.has<PathFollower>(id) || registry_.has<AttackOrder>(id)) {
+            return;
+        }
+        // An empty tank cannot drive there; sending it would leave a stuck order and path.
+        if (const auto* fuel = registry_.get<FuelTank>(id); fuel != nullptr && fuel->empty()) {
             return;
         }
         if (const core::EntityId supply = nearest_supply_for(registry_, id)) {
@@ -293,7 +338,7 @@ void ResupplySystem::update(float delta_time) {
             auto* supply = registry_.get<SolidInventory>(order.supply);
             if (supply == nullptr || !registry_.has<Supply>(order.supply) ||
                 registry_.has<ConstructionSite>(order.supply) ||
-                distance_to_building(registry_, order.supply, position.point) > SupplyReach) {
+                distance_to_building(registry_, order.supply, position.point) > reach_of(registry_, id)) {
                 return;
             }
             if (registry_.has<Vehicle>(id)) {
