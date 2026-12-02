@@ -4,6 +4,7 @@
 
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/route_truck.hpp"
 #include "scene/world/core/construction/construction.hpp"
 
 namespace world {
@@ -36,6 +37,13 @@ std::vector<LogisticEntry> logistics_report(const core::Registry& registry,
         }
         // The registry is const here, so walk the entities instead of each<Hauler>().
         for (const core::Entity& entity : registry.entities()) {
+            const RouteTruck* truck = registry.get<RouteTruck>(entity.id);
+            if (truck != nullptr && truck->route == route.key) {
+                ++entry.trucks;
+                if (!entry.mode) {
+                    entry.mode = truck->mode;
+                }
+            }
             const Hauler* hauler = registry.get<Hauler>(entity.id);
             if (hauler == nullptr || !(hauler->route == route.key)) {
                 continue;

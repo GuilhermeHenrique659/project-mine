@@ -76,7 +76,7 @@ public:
 
 // One Logistic route with Liquid cargo from every Liquid Storage to every building of its
 // faction (finished or not) that has a LiquidInventory, except Liquid Storages and pipes (an
-// oil pump, a refinery, a Supply holding diesel).
+// oil pump, a refinery, a Supply holding fuel).
 class LiquidLogisticRoutePlanner : public RoutePlanner {
 public:
     std::vector<RouteRequest> plan(const core::Registry& registry) const override;

@@ -131,7 +131,7 @@ TEST(VehicleDriveSystemFuel, AnEmptyTankGivesNoControlToAPlayerOrAUnitDriver) {
     const core::EntityId tank = spawn_vehicle(registry);
     FakeDrive& drive = add_fake_drive(registry, tank);
     registry.add(tank, world::FuelTank{100, 0.5f});
-    registry.get<world::FuelTank>(tank)->tank.remove(world::items::Diesel, 100);
+    registry.get<world::FuelTank>(tank)->tank.remove(world::items::Fuel, 100);
     registry.get<world::DriveControl>(tank)->throttle = 1.0f;
     registry.get<world::DriveControl>(tank)->steer = 1.0f;
     const core::EntityId driver = seat(registry, tank, true);
@@ -157,13 +157,13 @@ TEST(VehicleDriveSystemFuel, TheVehicleDrivesAgainAsSoonAsItHasFuel) {
     FakeDrive& drive = add_fake_drive(registry, tank);
     registry.add(tank, world::FuelTank{100, 0.5f});
     auto& fuel = *registry.get<world::FuelTank>(tank);
-    fuel.tank.remove(world::items::Diesel, 100);
+    fuel.tank.remove(world::items::Fuel, 100);
     registry.get<world::DriveControl>(tank)->throttle = 1.0f;
     seat(registry, tank, true);
     system.update(0.25f);
 
     // When
-    fuel.tank.add(world::items::Diesel, 5);
+    fuel.tank.add(world::items::Fuel, 5);
     system.update(0.25f);
 
     // Then

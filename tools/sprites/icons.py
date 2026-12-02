@@ -255,9 +255,8 @@ ICONS = {
     "item_ammo": (bullet(), "d0a040"),
     "item_weapon": (rifle(), "5a5048"),
     "item_oil": (droplet(), "2a2a30"),
-    "item_diesel": (droplet(), "d8b030"),
+    "item_fuel": (droplet(), "d8b030"),
     "item_engine": (engine(), "8c463c"),
-    "item_gas": (droplet(), "96c8e6"),
     "item_plastic": (pellets(), "ebebe1"),
     "item_sulfur": (rocks(), "e6d732"),
     # title menu buttons

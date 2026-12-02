@@ -487,7 +487,7 @@ TEST(WorldSerializer, AnOilPumpKeepsTheOilInItsTankThroughASave) {
     EXPECT_EQ(tank->count(world::items::Oil), 340);
 }
 
-TEST(WorldSerializer, ARefineryKeepsItsOilGasPlasticAndSulfurThroughASave) {
+TEST(WorldSerializer, ARefineryKeepsItsOilFuelPlasticAndSulfurThroughASave) {
     // Given
     Fixture saved;
     const core::EntityId id =
@@ -495,7 +495,7 @@ TEST(WorldSerializer, ARefineryKeepsItsOilGasPlasticAndSulfurThroughASave) {
     world::make_building(saved.registry, id,
                          *world::find_construction(world::BuildingType::Refinery), {30, 2});
     saved.registry.get<world::LiquidInventory>(id)->add(world::items::Oil, 120);
-    saved.registry.get<world::LiquidInventory>(id)->add(world::items::Gas, 45);
+    saved.registry.get<world::LiquidInventory>(id)->add(world::items::Fuel, 45);
     saved.registry.get<world::SolidInventory>(id)->add(world::items::Plastic, 7);
     saved.registry.get<world::SolidInventory>(id)->add(world::items::Sulfur, 3);
     const auto records = saved.serializer.snapshot(saved.registry);
@@ -511,20 +511,20 @@ TEST(WorldSerializer, ARefineryKeepsItsOilGasPlasticAndSulfurThroughASave) {
     ASSERT_NE(tanks, nullptr);
     ASSERT_NE(slots, nullptr);
     EXPECT_EQ(tanks->count(world::items::Oil), 120);
-    EXPECT_EQ(tanks->count(world::items::Gas), 45);
+    EXPECT_EQ(tanks->count(world::items::Fuel), 45);
     EXPECT_EQ(slots->count(world::items::Plastic), 7);
     EXPECT_EQ(slots->count(world::items::Sulfur), 3);
 }
 
 TEST(WorldSerializer, TrucksKeepTheirCargoThroughASave) {
-    // Given: a cargo truck with steel and a liquid cargo truck with diesel
+    // Given: a cargo truck with steel and a liquid cargo truck with fuel
     Fixture saved;
     const core::EntityId cargo =
         *saved.factory.spawn(saved.registry, world::CargoTruckArchetype, "Cargo Truck");
     saved.registry.get<world::SolidInventory>(cargo)->add(world::items::Steel, 150);
     const core::EntityId tanker =
         *saved.factory.spawn(saved.registry, world::LiquidCargoTruckArchetype, "Liquid Cargo Truck");
-    saved.registry.get<world::LiquidInventory>(tanker)->add(world::items::Diesel, 900);
+    saved.registry.get<world::LiquidInventory>(tanker)->add(world::items::Fuel, 900);
     const auto records = saved.serializer.snapshot(saved.registry);
 
     // When
@@ -536,5 +536,29 @@ TEST(WorldSerializer, TrucksKeepTheirCargoThroughASave) {
     const core::EntityId cargo_loaded = loaded.registry.entities()[0].id;
     const core::EntityId tanker_loaded = loaded.registry.entities()[1].id;
     EXPECT_EQ(loaded.registry.get<world::SolidInventory>(cargo_loaded)->count(world::items::Steel), 150);
-    EXPECT_EQ(loaded.registry.get<world::LiquidInventory>(tanker_loaded)->count(world::items::Diesel), 900);
+    EXPECT_EQ(loaded.registry.get<world::LiquidInventory>(tanker_loaded)->count(world::items::Fuel), 900);
+}
+
+TEST(WorldSerializer, GasAndDieselFromAnOlderSaveLoadAsFuel) {
+    // Given: two liquid storages saved before Gas and Diesel became Fuel
+    Fixture saved;
+    for (const int x : {30, 40}) {
+        const core::EntityId id =
+            *saved.factory.spawn(saved.registry, world::BuildingArchetype, "Liquid Storage");
+        world::make_building(saved.registry, id,
+                             *world::find_construction(world::BuildingType::LiquidStorage), {x, 2});
+        saved.registry.get<world::LiquidInventory>(id)->add(world::items::Fuel, 40);
+    }
+    auto records = saved.serializer.snapshot(saved.registry);
+    records.at(0).fields.at("tank") = "Gas:40";
+    records.at(1).fields.at("tank") = "Diesel:40";
+
+    // When
+    Fixture loaded;
+    loaded.serializer.restore(loaded.registry, records);
+
+    // Then
+    for (const core::Entity& entity : loaded.registry.entities()) {
+        EXPECT_EQ(loaded.registry.get<world::LiquidInventory>(entity.id)->count(world::items::Fuel), 40);
+    }
 }

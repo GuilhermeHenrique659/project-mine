@@ -170,16 +170,16 @@ TEST(PipeFlowSystem, AFullStorageLeavesTheOilInThePump) {
     EXPECT_EQ(f.tank(pump).count(world::items::Oil), 500);
 }
 
-TEST(PipeFlowSystem, OilSkipsAStorageHoldingDieselAndFillsTheOtherOne) {
-    // Given: one pipe line (2..8, 2) under a pump, with two storages below it, one holding diesel
+TEST(PipeFlowSystem, OilSkipsAStorageHoldingFuelAndFillsTheOtherOne) {
+    // Given: one pipe line (2..8, 2) under a pump, with two storages below it, one holding fuel
     Fixture f;
     for (int x = 2; x < 9; ++x) {
         f.add(BuildingType::Pipe, {x, 2});
     }
     const auto pump = f.add(BuildingType::OilPump, {2, 0});
-    const auto diesel = f.add(BuildingType::LiquidStorage, {2, 3});
+    const auto fuel = f.add(BuildingType::LiquidStorage, {2, 3});
     const auto empty = f.add(BuildingType::LiquidStorage, {6, 3});
-    f.tank(diesel).add(world::items::Diesel, 10);
+    f.tank(fuel).add(world::items::Fuel, 10);
     f.tank(pump).add(world::items::Oil, 500);
     world::PipeFlowSystem system{f.registry, f.bus};
 
@@ -187,7 +187,7 @@ TEST(PipeFlowSystem, OilSkipsAStorageHoldingDieselAndFillsTheOtherOne) {
     system.update(1.0f);
 
     // Then
-    EXPECT_EQ(f.tank(diesel).count(world::items::Oil), 0);
+    EXPECT_EQ(f.tank(fuel).count(world::items::Oil), 0);
     EXPECT_EQ(f.tank(empty).count(world::items::Oil), 50);
 }
 
@@ -234,7 +234,7 @@ TEST(PipeFlowSystem, ANewPipeConnectsOnceItIsCompleted) {
     EXPECT_EQ(f.tank(storage).count(world::items::Oil), 50);
 }
 
-TEST(PipeFlowSystem, APumpFeedsOilToARefineryWhichSendsOnlyItsGasToAStorage) {
+TEST(PipeFlowSystem, APumpFeedsOilToARefineryWhichSendsOnlyItsFuelToAStorage) {
     // Given: pump (0..1, 0..1), pipe line on y = 2, refinery (0..2, 3..5), storage (4..5, 0..1)
     Fixture f;
     for (int x = 0; x < 6; ++x) {
@@ -244,15 +244,15 @@ TEST(PipeFlowSystem, APumpFeedsOilToARefineryWhichSendsOnlyItsGasToAStorage) {
     const auto refinery = f.add(BuildingType::Refinery, {0, 3});
     const auto storage = f.add(BuildingType::LiquidStorage, {4, 0});
     f.tank(pump).add(world::items::Oil, 20);
-    f.tank(refinery).add(world::items::Gas, 30);
+    f.tank(refinery).add(world::items::Fuel, 30);
     world::PipeFlowSystem system{f.registry, f.bus};
 
     // When
     system.update(2.0f);
 
-    // Then: gas reaches the storage and oil the refinery, never the other way round
-    EXPECT_EQ(f.tank(storage).count(world::items::Gas), 30);
+    // Then: fuel reaches the storage and oil the refinery, never the other way round
+    EXPECT_EQ(f.tank(storage).count(world::items::Fuel), 30);
     EXPECT_EQ(f.tank(storage).count(world::items::Oil), 0);
-    EXPECT_EQ(f.tank(refinery).count(world::items::Gas), 0);
+    EXPECT_EQ(f.tank(refinery).count(world::items::Fuel), 0);
     EXPECT_EQ(f.tank(refinery).count(world::items::Oil), 20);
 }

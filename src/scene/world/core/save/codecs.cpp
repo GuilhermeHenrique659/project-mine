@@ -17,6 +17,8 @@
 #include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/components/production_methods.hpp"
 #include "scene/world/core/components/route_follower.hpp"
+#include "scene/world/core/components/route_truck.hpp"
+#include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
@@ -63,7 +65,7 @@ std::string tank_field(std::size_t index) {
 }
 
 // Save-file names of the item types: stable keys, not the names shown to the player.
-constexpr std::array<std::pair<ItemType, std::string_view>, 14> ItemKeys{{
+constexpr std::array<std::pair<ItemType, std::string_view>, 13> ItemKeys{{
     {ItemType::IronOre, "IronOre"},
     {ItemType::CopperOre, "CopperOre"},
     {ItemType::Coal, "Coal"},
@@ -73,9 +75,8 @@ constexpr std::array<std::pair<ItemType, std::string_view>, 14> ItemKeys{{
     {ItemType::Ammo, "Ammo"},
     {ItemType::Weapon, "Weapon"},
     {ItemType::Oil, "Oil"},
-    {ItemType::Diesel, "Diesel"},
+    {ItemType::Fuel, "Fuel"},
     {ItemType::Engine, "Engine"},
-    {ItemType::Gas, "Gas"},
     {ItemType::Plastic, "Plastic"},
     {ItemType::Sulfur, "Sulfur"},
 }};
@@ -90,6 +91,10 @@ std::string_view item_key(ItemType type) {
 }
 
 std::optional<ItemType> parse_item_key(std::string_view text) {
+    // Saves from before Gas and Diesel were unified into Fuel.
+    if (text == "Gas" || text == "Diesel") {
+        return ItemType::Fuel;
+    }
     for (const auto& [type, key] : ItemKeys) {
         if (key == text) {
             return type;
@@ -149,6 +154,18 @@ std::optional<TileCoord> read_tile(const Fields& fields, const std::string& pref
     return TileCoord{*tx, *ty};
 }
 
+// The HaulMode saved under `key` (Take when missing or unknown).
+HaulMode read_mode(const Fields& fields, const std::string& key) {
+    const auto mode = fields.find(key);
+    HaulMode parsed = HaulMode::Take;
+    for (const HaulMode known : {HaulMode::Put, HaulMode::Both}) {
+        if (mode != fields.end() && mode->second == to_string(known)) {
+            parsed = known;
+        }
+    }
+    return parsed;
+}
+
 } // namespace
 
 void WorkerCodec::write(const core::Registry& registry, core::EntityId id, Fields& fields) const {
@@ -184,6 +201,35 @@ void WorkerCodec::read(core::Registry& registry, core::EntityId id, const Fields
     registry.add(id, links);
 }
 
+void RouteTruckCodec::write(const core::Registry& registry, core::EntityId id,
+                            Fields& fields) const {
+    const RouteTruck* truck = registry.get<RouteTruck>(id);
+    if (truck == nullptr) {
+        return;
+    }
+    write_tile(registry, truck->route.from, "truck.from", fields);
+    write_tile(registry, truck->route.to, "truck.to", fields);
+    fields["truck.mode"] = to_string(truck->mode);
+    fields["truck.leg"] = to_string(truck->leg);
+    fields["truck.busy"] = text::format(truck->busy);
+}
+
+void RouteTruckCodec::read(core::Registry& registry, core::EntityId id,
+                           const Fields& fields) const {
+    const auto from = read_tile(fields, "truck.from");
+    const auto to = read_tile(fields, "truck.to");
+    if (!from || !to || !registry.has<Vehicle>(id)) {
+        return;
+    }
+    const auto leg = fields.find("truck.leg");
+    const bool to_destination =
+        leg != fields.end() && leg->second == to_string(TruckLeg::ToDestination);
+    registry.add(id, PendingTruckLinks{*from, *to, read_mode(fields, "truck.mode"),
+                                       to_destination ? TruckLeg::ToDestination
+                                                      : TruckLeg::ToStorage,
+                                       parse_float(fields, "truck.busy").value_or(0.0f)});
+}
+
 void HaulerCodec::write(const core::Registry& registry, core::EntityId id, Fields& fields) const {
     const Hauler* hauler = registry.get<Hauler>(id);
     if (hauler == nullptr) {
@@ -207,14 +253,8 @@ void HaulerCodec::read(core::Registry& registry, core::EntityId id, const Fields
         const auto found = fields.find(key);
         return found != fields.end() && found->second == "1";
     };
-    const auto mode = fields.find("hauler.mode");
-    HaulMode parsed = HaulMode::Take;
-    for (const HaulMode known : {HaulMode::Put, HaulMode::Both}) {
-        if (mode != fields.end() && mode->second == to_string(known)) {
-            parsed = known;
-        }
-    }
-    registry.add(id, PendingHaulerLinks{*from, *to, parsed, flag("hauler.joined"),
+    registry.add(id, PendingHaulerLinks{*from, *to, read_mode(fields, "hauler.mode"),
+                                        flag("hauler.joined"),
                                         flag("hauler.forward")});
 }
 
@@ -454,8 +494,8 @@ void FuelCodec::read(core::Registry& registry, core::EntityId id, const Fields& 
     if (!saved) {
         return;
     }
-    fuel->tank.remove(items::Diesel, fuel->amount());
-    fuel->tank.add(items::Diesel, std::max(0, *saved));
+    fuel->tank.remove(items::Fuel, fuel->amount());
+    fuel->tank.add(items::Fuel, std::max(0, *saved));
     fuel->burned = 0.0f;
 }
 

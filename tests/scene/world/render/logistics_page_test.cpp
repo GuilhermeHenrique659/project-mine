@@ -8,6 +8,7 @@
 #include "core/registry.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/hauler.hpp"
+#include "scene/world/core/components/route_truck.hpp"
 #include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
@@ -34,12 +35,16 @@ struct Page {
     world::RouteNetwork network{world::default_route_planner()};
     std::vector<Assign> assigns;
     std::vector<ModeChange> modes;
+    std::vector<Assign> truck_requests;
     scene::world::LogisticsPage page{
         registry, network, ::world::NoFaction,
         [this](world::RouteKey route, world::HaulMode mode, int count) {
             assigns.push_back({route, mode, count});
         },
-        [this](world::RouteKey route, world::HaulMode mode) { modes.push_back({route, mode}); }};
+        [this](world::RouteKey route, world::HaulMode mode) { modes.push_back({route, mode}); },
+        [this](world::RouteKey route, world::HaulMode mode, int count) {
+            truck_requests.push_back({route, mode, count});
+        }};
     FakeCanvas canvas;
 
     core::EntityId add(world::BuildingType type, world::TileCoord tile) {
@@ -55,6 +60,11 @@ struct Page {
         registry.add(mine, world::Producer{});
         network.rebuild(registry, terrain);
         return {storage, mine};
+    }
+
+    void add_truck(world::RouteKey route, world::HaulMode mode) {
+        const core::EntityId id = registry.create("Truck");
+        registry.add(id, world::RouteTruck{route, mode});
     }
 
     void add_hauler(world::RouteKey route, world::HaulMode mode) {
@@ -104,13 +114,15 @@ TEST(LogisticsPage, ListsEachLogisticRouteWithItsEndsLengthAndHaulers) {
     Page p;
     const auto route = p.add_route();
     p.add_hauler(route, world::HaulMode::Put);
+    p.add_truck(route, world::HaulMode::Put);
+    p.add_truck(route, world::HaulMode::Put);
 
     // When
     const std::vector<std::string> texts = p.draw();
 
     // Then
     EXPECT_TRUE(contains(texts, "Logistic routes: 1"));
-    EXPECT_TRUE(contains(texts, "Storage #1 (0, 0) -> Mine #2 (3, 0) - 4 tiles - 1 workers"));
+    EXPECT_TRUE(contains(texts, "Storage #1 (0, 0) -> Mine #2 (3, 0) - 4 tiles - 1 workers, 2 trucks"));
     EXPECT_FALSE(p.page.take_checkbox(0).checked());
     EXPECT_TRUE(p.page.put_checkbox(0).checked());
 }
@@ -297,4 +309,35 @@ TEST(LogisticsPage, ALiquidRouteHasNoWorkerButtons) {
     EXPECT_FALSE(p.page.remove_button(0).visible());
     EXPECT_FALSE(p.page.add_button(0).visible());
     EXPECT_TRUE(p.page.take_checkbox(0).visible());
+}
+
+TEST(LogisticsPage, TruckPlusAndMinusAskForOneTruckInTheRoutesModeAndLiquidRowsShowOnlyTrucks) {
+    // Given: a solid route, and a liquid route
+    Page p;
+    const auto route = p.add_route();
+    const auto tank = p.add(world::BuildingType::LiquidStorage, {0, 6});
+    const auto pump = p.add(world::BuildingType::OilPump, {3, 6});
+    p.registry.add(tank, world::LiquidInventory{100});
+    p.registry.add(pump, world::LiquidInventory{100});
+    p.network.rebuild(p.registry, p.terrain);
+    p.draw();
+
+    // When
+    p.click(p.page.truck_add_button(0).bounds());
+    p.click(p.page.truck_remove_button(0).bounds());
+
+    // Then
+    ASSERT_EQ(p.truck_requests.size(), 2u);
+    EXPECT_EQ(p.truck_requests[0].route, route);
+    EXPECT_EQ(p.truck_requests[0].mode, world::HaulMode::Take);
+    EXPECT_EQ(p.truck_requests[0].count, 1);
+    EXPECT_EQ(p.truck_requests[1].count, -1);
+    EXPECT_TRUE(p.page.truck_add_button(1).visible());
+    EXPECT_FALSE(p.page.add_button(1).visible());
+    bool trucks_only = false;
+    for (const std::string& text : p.draw()) {
+        trucks_only = trucks_only || (text.find("0 trucks") != std::string::npos &&
+                                      text.find("workers") == std::string::npos);
+    }
+    EXPECT_TRUE(trucks_only);
 }

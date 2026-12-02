@@ -25,11 +25,13 @@ namespace scene::world {
 // each group under a heading button "[-] <type name> (count)" that hides its routes
 // (then "[+] ...") and shows them again on the next click; one row per shown route.
 // Every line is laid out (the player menu scrolls the page). Each row reads
-// "<from> (x, y) -> <to> (x, y) - N tiles - a workers" ("unreachable" without a path) with
+// "<from> (x, y) -> <to> (x, y) - N tiles - a workers, t trucks" ("unreachable" without a path) with
 // two checkbox columns "Take" and "Put" (each click asks for the mode with that direction
 // switched through `on_mode`: both checked = Both; the last checked box cannot be
 // unchecked), then "-" and "+" (ask to release / assign one hauler in that mode through
-// `on_assign`; hidden on a Liquid route: workers cannot carry liquids). A route with haulers shows their mode; one without shows the mode last
+// `on_assign`; hidden on a Liquid route: workers cannot carry liquids), then a second "-" and
+// "+" pair for trucks (through `on_trucks`, in the same mode; the row reads "a workers, t trucks",
+// a Liquid row only "t trucks"). A route with haulers shows their mode; one without shows the mode last
 // chosen here (Take at first). A hint to build a storage when there is no route. A widget
 // tree kept between frames, listing only `faction`'s routes: rebuilt only when the lines change (a route added or removed, a
 // group hidden or shown), otherwise only texts and checkboxes are updated. The registry and
@@ -38,9 +40,12 @@ class LogisticsPage : public ui::Composite {
 public:
     using AssignHandler = std::function<void(::world::RouteKey, ::world::HaulMode, int count)>;
     using ModeHandler = std::function<void(::world::RouteKey, ::world::HaulMode)>;
+    // Asks for one more (+1) or one less (-1) truck on the route, carrying in the mode.
+    using TruckHandler = std::function<void(::world::RouteKey, ::world::HaulMode, int delta)>;
 
     LogisticsPage(const core::Registry& registry, const ::world::RouteNetwork& network,
-                  ::world::FactionId faction, AssignHandler on_assign, ModeHandler on_mode);
+                  ::world::FactionId faction, AssignHandler on_assign, ModeHandler on_mode,
+                  TruckHandler on_trucks);
 
     // The i-th shown group's heading button (valid after layout()).
     const ui::Button& heading_button(std::size_t group) const { return *headings_[group]; }
@@ -50,6 +55,8 @@ public:
     const ui::Checkbox& put_checkbox(std::size_t row) const { return *rows_[row].put; }
     const ui::Button& remove_button(std::size_t row) const { return *rows_[row].remove; }
     const ui::Button& add_button(std::size_t row) const { return *rows_[row].add; }
+    const ui::Button& truck_remove_button(std::size_t row) const { return *rows_[row].truck_remove; }
+    const ui::Button& truck_add_button(std::size_t row) const { return *rows_[row].truck_add; }
 
 private:
     // One line of the list: a group's heading (by destination type) or a route's row.
@@ -66,6 +73,8 @@ private:
         ui::Checkbox* put = nullptr;
         ui::Button* remove = nullptr;
         ui::Button* add = nullptr;
+        ui::Button* truck_remove = nullptr;
+        ui::Button* truck_add = nullptr;
     };
 
     void sync(const ui::Canvas& canvas) const override;
@@ -79,6 +88,7 @@ private:
     ::world::FactionId faction_;
     AssignHandler on_assign_;
     ModeHandler on_mode_;
+    TruckHandler on_trucks_;
     // Page-local UI state, changed by the controls' handlers.
     mutable grouped_list::FoldedGroups folded_;
     // The mode picked per route (from, to), for routes without haulers yet.

@@ -20,10 +20,10 @@ inline constexpr float LiquidCargoTruckSpeed = 15.0f;
 inline constexpr WheeledDriveSpec LiquidCargoTruckDrive{LiquidCargoTruckSpeed, 5.0f, 5.0f, 11.0f,
                                                         1.1f, 0.61f, 2.5f, 35.0f};
 inline constexpr int LiquidCargoTruckHealth = 200;
-// Its fuel tank: Diesel it holds and burns per tile driven.
+// Its fuel tank: Fuel it holds and burns per tile driven.
 inline constexpr int LiquidCargoTruckFuelCapacity = 200;
 inline constexpr float LiquidCargoTruckFuelPerTile = 0.2f;
-// Its tank: any one liquid at a time (Diesel, Oil...).
+// Its tank: any one liquid at a time (Fuel, Oil...).
 inline constexpr int LiquidCargoTruckCapacity = 3000;
 
 // A liquid cargo truck: a vehicle (see spawn_vehicle) of LiquidCargoTruckSeats seats with

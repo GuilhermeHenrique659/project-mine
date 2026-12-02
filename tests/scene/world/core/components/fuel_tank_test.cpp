@@ -9,32 +9,32 @@ namespace {
 core::EntityId vehicle_with_fuel(core::Registry& registry, int amount) {
     const core::EntityId id = registry.create("truck");
     registry.add(id, world::FuelTank{200, 0.2f});
-    registry.get<world::FuelTank>(id)->tank.remove(world::items::Diesel, 200 - amount);
+    registry.get<world::FuelTank>(id)->tank.remove(world::items::Fuel, 200 - amount);
     return id;
 }
 
 } // namespace
 
-TEST(FuelTank, TakesOnlyDiesel) {
+TEST(FuelTank, TakesOnlyFuel) {
     // Given
     world::FuelTank fuel{100, 0.5f};
-    fuel.tank.remove(world::items::Diesel, 100);
+    fuel.tank.remove(world::items::Fuel, 100);
 
     // When
     const int oil_left = fuel.tank.add(world::items::Oil, 50);
-    const int diesel_left = fuel.tank.add(world::items::Diesel, 30);
+    const int fuel_left = fuel.tank.add(world::items::Fuel, 30);
 
     // Then
     EXPECT_EQ(oil_left, 50);
-    EXPECT_EQ(diesel_left, 0);
+    EXPECT_EQ(fuel_left, 0);
     EXPECT_EQ(fuel.amount(), 30);
 }
 
 TEST(FuelTank, BurningKeepsTheFractionSoASlowVehicleStillUsesFuel) {
-    // Given: 0.5 diesel per tile
+    // Given: 0.5 fuel per tile
     world::FuelTank fuel{100, 0.5f};
 
-    // When: ten drives of a tenth of a tile (0.5 diesel in all), then one more tile
+    // When: ten drives of a tenth of a tile (0.5 fuel in all), then one more tile
     for (int i = 0; i < 10; ++i) {
         world::burn_fuel(fuel, 0.1f);
     }
@@ -58,12 +58,12 @@ TEST(FuelTank, BurningNeverGoesBelowEmpty) {
     EXPECT_EQ(fuel.amount(), 0);
 }
 
-TEST(Refuel, MovesDieselUntilTheVehicleTankIsFull) {
+TEST(Refuel, MovesFuelUntilTheVehicleTankIsFull) {
     // Given: a truck 50 short of full and a source with plenty
     core::Registry registry;
     const core::EntityId truck = vehicle_with_fuel(registry, 150);
     world::LiquidInventory source{1000};
-    source.add(world::items::Diesel, 500);
+    source.add(world::items::Fuel, 500);
 
     // When
     const int moved = world::refuel(registry, truck, source);
@@ -71,7 +71,7 @@ TEST(Refuel, MovesDieselUntilTheVehicleTankIsFull) {
     // Then
     EXPECT_EQ(moved, 50);
     EXPECT_EQ(registry.get<world::FuelTank>(truck)->amount(), 200);
-    EXPECT_EQ(source.count(world::items::Diesel), 450);
+    EXPECT_EQ(source.count(world::items::Fuel), 450);
 }
 
 TEST(Refuel, MovesWhatTheSourceHasWhenItIsNotEnough) {
@@ -79,7 +79,7 @@ TEST(Refuel, MovesWhatTheSourceHasWhenItIsNotEnough) {
     core::Registry registry;
     const core::EntityId truck = vehicle_with_fuel(registry, 0);
     world::LiquidInventory source{1000};
-    source.add(world::items::Diesel, 30);
+    source.add(world::items::Fuel, 30);
 
     // When
     const int moved = world::refuel(registry, truck, source);
@@ -110,12 +110,12 @@ TEST(Refuel, AnEntityWithoutAFuelTankTakesNothing) {
     core::Registry registry;
     const core::EntityId crate = registry.create("crate");
     world::LiquidInventory source{1000};
-    source.add(world::items::Diesel, 100);
+    source.add(world::items::Fuel, 100);
 
     // When
     const int moved = world::refuel(registry, crate, source);
 
     // Then
     EXPECT_EQ(moved, 0);
-    EXPECT_EQ(source.count(world::items::Diesel), 100);
+    EXPECT_EQ(source.count(world::items::Fuel), 100);
 }

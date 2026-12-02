@@ -188,6 +188,9 @@ public:
     void request_haulers(::world::RouteKey route, ::world::HaulMode mode, int count);
     // Asks to switch every hauler of a logistic route to `mode` (next tick).
     void request_haul_mode(::world::RouteKey route, ::world::HaulMode mode);
+    // One more (delta 1) or one less (-1) truck, with a worker driving it, on a logistic
+    // route, carrying in `mode` (see RouteTruckSystem).
+    void request_route_trucks(::world::RouteKey route, ::world::HaulMode mode, int delta);
 
     // Developer tools (F3): a panel of cheats over the world. Ignored while paused; the
     // simulation keeps running while it is open.

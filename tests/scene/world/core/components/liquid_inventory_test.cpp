@@ -10,7 +10,7 @@ using world::ItemType;
 using world::LiquidInventory;
 using world::SolidInventory;
 
-TEST(ItemCategory, OilAndDieselAreLiquidsAndTheOtherItemsAreSolid) {
+TEST(ItemCategory, OilAndFuelAreLiquidsAndTheOtherItemsAreSolid) {
     // Given
     const ItemType solids[] = {ItemType::IronOre, ItemType::CopperOre, ItemType::Coal,
                                ItemType::Steel,   ItemType::Electronics, ItemType::Tool,
@@ -21,7 +21,7 @@ TEST(ItemCategory, OilAndDieselAreLiquidsAndTheOtherItemsAreSolid) {
         EXPECT_EQ(world::item_of(type).category, ItemCategory::Solid) << world::to_string(type);
     }
     EXPECT_EQ(world::item_of(ItemType::Oil).category, ItemCategory::Liquid);
-    EXPECT_EQ(world::item_of(ItemType::Diesel).category, ItemCategory::Liquid);
+    EXPECT_EQ(world::item_of(ItemType::Fuel).category, ItemCategory::Liquid);
 }
 
 TEST(SolidInventory, RefusesLiquids) {
@@ -67,11 +67,11 @@ TEST(LiquidInventory, RefusesASecondLiquidWhileHoldingOne) {
     tank.add(items::Oil, 50);
 
     // When
-    const int leftover = tank.add(items::Diesel, 20);
+    const int leftover = tank.add(items::Fuel, 20);
 
     // Then
     EXPECT_EQ(leftover, 20);
-    EXPECT_EQ(tank.count(items::Diesel), 0);
+    EXPECT_EQ(tank.count(items::Fuel), 0);
     EXPECT_EQ(tank.count(items::Oil), 50);
 }
 
@@ -82,41 +82,41 @@ TEST(LiquidInventory, EmptyingTheTankLetsItTakeAnotherLiquid) {
 
     // When
     const int removed = tank.remove(items::Oil, 80);
-    const int leftover = tank.add(items::Diesel, 20);
+    const int leftover = tank.add(items::Fuel, 20);
 
     // Then
     EXPECT_EQ(removed, 50);
     EXPECT_EQ(leftover, 0);
-    EXPECT_EQ(tank.liquid(), ItemType::Diesel);
+    EXPECT_EQ(tank.liquid(), ItemType::Fuel);
 }
 
 TEST(LiquidInventory, TransferMovesOnlyWhatTheDestinationTankHoldsRoomFor) {
     // Given
     LiquidInventory from{500};
     LiquidInventory to{100};
-    from.add(items::Diesel, 300);
+    from.add(items::Fuel, 300);
 
     // When
-    const int moved = world::transfer_items(from, to, items::Diesel, 300);
+    const int moved = world::transfer_items(from, to, items::Fuel, 300);
 
     // Then
     EXPECT_EQ(moved, 100);
-    EXPECT_EQ(from.count(items::Diesel), 200);
-    EXPECT_EQ(to.count(items::Diesel), 100);
+    EXPECT_EQ(from.count(items::Fuel), 200);
+    EXPECT_EQ(to.count(items::Fuel), 100);
 }
 
 TEST(LiquidInventory, AFilteredTankHoldsOnlyItsLiquidAndThatLiquidGoesNowhereElse) {
-    // Given: a 100 unit general tank plus a 50 unit tank for gas
+    // Given: a 100 unit general tank plus a 50 unit tank for fuel
     LiquidInventory inventory{100};
-    inventory.append(50, ItemType::Gas);
+    inventory.append(50, ItemType::Fuel);
 
     // When
-    const int gas_left = inventory.add(items::Gas, 80);
+    const int gas_left = inventory.add(items::Fuel, 80);
     const int oil_left = inventory.add(items::Oil, 30);
 
-    // Then: gas fills only its tank, oil takes the general one
+    // Then: fuel fills only its tank, oil takes the general one
     EXPECT_EQ(gas_left, 30);
     EXPECT_EQ(oil_left, 0);
-    EXPECT_EQ(inventory.count(items::Gas), 50);
+    EXPECT_EQ(inventory.count(items::Fuel), 50);
     EXPECT_EQ(inventory.count(items::Oil), 30);
 }

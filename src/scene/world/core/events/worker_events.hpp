@@ -21,7 +21,16 @@ struct HaulersRequested {
     int count = 0;
 };
 
-// The player switches every hauler of a logistic route to `mode`.
+// The player asks to put one more truck on a logistic route (`delta` 1: the nearest free
+// truck of the right kind plus an idle worker to drive it, which then carry in `mode`) or to
+// take the most recently assigned one off it (-1). See RouteTruckSystem.
+struct TruckHaulersRequested {
+    RouteKey route;
+    HaulMode mode = HaulMode::Take;
+    int delta = 0;
+};
+
+// The player switches every hauler (and route truck) of a logistic route to `mode`.
 struct HaulModeRequested {
     RouteKey route;
     HaulMode mode = HaulMode::Take;

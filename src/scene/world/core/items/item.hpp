@@ -5,7 +5,7 @@
 namespace world {
 
 // Kinds of item that can be stored in an inventory.
-enum class ItemType { IronOre, CopperOre, Coal, Steel, Electronics, Tool, Ammo, Weapon, Oil, Diesel, Engine, Gas, Plastic, Sulfur };
+enum class ItemType { IronOre, CopperOre, Coal, Steel, Electronics, Tool, Ammo, Weapon, Oil, Fuel, Engine, Plastic, Sulfur };
 
 // The last ItemType: a loop over every item type goes up to it. Move it when appending one.
 inline constexpr ItemType LastItemType = ItemType::Sulfur;
@@ -35,8 +35,7 @@ inline constexpr Item Ammo{ItemType::Ammo, 100};
 inline constexpr Item Weapon{ItemType::Weapon, 1};
 inline constexpr Item Engine{ItemType::Engine, 100};
 inline constexpr Item Oil{ItemType::Oil, 100, ItemCategory::Liquid};
-inline constexpr Item Diesel{ItemType::Diesel, 100, ItemCategory::Liquid};
-inline constexpr Item Gas{ItemType::Gas, 100, ItemCategory::Liquid};
+inline constexpr Item Fuel{ItemType::Fuel, 100, ItemCategory::Liquid};
 inline constexpr Item Plastic{ItemType::Plastic, 100};
 inline constexpr Item Sulfur{ItemType::Sulfur, 100};
 } // namespace items
@@ -52,9 +51,8 @@ constexpr Item item_of(ItemType type) {
         case ItemType::Ammo: return items::Ammo;
         case ItemType::Weapon: return items::Weapon;
         case ItemType::Oil: return items::Oil;
-        case ItemType::Diesel: return items::Diesel;
+        case ItemType::Fuel: return items::Fuel;
         case ItemType::Engine: return items::Engine;
-        case ItemType::Gas: return items::Gas;
         case ItemType::Plastic: return items::Plastic;
         case ItemType::Sulfur: return items::Sulfur;
         case ItemType::IronOre: break;
@@ -108,9 +106,8 @@ constexpr const char* to_string(ItemType type) {
         case ItemType::Ammo: return "Ammo";
         case ItemType::Weapon: return "Weapon";
         case ItemType::Oil: return "Oil";
-        case ItemType::Diesel: return "Diesel";
+        case ItemType::Fuel: return "Fuel";
         case ItemType::Engine: return "Engine";
-        case ItemType::Gas: return "Gas";
         case ItemType::Plastic: return "Plastic";
         case ItemType::Sulfur: return "Sulfur";
         case ItemType::IronOre: break;

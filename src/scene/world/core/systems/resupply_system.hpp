@@ -18,13 +18,13 @@ inline constexpr float AutoResupplyInterval = 5.0f;
 // A unit-crewed vehicle (takes_orders) goes for fuel below this fraction of its tank.
 inline constexpr float LowFuelFraction = 0.25f;
 
-// Whether the vehicle's Diesel is below LowFuelFraction of its tank (false without a tank).
+// Whether the vehicle's Fuel is below LowFuelFraction of its tank (false without a tank).
 bool lacks_fuel(const core::Registry& registry, core::EntityId vehicle);
 
 // Whether the vehicle has a weapon that fires Ammo and none in its inventory.
 bool lacks_ammo(const core::Registry& registry, core::EntityId vehicle);
 
-// The nearest finished Supply of the vehicle's faction holding what it lacks: Diesel when
+// The nearest finished Supply of the vehicle's faction holding what it lacks: Fuel when
 // lacks_fuel(), Ammo when lacks_ammo(); 0 = none (or nothing lacking).
 core::EntityId nearest_supply_for(const core::Registry& registry, core::EntityId vehicle);
 
@@ -35,7 +35,7 @@ core::EntityId supply_in_reach(const core::Registry& registry, core::EntityId ve
 // vehicle panel shows its Resupply button then.
 bool can_resupply_vehicle(const core::Registry& registry, core::EntityId vehicle);
 
-// Fills the vehicle's fuel tank with the Diesel `supply` holds and tops its inventory's Ammo
+// Fills the vehicle's fuel tank with the Fuel `supply` holds and tops its inventory's Ammo
 // up to one full stack from the supply's Ammo.
 void resupply_vehicle(core::Registry& registry, core::EntityId vehicle, core::EntityId supply);
 
@@ -50,7 +50,7 @@ void resupply_vehicle(core::Registry& registry, core::EntityId vehicle, core::En
 // finished supply holding something it lacks. Everything passed must outlive it.
 // Vehicles crewed by units (not the player) take the same orders and trips, with
 // resupply_vehicle() on arrival: they go when below LowFuelFraction of fuel or out of Ammo
-// (the Diesel or Ammo a supply holds). VehicleResupplyRequested (the player's own vehicle)
+// (the Fuel or Ammo a supply holds). VehicleResupplyRequested (the player's own vehicle)
 // resupplies at once when can_resupply_vehicle(), with no trip.
 class ResupplySystem : public System {
 public:

@@ -25,7 +25,7 @@ TEST(FuelSave, AHalfEmptyVehicleComesBackWithTheSameFuel) {
     // Given
     Fixture f;
     const core::EntityId tank = *f.factory.spawn(f.saved, world::BattleTankArchetype, "Battle Tank");
-    f.saved.get<world::FuelTank>(tank)->tank.remove(world::items::Diesel, 170);
+    f.saved.get<world::FuelTank>(tank)->tank.remove(world::items::Fuel, 170);
 
     // When
     f.serializer.restore(f.loaded, f.serializer.snapshot(f.saved));
@@ -40,7 +40,7 @@ TEST(FuelSave, AnEmptyTankStaysEmpty) {
     // Given
     Fixture f;
     const core::EntityId tank = *f.factory.spawn(f.saved, world::BattleTankArchetype, "Battle Tank");
-    f.saved.get<world::FuelTank>(tank)->tank.remove(world::items::Diesel, 300);
+    f.saved.get<world::FuelTank>(tank)->tank.remove(world::items::Fuel, 300);
 
     // When
     f.serializer.restore(f.loaded, f.serializer.snapshot(f.saved));

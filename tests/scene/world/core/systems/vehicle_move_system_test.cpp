@@ -102,7 +102,7 @@ TEST(VehicleMoveSystemFuel, DrivingBurnsFuelInProportionToTheDistanceTravelled) 
     // When
     system.update(1.0f);
 
-    // Then: 2 diesel burned
+    // Then: 2 fuel burned
     EXPECT_EQ(registry.get<world::FuelTank>(id)->amount(), 298);
 }
 
@@ -121,13 +121,13 @@ TEST(VehicleMoveSystemFuel, AParkedVehicleBurnsNothing) {
 }
 
 TEST(VehicleMoveSystemFuel, ASlowVehicleStillBurnsFuelOverManyTicks) {
-    // Given: 0.01 tiles per tick at 0.5 per tile: 0.005 diesel a tick
+    // Given: 0.01 tiles per tick at 0.5 per tile: 0.005 fuel a tick
     core::Registry registry;
     world::VehicleMoveSystem system(registry);
     const core::EntityId id = spawn_vehicle(registry, {0.0f, 0.0f}, {0.0f, 0.6f});
     registry.add(id, world::FuelTank{300, 0.5f});
 
-    // When: 300 ticks, 3 tiles in all (1.5 diesel)
+    // When: 300 ticks, 3 tiles in all (1.5 fuel)
     for (int i = 0; i < 300; ++i) {
         system.update(1.0f / 60.0f);
     }
