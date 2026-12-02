@@ -5,6 +5,7 @@
 #include "core/registry.hpp"
 #include "event/event_bus.hpp"
 #include "scene/world/core/components/combat.hpp"
+#include "scene/world/core/components/dodge.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/mover.hpp"
 #include "scene/world/core/components/path_follower.hpp"
@@ -629,4 +630,19 @@ TEST(ShootSystem, AnOrderThatDoesNotChaseIsDroppedOnceTheTargetIsOutOfRange) {
     // Then: no walk after it, and the order is over
     EXPECT_TRUE(approaches.empty());
     EXPECT_FALSE(f.registry.has<world::AttackOrder>(shooter));
+}
+
+TEST(ShootSystem, ATargetInTheMiddleOfADodgeTakesNoDamage) {
+    // Given
+    Fixture f;
+    const auto shooter = f.shooter(1, 5);
+    const auto target = f.target(1.0f);
+    f.registry.add(target, world::Dodger{world::DodgeDuration, 0.0f, {0.0f, 1.0f}});
+
+    // When
+    f.shoot(shooter, target);
+
+    // Then: the shot is fired but goes through
+    EXPECT_EQ(f.ammo(shooter), 4);
+    EXPECT_EQ(f.health(target), world::MaxHealth);
 }

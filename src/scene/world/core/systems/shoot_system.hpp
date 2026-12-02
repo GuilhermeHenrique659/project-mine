@@ -37,7 +37,7 @@ float hit_chance(const WeaponStats& weapon, int experience);
 // weapon_stats) and at least one Ammo fires at a live target within the weapon's range,
 // when its cooldown is over. A shot spends one Ammo, restarts the cooldown, adds one
 // experience and publishes ShotFired; it hits when `roll` comes below hit_chance(), and
-// only then takes the weapon's damage from the target's Health (destroying it at 0).
+// only then takes the weapon's damage from the target's Health (apply_damage()).
 // UnitsAttackRequested gives each unit an AttackOrder: update() then fires it at the target
 // whenever it can; while the target is beyond the weapon's range it publishes
 // UnitsApproachRequested to the target's tile (only when that tile differs from the last
@@ -64,9 +64,6 @@ private:
     static constexpr float StandingSpeed = 0.05f;
 
     void shoot(core::EntityId shooter, core::EntityId target);
-    // Takes `amount` from the target's Health, destroying it at 0 (a TrainingTarget is
-    // restored instead).
-    void damage(core::EntityId target, int amount);
     // Where the target is for the shooter's weapon; empty when either cannot be measured.
     std::optional<Reach> reach_of(core::EntityId shooter, core::EntityId target) const;
     // Whether the entity is a vehicle on the move.

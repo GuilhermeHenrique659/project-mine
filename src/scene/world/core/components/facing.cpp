@@ -19,4 +19,14 @@ float facing_of(WorldPoint direction) {
     return turned >= 360.0f ? NorthDegrees : turned;
 }
 
+WorldPoint direction_of(float degrees) {
+    const float radians = degrees * std::numbers::pi_v<float> / 180.0f;
+    // Back from the screen direction (see facing_of): screen x = 2 (x - y), screen y = x + y.
+    const float half_screen_x = std::sin(radians) / 2.0f;
+    const float screen_y = -std::cos(radians);
+    const WorldPoint direction{(half_screen_x + screen_y) / 2.0f, (screen_y - half_screen_x) / 2.0f};
+    const float magnitude = length(direction);
+    return {direction.x / magnitude, direction.y / magnitude};
+}
+
 } // namespace world

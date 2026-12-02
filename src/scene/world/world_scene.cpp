@@ -12,6 +12,7 @@
 #include "input/raylib_keyboard.hpp"
 #include "input/raylib_pointer.hpp"
 #include "scene/world/render/entity_renderer.hpp"
+#include "scene/world/render/player_aim.hpp"
 #include "scene/world/render/player_hud.hpp"
 #include "scene/world/render/vehicle_hud.hpp"
 #include "scene/world/render/player_menu.hpp"
@@ -62,6 +63,18 @@ public:
                            [&model] { model.toggle_player_menu(); });
         input_->handler.on(input::Action::ToggleBuildMenu, [&model] { model.toggle_build_bar(); });
         input_->handler.on(input::Action::ToggleVehicle, [&model] { model.toggle_vehicle(); });
+        // Space dodges while playing; on the pause menu it still confirms, like Enter.
+        input_->handler.on(input::Action::Dodge, [&focus, &model] {
+            if (model.is_paused()) {
+                focus.activate_focused();
+                return;
+            }
+            model.dodge();
+        });
+        input_->handler.on(input::Action::EquipShotgun,
+                           [&model] { model.equip(::world::PlayerWeapon::Shotgun); });
+        input_->handler.on(input::Action::EquipHandgun,
+                           [&model] { model.equip(::world::PlayerWeapon::Handgun); });
     }
 
     // The mouse is not handled here: the menu renderer reads it itself.
@@ -104,6 +117,8 @@ std::unique_ptr<scene::Scene> make_world_scene(game::Game& game, game::SaveGame 
     renderers.push_back(std::make_unique<ShotRenderer>(*model));
     renderers.push_back(std::make_unique<SiteWork>(*model, pointer));
     renderers.push_back(std::make_unique<UnitCommand>(*model, pointer));
+    // Above UnitCommand: while aiming it takes the clicks from it and SiteWork.
+    renderers.push_back(std::make_unique<PlayerAim>(*model, pointer));
     renderers.push_back(std::make_unique<PlayerHud>(*model, pointer));
     renderers.push_back(std::make_unique<VehicleHud>(*model, pointer));
     renderers.push_back(std::make_unique<BuildingPanel>(*model, pointer));

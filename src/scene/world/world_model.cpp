@@ -30,6 +30,11 @@
 #include "scene/world/core/systems/production_method_system.hpp"
 #include "scene/world/core/systems/recruit_system.hpp"
 #include "scene/world/core/systems/shoot_system.hpp"
+#include "scene/world/core/systems/aimed_fire_system.hpp"
+#include "scene/world/core/systems/dodge_system.hpp"
+#include "scene/world/core/components/dodge.hpp"
+#include "scene/world/core/components/facing.hpp"
+#include "scene/world/core/components/mover.hpp"
 #include "scene/world/core/events/combat_events.hpp"
 #include "scene/world/core/targeting.hpp"
 #include "scene/world/core/systems/camera_follow_system.hpp"
@@ -84,10 +89,21 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
             }
             shot_traces_.push_back({from->point, to->point, 0.0f});
         });
-    // Only the player and soldiers shoot (a saved player is armed here too).
+    aimed_shot_subscription_ = event::subscribe_scoped<::world::AimedShotFired>(
+        bus_, [this](const ::world::AimedShotFired& shot) {
+            for (const ::world::WorldPoint end : shot.ends) {
+                shot_traces_.push_back({shot.from, end, 0.0f});
+            }
+        });
+    // Only the player and soldiers shoot (a saved player is armed here too). The player also
+    // carries its two aimed guns and can dodge; none of it is saved.
     registry_.add(player_, ::world::Shooter{});
+    registry_.add(player_, ::world::Loadout{});
+    registry_.add(player_, ::world::Dodger{});
     // Order matters: input writes the direction that movement then reads.
     systems_.push_back(std::make_unique<::world::PlayerInputSystem>(registry_, input));
+    // A dash overrides the walk the input just asked for, before movement reads it.
+    systems_.push_back(std::make_unique<::world::DodgeSystem>(registry_, bus_, &terrain_));
     // Routes are recomputed only on the first frame and after a building is placed; the
     // followers then steer along them, before movement reads their direction.
     systems_.push_back(
@@ -104,6 +120,7 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     // Guards pick their targets just before the shots of this tick are fired.
     systems_.push_back(std::make_unique<::world::GuardSystem>(registry_));
     systems_.push_back(std::make_unique<::world::ShootSystem>(registry_, bus_, std::move(roll)));
+    systems_.push_back(std::make_unique<::world::AimedFireSystem>(registry_, bus_));
     // Move orders give the soldiers a path of their own, walked like a route.
     systems_.push_back(std::make_unique<::world::MoveOrderSystem>(registry_, bus_, terrain_));
     systems_.push_back(std::make_unique<::world::ResupplySystem>(registry_, bus_, terrain_));
@@ -362,12 +379,70 @@ void WorldModel::shoot_at(::world::TileCoord tile) {
     enqueue(::world::ShotRequested{shooter, target});
 }
 
-void WorldModel::hold_trigger(::world::TileCoord tile) {
-    const auto weapon = ::world::weapon_of(registry_, player_shooter());
-    if (!weapon || weapon->mode != ::world::FireMode::Automatic) {
+std::optional<::world::WorldPoint> WorldModel::aim_direction() const {
+    const auto* position = registry_.get<::world::Position>(player_shooter());
+    if (!aim_ || position == nullptr) {
+        return std::nullopt;
+    }
+    return ::world::WorldPoint{aim_->x - position->point.x, aim_->y - position->point.y};
+}
+
+std::vector<::world::Pellet> WorldModel::aim_preview() const {
+    const core::EntityId shooter = player_shooter();
+    const auto direction = aim_direction();
+    const auto weapon = ::world::aimed_weapon_of(registry_, shooter);
+    if (!direction || !weapon) {
+        return {};
+    }
+    return ::world::trace_pellets(registry_, shooter, *direction, *weapon);
+}
+
+std::optional<::world::BlastPreview> WorldModel::blast_preview() const {
+    if (!aim_ || !registry_.has<::world::Passenger>(player_)) {
+        return std::nullopt;
+    }
+    return ::world::blast_preview(registry_, player_shooter(), *aim_);
+}
+
+void WorldModel::fire_aimed() {
+    const core::EntityId shooter = player_shooter();
+    const auto direction = aim_direction();
+    if (!direction) {
         return;
     }
-    shoot_at(tile);
+    if (::world::aimed_weapon_of(registry_, shooter)) {
+        enqueue(::world::AimedShotRequested{shooter, *direction});
+        return;
+    }
+    // A lobbing vehicle weapon (the artillery) fires at what is on the aimed tile.
+    shoot_at(::world::tile_containing(*aim_));
+}
+
+void WorldModel::equip(::world::PlayerWeapon weapon) {
+    enqueue(::world::WeaponEquipRequested{player_, weapon});
+}
+
+::world::PlayerWeapon WorldModel::equipped_weapon() const {
+    const auto* loadout = registry_.get<::world::Loadout>(player_);
+    return loadout != nullptr ? loadout->equipped : ::world::Loadout{}.equipped;
+}
+
+void WorldModel::dodge() {
+    if (registry_.has<::world::Passenger>(player_)) {
+        return;
+    }
+    const auto* mover = registry_.get<::world::Mover>(player_);
+    if (mover != nullptr && ::world::length(mover->direction) > 0.0f) {
+        enqueue(::world::DodgeRequested{player_, mover->direction});
+        return;
+    }
+    if (const auto direction = aim_direction(); direction && ::world::length(*direction) > 0.0f) {
+        enqueue(::world::DodgeRequested{player_, *direction});
+        return;
+    }
+    const auto* facing = registry_.get<::world::Facing>(player_);
+    const float degrees = facing != nullptr ? facing->degrees : ::world::Facing{}.degrees;
+    enqueue(::world::DodgeRequested{player_, ::world::direction_of(degrees)});
 }
 
 void WorldModel::order_units(::world::TileCoord tile) {

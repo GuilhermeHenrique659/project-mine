@@ -16,6 +16,8 @@
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
+#include "scene/world/core/aiming.hpp"
+#include "scene/world/core/damage.hpp"
 #include "scene/world/core/events/combat_events.hpp"
 #include "scene/world/core/events/military_events.hpp"
 #include "scene/world/core/items/item.hpp"
@@ -180,39 +182,13 @@ void ShootSystem::shoot(core::EntityId shooter_id, core::EntityId target) {
         return;
     }
     if (weapon->blast_radius <= 0.0f) {
-        damage(target, weapon->damage);
+        apply_damage(registry_, target, weapon->damage);
         return;
     }
     // The shell bursts on the target: everything within the blast is hurt, not only it.
-    const WorldPoint impact = to->point;
-    std::vector<core::EntityId> caught;
-    registry_.each<Health>([&](core::EntityId id, Health&) {
-        const auto* at = registry_.get<Position>(id);
-        if (id == shooter_id || at == nullptr || registry_.has<Passenger>(id) ||
-            distance(at->point, impact) > weapon->blast_radius) {
-            return;
-        }
-        caught.push_back(id);
-    });
-    for (const core::EntityId id : caught) {
-        damage(id, weapon->damage);
+    for (const core::EntityId id : in_blast(registry_, to->point, weapon->blast_radius, shooter_id)) {
+        apply_damage(registry_, id, weapon->damage);
     }
-}
-
-void ShootSystem::damage(core::EntityId target, int amount) {
-    auto* health = registry_.get<Health>(target);
-    if (health == nullptr) {
-        return;
-    }
-    health->current -= amount;
-    if (health->current > 0) {
-        return;
-    }
-    if (registry_.has<TrainingTarget>(target)) {
-        health->current = MaxHealth;
-        return;
-    }
-    registry_.destroy(target);
 }
 
 } // namespace world

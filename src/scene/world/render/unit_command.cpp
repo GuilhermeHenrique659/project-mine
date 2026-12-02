@@ -28,15 +28,10 @@ void UnitCommand::update() {
         model_.order_units(projection.tile_at({at.x, at.y}));
     }
     if (pointer_->down()) {
-        const ::world::TileCoord tile = projection.tile_at({at.x, at.y});
         if (!pressed_) {
-            // The press fires; holding fires again only with an automatic weapon.
             pressed_ = true;
             dragged_ = false;
             anchor_ = at;
-            model_.shoot_at(tile);
-        } else if (!dragged_) {
-            model_.hold_trigger(tile);
         }
         current_ = at;
         dragged_ = dragged_ || std::hypot(at.x - anchor_.x, at.y - anchor_.y) >
