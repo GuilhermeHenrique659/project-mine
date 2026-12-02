@@ -83,11 +83,11 @@ TEST(PowerReport, ListsOnlyTheBuildingsOfTheGivenFaction) {
     EXPECT_FLOAT_EQ(report.demand_kw, 100.0f);
 }
 
-TEST(PowerReport, DemandAboveProductionIsOverloadedWithEveryConsumerUnpowered) {
-    // Given
+TEST(PowerReport, DemandAboveProductionIsABrownoutAtTheShareProductionCovers) {
+    // Given: 1000 kW for 1250 kW
     Network n;
     n.solar("Headquarters", 1000.0f);
-    n.consumer("Big", 1200.0f);
+    n.consumer("Big", 1250.0f);
     n.system.update(1.0f);
 
     // When
@@ -95,6 +95,7 @@ TEST(PowerReport, DemandAboveProductionIsOverloadedWithEveryConsumerUnpowered) {
 
     // Then
     EXPECT_TRUE(report.overloaded());
+    EXPECT_FLOAT_EQ(report.share(), 0.8f);
     ASSERT_EQ(report.consumers.size(), 1u);
     EXPECT_FALSE(report.consumers[0].active);
 }

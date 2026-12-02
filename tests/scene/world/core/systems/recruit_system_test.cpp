@@ -108,13 +108,26 @@ TEST(RecruitSystem, AnUnpoweredBarracksRecruitsNobody) {
     // Given
     Fixture f;
     const auto barracks = f.build(world::BuildingType::Barracks, true);
-    f.registry.get<world::PowerConsumer>(barracks)->powered = false;
+    f.registry.get<world::PowerConsumer>(barracks)->share = 0.0f;
 
     // When
     f.bus.publish(world::SoldierRecruitRequested{barracks});
 
     // Then
     EXPECT_EQ(f.soldiers(), 0);
+}
+
+TEST(RecruitSystem, ABrownedOutBarracksStillRecruits) {
+    // Given: the barracks gets a tenth of its power
+    Fixture f;
+    const auto barracks = f.build(world::BuildingType::Barracks, true);
+    f.registry.get<world::PowerConsumer>(barracks)->share = 0.1f;
+
+    // When
+    f.bus.publish(world::SoldierRecruitRequested{barracks});
+
+    // Then
+    EXPECT_EQ(f.soldiers(), 1);
 }
 
 TEST(RecruitSystem, ABuildingThatIsNotABarracksRecruitsNobody) {

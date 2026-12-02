@@ -13,7 +13,7 @@ namespace scene::world {
 // player's) on every layout:
 // the summary ("Produced: N kW", "Consumed: N kW", plus a warning while overloaded),
 // then "Generators (n)" with one "<name> - N kW" line each (" (stopped)" when not
-// running), then "Consumers (n)" the same way (" (no power)" when unpowered); "None"
+// running), then "Consumers (n)" the same way (" (91% power)" in a brownout); "None"
 // under an empty list. Text only, no interaction. A column of labels, rebuilt only when the
 // lines' layout changes; otherwise their texts and colours are updated. The registry must
 // outlive it.

@@ -36,12 +36,17 @@ struct Generator {
     bool running = true;
 };
 
-// A building that needs `demand_kw` of power to work. The PowerSystem sets `powered`:
-// false while the network cannot supply every consumer. It only says whether power
-// arrives; whether the building works is its BuildingStatus.
+// A building that needs `demand_kw` of power to work. The PowerSystem sets `share`, the
+// part of that demand its network delivers (0..1): below 1 in a brownout, when the
+// network's demand exceeds its supply and every consumer gets the same part, and works that
+// much slower. It only says how much power arrives; whether the building works is its
+// BuildingStatus.
 struct PowerConsumer {
     float demand_kw = 0.0f;
-    bool powered = true;
+    float share = 1.0f;
+
+    // Whether any power arrives at all.
+    bool powered() const { return share > 0.0f; }
 };
 
 } // namespace world

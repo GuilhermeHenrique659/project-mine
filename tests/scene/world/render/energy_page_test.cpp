@@ -64,7 +64,7 @@ TEST(EnergyPage, ShowsTheSummaryThenTheGeneratorsThenTheConsumers) {
                      }));
 }
 
-TEST(EnergyPage, WarnsWhenOverloadedAndMarksTheConsumersWithoutPower) {
+TEST(EnergyPage, WarnsOfABrownoutAndMarksTheConsumersWithTheirShareOfPower) {
     // Given: eleven mines need 1100 kW of the 1000 kW
     Page p;
     p.build(world::BuildingType::Headquarters, "Headquarters", {0, 0});
@@ -78,8 +78,8 @@ TEST(EnergyPage, WarnsWhenOverloadedAndMarksTheConsumersWithoutPower) {
     // Then
     ASSERT_GE(lines.size(), 5u);
     EXPECT_EQ(lines[1], "Consumed: 1100 kW");
-    EXPECT_EQ(lines[2], "Overloaded: consumers are idle until production covers demand");
-    EXPECT_EQ(lines.back(), "Mine #12 - 100 kW (no power)");
+    EXPECT_EQ(lines[2], "Brownout: consumers work at 91% power until production covers demand");
+    EXPECT_EQ(lines.back(), "Mine #12 - 100 kW (91% power)");
 }
 
 TEST(EnergyPage, AnEmptyListShowsNone) {

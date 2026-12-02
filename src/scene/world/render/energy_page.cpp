@@ -1,5 +1,6 @@
 #include "scene/world/render/energy_page.hpp"
 
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,11 @@ struct Line {
 
 std::string kw(float value) { return text::format(value) + " kW"; }
 
+// "91% power" for a share of 0.909.
+std::string power_share(float share) {
+    return text::format(static_cast<int>(std::lround(share * 100.0f))) + "% power";
+}
+
 void add_section(std::vector<Line>& lines, const std::string& title,
                  const std::vector<::world::PowerEntry>& entries, const std::string& inactive) {
     lines.push_back({title + " (" + text::format(entries.size()) + ")", ui::theme::Accent, 0.0f,
@@ -50,11 +56,12 @@ std::vector<Line> page_lines(const ::world::PowerReport& report) {
     lines.push_back({"Produced: " + kw(report.produced_kw), ui::theme::Text});
     lines.push_back({"Consumed: " + kw(report.demand_kw), ui::theme::Text});
     if (report.overloaded()) {
-        lines.push_back(
-            {"Overloaded: consumers are idle until production covers demand", Warning});
+        lines.push_back({"Brownout: consumers work at " + power_share(report.share()) +
+                             " until production covers demand",
+                         Warning});
     }
     add_section(lines, "Generators", report.generators, "(stopped)");
-    add_section(lines, "Consumers", report.consumers, "(no power)");
+    add_section(lines, "Consumers", report.consumers, "(" + power_share(report.share()) + ")");
     return lines;
 }
 

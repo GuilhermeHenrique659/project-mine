@@ -31,7 +31,7 @@ void RecruitSystem::recruit(core::EntityId building) {
         return;
     }
     const auto* power = registry_.get<PowerConsumer>(building);
-    if (power != nullptr && !power->powered) {
+    if (power != nullptr && !power->powered()) {
         return;
     }
     // Out of the barracks on a free tile; on the building itself only when none is free.

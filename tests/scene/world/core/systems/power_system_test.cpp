@@ -34,8 +34,8 @@ struct Fixture {
         return id;
     }
 
-    bool powered(core::EntityId id) const {
-        return registry.get<world::PowerConsumer>(id)->powered;
+    float share(core::EntityId id) const {
+        return registry.get<world::PowerConsumer>(id)->share;
     }
 };
 
@@ -78,7 +78,7 @@ TEST(PowerSystem, MakingBuildingsGivesThemTheirGeneratorAndConsumer) {
     EXPECT_EQ(registry.get<world::Generator>(mine), nullptr);
 }
 
-TEST(PowerSystem, ConsumersArePoweredWhileDemandDoesNotExceedSupply) {
+TEST(PowerSystem, ConsumersGetAllTheirPowerWhileDemandDoesNotExceedSupply) {
     // Given: ten mines use up exactly the 1000 kW of the headquarters
     Fixture f;
     f.solar(1000.0f);
@@ -94,26 +94,23 @@ TEST(PowerSystem, ConsumersArePoweredWhileDemandDoesNotExceedSupply) {
     EXPECT_FLOAT_EQ(f.system.supply_kw(world::NoFaction), 1000.0f);
     EXPECT_FLOAT_EQ(f.system.demand_kw(world::NoFaction), 1000.0f);
     for (const core::EntityId mine : mines) {
-        EXPECT_TRUE(f.powered(mine));
+        EXPECT_FLOAT_EQ(f.share(mine), 1.0f);
     }
 }
 
-TEST(PowerSystem, AllConsumersLosePowerWhenDemandExceedsSupply) {
-    // Given: eleven mines need 1100 kW
+TEST(PowerSystem, ABrownoutGivesEveryConsumerTheSameShareOfTheSupply) {
+    // Given: 1000 kW for 2000 kW of demand, from a small and a big consumer
     Fixture f;
     f.solar(1000.0f);
-    std::vector<core::EntityId> mines;
-    for (int i = 0; i < 11; ++i) {
-        mines.push_back(f.consumer(100.0f));
-    }
+    const core::EntityId small = f.consumer(500.0f);
+    const core::EntityId big = f.consumer(1500.0f);
 
     // When
     f.system.update(1.0f);
 
-    // Then
-    for (const core::EntityId mine : mines) {
-        EXPECT_FALSE(f.powered(mine));
-    }
+    // Then: both get half of what they ask for
+    EXPECT_FLOAT_EQ(f.share(small), 0.5f);
+    EXPECT_FLOAT_EQ(f.share(big), 0.5f);
 }
 
 TEST(PowerSystem, EachFactionHasItsOwnNetworkSoAnOverloadStaysInIt) {
@@ -131,13 +128,13 @@ TEST(PowerSystem, EachFactionHasItsOwnNetworkSoAnOverloadStaysInIt) {
     f.system.update(1.0f);
 
     // Then
-    EXPECT_TRUE(f.powered(player_mine));
-    EXPECT_FALSE(f.powered(rival_mine));
+    EXPECT_FLOAT_EQ(f.share(player_mine), 1.0f);
+    EXPECT_FLOAT_EQ(f.share(rival_mine), 0.2f);
     EXPECT_FLOAT_EQ(f.system.supply_kw(world::PlayerFaction), 100.0f);
     EXPECT_FLOAT_EQ(f.system.demand_kw(Rival), 500.0f);
 }
 
-TEST(PowerSystem, ConsumersRegainPowerOnceSupplyCoversDemand) {
+TEST(PowerSystem, ConsumersGetAllTheirPowerBackOnceSupplyCoversDemand) {
     // Given
     Fixture f;
     f.solar(1000.0f);
@@ -150,7 +147,7 @@ TEST(PowerSystem, ConsumersRegainPowerOnceSupplyCoversDemand) {
     f.system.update(1.0f);
 
     // Then
-    EXPECT_TRUE(f.powered(mine));
+    EXPECT_FLOAT_EQ(f.share(mine), 1.0f);
 }
 
 TEST(PowerSystem, ConstructionSitesNeitherGenerateNorConsume) {
@@ -169,7 +166,7 @@ TEST(PowerSystem, ConstructionSitesNeitherGenerateNorConsume) {
     // Then
     EXPECT_FLOAT_EQ(f.system.supply_kw(world::NoFaction), 1000.0f);
     EXPECT_FLOAT_EQ(f.system.demand_kw(world::NoFaction), 100.0f);
-    EXPECT_TRUE(f.powered(mine));
+    EXPECT_FLOAT_EQ(f.share(mine), 1.0f);
 }
 
 namespace {
@@ -232,7 +229,7 @@ TEST(PowerSystem, ACoalGeneratorWithoutCoalProducesNothing) {
     // Then
     EXPECT_FLOAT_EQ(f.system.supply_kw(world::NoFaction), 0.0f);
     EXPECT_FALSE(f.registry.get<world::Generator>(id)->running);
-    EXPECT_FALSE(f.powered(mine));
+    EXPECT_FALSE(f.registry.get<world::PowerConsumer>(mine)->powered());
 }
 
 TEST(PowerSystem, ACoalGeneratorThatRunsOutOfCoalFadesToNothing) {

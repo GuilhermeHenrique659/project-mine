@@ -19,7 +19,7 @@ PowerReport power_report(const core::Registry& registry, FactionId faction) {
         }
         if (const PowerConsumer* consumer = registry.get<PowerConsumer>(entity.id)) {
             report.consumers.push_back(
-                {entity.id, entity.label, consumer->demand_kw, consumer->powered});
+                {entity.id, entity.label, consumer->demand_kw, consumer->share >= 1.0f});
             report.demand_kw += consumer->demand_kw;
         }
     }

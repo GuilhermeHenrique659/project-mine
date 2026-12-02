@@ -25,6 +25,21 @@ TEST(BuildingDetails, AWorkingMineShowsItsStateAndPowerConsumption) {
     EXPECT_EQ(lines, (Lines{"State: Working", "Power: 100 kW"}));
 }
 
+TEST(BuildingDetails, ABrownedOutBuildingShowsTheShareOfPowerItGets) {
+    // Given
+    core::Registry registry;
+    const core::EntityId mine = registry.create("Mine");
+    world::make_building(registry, mine, *world::find_construction(world::BuildingType::Mine),
+                         {1, 1});
+    registry.get<world::PowerConsumer>(mine)->share = 0.75f;
+
+    // When
+    const Lines lines = scene::world::building_details(registry, mine);
+
+    // Then
+    EXPECT_EQ(lines, (Lines{"State: Working", "Power: 100 kW (75% power)"}));
+}
+
 TEST(BuildingDetails, AnIdleBuildingShowsWhyItIsIdle) {
     // Given
     core::Registry registry;

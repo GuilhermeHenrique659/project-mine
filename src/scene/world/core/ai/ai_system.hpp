@@ -57,6 +57,10 @@ inline constexpr int AiTilesPerHauler = 12;
 inline constexpr int AiMaxHaulersPerRoute = 8;
 inline constexpr int AiHaulersPerRoute = 2;
 
+// The share of its generators' power an AI keeps free: a new consumer that would leave less
+// waits behind a coal generator, so a generator short of coal only dims the base.
+inline constexpr float AiPowerMargin = 0.2f;
+
 // One step of an AI's build order: a building, on a kind of ore for a mine.
 struct AiBuildStep {
     BuildingType type = BuildingType::Mine;

@@ -12,9 +12,10 @@ namespace world {
 // generators only feed its own consumers. Finished generators (Generator, no
 // ConstructionSite) supply their power_kw; one with an input burns input.count items of
 // it from its SolidInventory every 1 / rate seconds and supplies nothing while it lacks them.
-// A faction's finished consumers (PowerConsumer, no ConstructionSite) are all unpowered when
-// their total demand exceeds its supply, and powered again once it is covered. The registry
-// must outlive it. Runs before the ProductionSystem.
+// A faction's finished consumers (PowerConsumer, no ConstructionSite) all get the same share
+// of their demand: all of it while the supply covers the total demand, supply / demand in a
+// brownout (they work that much slower, so a dip recovers by itself). The registry must
+// outlive it. Runs before the ProductionSystem.
 class PowerSystem : public System {
 public:
     explicit PowerSystem(core::Registry& registry);

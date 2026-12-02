@@ -216,7 +216,7 @@ TEST(ItemProductionSystem, AnUnpoweredBuildingIsIdleForLackOfPowerAndProducesNot
     // Given
     Fixture f;
     const core::EntityId mine = f.staffed_mine_on(world::TileType::IronOre);
-    f.registry.get<world::PowerConsumer>(mine)->powered = false;
+    f.registry.get<world::PowerConsumer>(mine)->share = 0.0f;
 
     // When
     f.system.update(4.0f);
@@ -227,13 +227,30 @@ TEST(ItemProductionSystem, AnUnpoweredBuildingIsIdleForLackOfPowerAndProducesNot
     EXPECT_EQ(f.status(mine).reason, world::IdleReason::NoPower);
 }
 
+TEST(ItemProductionSystem, ABrownedOutBuildingKeepsWorkingAtItsShareOfPower) {
+    // Given: a fully staffed mine getting half its power
+    Fixture f;
+    const core::EntityId mine = f.staffed_mine_on(world::TileType::IronOre);
+    f.registry.get<world::PowerConsumer>(mine)->share = 0.5f;
+
+    // When: 4/s at half power = one ore every 0.5 s
+    f.system.update(0.45f);
+    const int before = f.count(mine, world::items::IronOre);
+    f.system.update(0.1f);
+
+    // Then
+    EXPECT_EQ(before, 0);
+    EXPECT_EQ(f.count(mine, world::items::IronOre), 1);
+    EXPECT_EQ(f.status(mine).state, world::BuildingState::Working);
+}
+
 TEST(ItemProductionSystem, APoweredProducingBuildingIsWorking) {
     // Given: a mine idle last frame for lack of power, powered again
     Fixture f;
     const core::EntityId mine = f.staffed_mine_on(world::TileType::IronOre);
-    f.registry.get<world::PowerConsumer>(mine)->powered = false;
+    f.registry.get<world::PowerConsumer>(mine)->share = 0.0f;
     f.system.update(1.0f);
-    f.registry.get<world::PowerConsumer>(mine)->powered = true;
+    f.registry.get<world::PowerConsumer>(mine)->share = 1.0f;
 
     // When
     f.system.update(1.0f);

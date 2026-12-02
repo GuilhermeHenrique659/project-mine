@@ -71,7 +71,8 @@ bool has_producer(const core::Registry& registry, FactionId faction) {
 }
 
 // Whether `faction`'s generators could not feed its consumers (finished or being built) plus
-// a new `type`. A fuelled generator only counts while it runs: one without fuel gives nothing.
+// a new `type` and still keep AiPowerMargin of their power free. A fuelled generator only
+// counts while it runs: one without fuel gives nothing.
 bool power_short(const core::Registry& registry, FactionId faction, BuildingType type) {
     const auto* consumer = find_construction(type)->blueprint.find<PowerConsumer>();
     if (consumer == nullptr || consumer->demand_kw <= 0.0f) {
@@ -93,7 +94,13 @@ bool power_short(const core::Registry& registry, FactionId faction, BuildingType
             demand += drain->demand_kw;
         }
     }
-    return demand > supply;
+    return demand > supply * (1.0f - AiPowerMargin);
+}
+
+// Whether `destination` is a fuelled generator: its route carries the base's power.
+bool feeds_generator(const core::Registry& registry, core::EntityId destination) {
+    const auto* generator = registry.get<Generator>(destination);
+    return generator != nullptr && generator->spec.input.has_value();
 }
 
 // Whether `faction` has a finished fuelled generator still waiting for its fuel.
@@ -256,12 +263,16 @@ void AiSystem::rebalance(FactionId faction, Workforce& workforce) {
     if (wanted <= 0 || workforce.available > 0) {
         return;
     }
-    // Extra haulers first (above a route's minimum), from the mines' routes before the others.
+    // Extra haulers first (above a route's minimum), from the mines' routes before the others;
+    // never a generator's: its coal is the base's power.
     std::vector<LogisticEntry> routes = logistics_report(registry_, network_, faction);
     std::stable_partition(routes.begin(), routes.end(), [this](const LogisticEntry& route) {
         return ai_haul_mode(registry_, route.key.to) == HaulMode::Take;
     });
     for (const LogisticEntry& route : routes) {
+        if (feeds_generator(registry_, route.key.to)) {
+            continue;
+        }
         const int extra = std::min(route.haulers - AiHaulersPerRoute, wanted);
         if (extra > 0) {
             bus_.publish(HaulersRequested{route.key, ai_haul_mode(registry_, route.key.to), -extra});
@@ -327,7 +338,12 @@ HaulMode ai_haul_mode(const core::Registry& registry, core::EntityId destination
 }
 
 void AiSystem::haul(FactionId faction, bool extra, Workforce& workforce) {
-    for (const LogisticEntry& route : logistics_report(registry_, network_, faction)) {
+    // The generators' routes first: without their coal the whole base slows down.
+    std::vector<LogisticEntry> routes = logistics_report(registry_, network_, faction);
+    std::stable_partition(routes.begin(), routes.end(), [this](const LogisticEntry& route) {
+        return feeds_generator(registry_, route.key.to);
+    });
+    for (const LogisticEntry& route : routes) {
         if (route.length == 0 || (extra && workforce.available <= 0)) {
             continue;
         }

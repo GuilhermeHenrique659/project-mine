@@ -58,7 +58,7 @@ enum class BuildingState { Working, Idle };
 // Why a building is idle; the first that applies, in this order.
 enum class IdleReason {
     None,         // working
-    NoPower,      // its PowerConsumer is not powered
+    NoPower,      // no power at all reaches its PowerConsumer
     NoResource,   // nothing to produce: a mine off ore
     NoWorkers,    // its Staffing needs workers and none is at the building
     MissingInput, // one of the recipe's inputs is not in its inventory

@@ -68,7 +68,9 @@ void PowerSystem::update(float delta_time) {
     });
     registry_.each<PowerConsumer>([&](core::EntityId id, PowerConsumer& consumer) {
         const Balance network = balance(owner_of(registry_, id));
-        consumer.powered = network.demand_kw <= network.supply_kw;
+        consumer.share = network.demand_kw <= network.supply_kw
+                             ? 1.0f
+                             : network.supply_kw / network.demand_kw;
     });
 }
 

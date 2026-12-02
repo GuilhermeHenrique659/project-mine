@@ -18,9 +18,10 @@ std::optional<Item> item_from_tile(TileType type);
 // handles and what one craft does). For every finished building (Building + Producer + a
 // SolidInventory and/or LiquidInventory, seen as one: each item goes to the one of its
 // category; no ConstructionSite) whose recipe it handles: stops
-// while its PowerConsumer is unpowered (NoPower), while there is nothing to make
+// while no power at all reaches its PowerConsumer (NoPower), while there is nothing to make
 // (has_output() false: NoResource) or no worker is present (NoWorkers); otherwise its
-// progress grows by rate * crew share * dt and each whole unit is one craft(). A refused
+// progress grows by rate * crew share * power share * dt (power share: the
+// PowerConsumer's share, 1 without one) and each whole unit is one craft(). A refused
 // craft (MissingInput, OutputFull) waits with at most one unit of progress banked. A
 // building with Staffing runs at rate * min(present, needed) / needed, present = workers
 // whose workplace it is and that stand within BuildReach. Its BuildingStatus (when it has

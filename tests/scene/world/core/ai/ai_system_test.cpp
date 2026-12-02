@@ -386,6 +386,20 @@ TEST(AiSystem, ABuildingItsPowerCouldNotFeedIsPrecededByACoalGenerator) {
     EXPECT_EQ(base.builds[0].type, world::BuildingType::CoalGenerator);
 }
 
+TEST(AiSystem, ABuildingThatWouldEatIntoThePowerMarginIsPrecededByACoalGenerator) {
+    // Given: 700 of its headquarters' 1000 kW used, a steelworks (200 kW) next: 900 kW fits,
+    // but leaves less than the margin
+    ChainBase base({{world::BuildingType::Steelworks, std::nullopt}}, 100);
+    base.consumer(700.0f);
+
+    // When
+    base.think();
+
+    // Then
+    ASSERT_EQ(base.builds.size(), 1u);
+    EXPECT_EQ(base.builds[0].type, world::BuildingType::CoalGenerator);
+}
+
 TEST(AiSystem, ABuildingItsWorkersCouldNotStaffIsPrecededByAHouse) {
     // Given: 30 workers, a steelworks (50) next
     ChainBase base({{world::BuildingType::Steelworks, std::nullopt}}, 30);
@@ -613,6 +627,45 @@ TEST(AiSystem, ARouteWithoutItsHaulersCallsBackTheMinersOfAnOreInSurplus) {
     const auto back = std::find_if(base.assignments.begin(), base.assignments.end(),
                                    [&](const auto& request) { return request.building == mine && request.count < 0; });
     EXPECT_NE(back, base.assignments.end());
+}
+
+TEST(AiSystem, ACoalGeneratorsRouteGetsItsHaulersBeforeTheOtherRoutes) {
+    // Given: its storage with routes to a steelworks (built first) and a coal generator, and
+    // only enough workers for one route's haulers
+    AiBase base({}, world::AiBuilderReserve + world::AiHaulersPerRoute);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {4, -2}, true);
+    const core::EntityId steelworks = base.place(world::BuildingType::Steelworks, {4, 2}, true);
+    base.registry.remove<world::Staffing>(steelworks); // only the haulers want workers here
+    const core::EntityId generator = base.place(world::BuildingType::CoalGenerator, {-6, -6}, true);
+    base.network.rebuild(base.registry, base.terrain);
+
+    // When
+    base.think();
+
+    // Then: the generator's coal comes first
+    ASSERT_FALSE(base.haulers.empty());
+    EXPECT_EQ(base.haulers[0].route, (world::RouteKey{storage, generator}));
+    EXPECT_EQ(base.haulers[0].count, world::AiHaulersPerRoute);
+}
+
+TEST(AiSystem, ShortOfWorkersTheAiLeavesTheHaulersOfACoalGeneratorAlone) {
+    // Given: a steelworks with nobody, no idle worker beyond the reserve, and five haulers on
+    // its coal generator's route
+    AiBase base({}, world::AiBuilderReserve);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {4, -2}, true);
+    const core::EntityId generator = base.place(world::BuildingType::CoalGenerator, {-6, -6}, true);
+    base.place(world::BuildingType::Steelworks, {-8, 4}, true);
+    base.network.rebuild(base.registry, base.terrain);
+    employ(base, 5, world::RouteKey{storage, generator});
+
+    // When
+    base.think();
+
+    // Then: none of them is called back
+    const auto back = std::find_if(base.haulers.begin(), base.haulers.end(), [&](const auto& request) {
+        return request.route == world::RouteKey{storage, generator} && request.count < 0;
+    });
+    EXPECT_EQ(back, base.haulers.end());
 }
 
 namespace {
