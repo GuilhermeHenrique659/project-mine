@@ -13,3 +13,16 @@ Shared helpers live in `tests/support/` and are included as `"support/..."`:
 - `temp_dir.hpp`: a temporary directory for persistence tests.
 
 Rules for writing tests (Given/When/Then, only meaningful tests) are in [AGENTS.md](../AGENTS.md#tests); the practical conventions (reuse these fakes, no catalog read-backs, one loop per enum) are in [.claude/rules/tests.md](../.claude/rules/tests.md).
+
+## Simulation tool
+
+`build/project-mine-sim.exe` runs new games headless (no window, no input) and prints a short summary per world seed, for AI, balance and performance checks without a probe test. Its code is `src/sim/simulation.*` (tested in `tests/sim/`) and `sim/main.cpp` (arguments and printing only; it lives outside `src/` so the test executable does not get a second `main()`).
+
+```
+build/project-mine-sim.exe --seeds 1,42 --minutes 10
+```
+
+`--seeds` (default `1,42,2024`) and `--minutes` (default 10) are optional; a bad argument prints a usage line to stderr and exits with 1. Game logs are discarded. Each seed prints:
+
+- a header: `seed | minutes | ms per simulated second: worst, avg` (wall-clock time of one `update(1.0f)` call, the worst and the mean over the run);
+- one line per faction that owns something (player first): `workers`, `soldiers`, `buildings` (finished), `sites` (still under construction), `power produced/demand kW`, and the `weapons` and `ammo` held in the faction's inventories.

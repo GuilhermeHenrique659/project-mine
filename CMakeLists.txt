@@ -61,3 +61,9 @@ if(TEST_SOURCES)
     target_link_libraries(project-mine-tests PRIVATE ${GTEST_MAIN_LIB} ${GTEST_LIB})
     add_test(NAME project-mine-tests COMMAND project-mine-tests)
 endif()
+
+# --- Simulacao headless ------------------------------------------------------
+# project-mine-sim: roda jogos novos sem janela e imprime um resumo por seed. sim/main.cpp
+# fica fora de src/ para os testes nao compilarem um segundo main().
+add_executable(project-mine-sim ${CMAKE_SOURCE_DIR}/sim/main.cpp ${GAME_SOURCES_NO_MAIN})
+setup_target(project-mine-sim)

@@ -1,0 +1,109 @@
+#include <gtest/gtest.h>
+
+#include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/military.hpp"
+#include "scene/world/core/components/solid_inventory.hpp"
+#include "scene/world/core/components/worker.hpp"
+#include "scene/world/core/faction.hpp"
+#include "sim/simulation.hpp"
+
+namespace {
+
+constexpr world::FactionId Enemy{3};
+
+core::EntityId add_unit(core::Registry& registry, world::FactionId faction) {
+    const core::EntityId id = registry.create("Unit");
+    world::set_owner(registry, id, faction);
+    return id;
+}
+
+} // namespace
+
+TEST(Simulation, SnapshotCountsEachEntityUnderItsOwnFactionOnly) {
+    // Given
+    core::Registry registry;
+    registry.add(add_unit(registry, world::PlayerFaction), world::Worker{});
+    registry.add(add_unit(registry, world::PlayerFaction), world::Worker{});
+    registry.add(add_unit(registry, Enemy), world::Soldier{});
+
+    // When
+    const auto snapshots = sim::snapshot_factions(registry);
+
+    // Then
+    ASSERT_EQ(snapshots.size(), 2u);
+    EXPECT_EQ(snapshots[0].workers, 2);
+    EXPECT_EQ(snapshots[0].soldiers, 0);
+    EXPECT_EQ(snapshots[1].workers, 0);
+    EXPECT_EQ(snapshots[1].soldiers, 1);
+}
+
+TEST(Simulation, SnapshotSeparatesFinishedBuildingsFromConstructionSites) {
+    // Given
+    core::Registry registry;
+    registry.add(add_unit(registry, Enemy), world::Building{});
+    const core::EntityId site = add_unit(registry, Enemy);
+    registry.add(site, world::Building{});
+    registry.add(site, world::ConstructionSite{});
+
+    // When
+    const auto snapshots = sim::snapshot_factions(registry);
+
+    // Then
+    ASSERT_EQ(snapshots.size(), 1u);
+    EXPECT_EQ(snapshots[0].buildings, 1);
+    EXPECT_EQ(snapshots[0].sites, 1);
+}
+
+TEST(Simulation, SnapshotSumsWeaponsAndAmmoOverTheFactionsInventories) {
+    // Given
+    core::Registry registry;
+    for (int i = 0; i < 2; ++i) {
+        const core::EntityId id = add_unit(registry, Enemy);
+        world::SolidInventory inventory(4);
+        inventory.add(world::items::Weapon, 2);
+        inventory.add(world::items::Ammo, 5);
+        registry.add(id, std::move(inventory));
+    }
+    const core::EntityId other = add_unit(registry, world::PlayerFaction);
+    world::SolidInventory other_inventory(4);
+    other_inventory.add(world::items::Weapon, 3);
+    registry.add(other, std::move(other_inventory));
+
+    // When
+    const auto snapshots = sim::snapshot_factions(registry);
+
+    // Then
+    ASSERT_EQ(snapshots.size(), 2u);
+    EXPECT_EQ(snapshots[0].weapons, 3);
+    EXPECT_EQ(snapshots[1].weapons, 4);
+    EXPECT_EQ(snapshots[1].ammo, 10);
+}
+
+TEST(Simulation, SnapshotIgnoresUnownedEntitiesAndSortsByFaction) {
+    // Given
+    core::Registry registry;
+    registry.add(add_unit(registry, world::NoFaction), world::Worker{});
+    registry.add(add_unit(registry, Enemy), world::Worker{});
+    registry.add(add_unit(registry, world::PlayerFaction), world::Worker{});
+
+    // When
+    const auto snapshots = sim::snapshot_factions(registry);
+
+    // Then
+    ASSERT_EQ(snapshots.size(), 2u);
+    EXPECT_EQ(snapshots[0].faction, world::PlayerFaction);
+    EXPECT_EQ(snapshots[1].faction, Enemy);
+}
+
+TEST(Simulation, RunReportsThePlayerAndTheThreeAiFactionsOfANewGame) {
+    // Given
+    const std::uint64_t seed = 7;
+
+    // When
+    const sim::SimResult result = sim::run_simulation(seed, 1);
+
+    // Then
+    EXPECT_EQ(result.seed, seed);
+    ASSERT_EQ(result.factions.size(), 4u);
+    EXPECT_EQ(result.factions[0].faction, world::PlayerFaction);
+}
