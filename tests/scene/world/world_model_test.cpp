@@ -1451,21 +1451,30 @@ TEST(WorldModel, OnFootThereIsNoBlastPreview) {
     EXPECT_FALSE(model.blast_preview().has_value());
 }
 
-TEST(WorldModel, DevToolsToggleOpenAndClosedButNotWhilePaused) {
+TEST(WorldModel, DevToolsToggleOpenAndClosed) {
     // Given
     event::EventBus bus;
     FakeInput input;
     scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.toggle_dev_tools();
+    const bool opened = model.is_dev_tools_open();
 
     // When
     model.toggle_dev_tools();
 
     // Then
-    EXPECT_TRUE(model.is_dev_tools_open());
+    EXPECT_TRUE(opened);
+    EXPECT_FALSE(model.is_dev_tools_open());
+}
+
+TEST(WorldModel, DevToolsDoNotOpenWhilePaused) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.toggle_pause();
 
     // When
-    model.toggle_dev_tools();
-    model.toggle_pause();
     model.toggle_dev_tools();
 
     // Then
@@ -1549,7 +1558,7 @@ TEST(WorldModel, DevSpawnedEnemyIsAnEnemyOfThePlayerAndAFriendIsNot) {
     EXPECT_EQ(friends, 1);
 }
 
-TEST(WorldModel, GodModeKeepsThePlayerUnharmedOnceApplied) {
+TEST(WorldModel, GodModeMakesThePlayerInvulnerableOnTheNextTick) {
     // Given
     event::EventBus bus;
     FakeInput input;
@@ -1560,7 +1569,21 @@ TEST(WorldModel, GodModeKeepsThePlayerUnharmedOnceApplied) {
     model.update(scene::world::SimulationTick);
 
     // Then
+    EXPECT_TRUE(model.registry().has<::world::Invulnerable>(model.player_id()));
+}
+
+TEST(WorldModel, GodModeReadsAsRequestedBeforeTheTickAppliesIt) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+
+    // When
+    model.set_god_mode(true);
+
+    // Then
     EXPECT_TRUE(model.god_mode());
+    EXPECT_FALSE(model.registry().has<::world::Invulnerable>(model.player_id()));
 }
 
 TEST(WorldModel, ZoomingIsIgnoredWhileTheDevToolsAreOpen) {

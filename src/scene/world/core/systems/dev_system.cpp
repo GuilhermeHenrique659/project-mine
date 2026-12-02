@@ -20,12 +20,21 @@ namespace world {
 
 FactionId rival_faction(const core::Registry& registry, FactionId faction) {
     auto highest = static_cast<std::uint16_t>(faction);
+    auto highest_other = static_cast<std::uint16_t>(NoFaction);
     for (const core::Entity& entity : registry.entities()) {
         const FactionId owner = owner_of(registry, entity.id);
-        if (registry.has<AiCommander>(entity.id) && owner != faction && owner != NoFaction) {
+        if (owner == faction || owner == NoFaction) {
+            continue;
+        }
+        if (registry.has<AiCommander>(entity.id)) {
             return owner;
         }
         highest = std::max(highest, static_cast<std::uint16_t>(owner));
+        highest_other = std::max(highest_other, static_cast<std::uint16_t>(owner));
+    }
+    // Without an AI, every enemy spawn joins the same side: the one already out there.
+    if (static_cast<FactionId>(highest_other) != NoFaction) {
+        return static_cast<FactionId>(highest_other);
     }
     return static_cast<FactionId>(highest + 1);
 }
@@ -86,7 +95,9 @@ void DevSystem::spawn(const DevSpawnRequested& request) {
     if (!id) {
         return;
     }
-    registry_.get<Position>(*id)->point = point;
+    if (auto* position = registry_.get<Position>(*id)) {
+        position->point = point;
+    }
     set_owner(registry_, *id, request.faction);
     if (registry_.has<Soldier>(*id)) {
         arm(registry_, *id);
@@ -95,12 +106,18 @@ void DevSystem::spawn(const DevSpawnRequested& request) {
         return;
     }
     const auto crew = factory_.spawn(registry_, SoldierArchetype, "Soldier");
-    registry_.get<Position>(*crew)->point = point;
+    if (!crew) {
+        return;
+    }
+    if (auto* position = registry_.get<Position>(*crew)) {
+        position->point = point;
+    }
     set_owner(registry_, *crew, request.faction);
     arm(registry_, *crew);
     board(registry_, *id, *crew);
-    if (registry_.has<MountedWeapon>(*id)) {
-        registry_.get<SolidInventory>(*id)->add(items::Ammo, items::Ammo.max_stack);
+    auto* cargo = registry_.get<SolidInventory>(*id);
+    if (registry_.has<MountedWeapon>(*id) && cargo != nullptr) {
+        cargo->add(items::Ammo, items::Ammo.max_stack);
     }
 }
 

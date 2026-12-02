@@ -160,7 +160,7 @@ TEST(DevSystem, HealRestoresFullHealth) {
     EXPECT_EQ(world.registry.get<world::Health>(world.target)->current, world::MaxHealth);
 }
 
-TEST(DevSystem, GodModeTargetTakesNoDamageUntilItIsTurnedOff) {
+TEST(DevSystem, GodModeTargetTakesNoDamage) {
     // Given
     Fixture world;
     world.bus.publish(world::DevGodModeRequested{world.target, true});
@@ -171,9 +171,15 @@ TEST(DevSystem, GodModeTargetTakesNoDamageUntilItIsTurnedOff) {
     // Then
     ASSERT_NE(world.registry.find(world.target), nullptr);
     EXPECT_EQ(world.registry.get<world::Health>(world.target)->current, world::MaxHealth);
+}
+
+TEST(DevSystem, GodModeTurnedOffLetsDamageThroughAgain) {
+    // Given
+    Fixture world;
+    world.bus.publish(world::DevGodModeRequested{world.target, true});
+    world.bus.publish(world::DevGodModeRequested{world.target, false});
 
     // When
-    world.bus.publish(world::DevGodModeRequested{world.target, false});
     world::apply_damage(world.registry, world.target, 30);
 
     // Then
@@ -211,6 +217,20 @@ TEST(DevSystem, RivalFactionIsTheFirstAiFactionThatIsNotOurs) {
 
     // Then
     EXPECT_EQ(rival, world::FactionId{3});
+}
+
+TEST(DevSystem, RivalFactionWithoutAiIsTheEnemyAlreadySpawned) {
+    // Given
+    Fixture world;
+    const world::FactionId first = world::rival_faction(world.registry, world::PlayerFaction);
+    const core::EntityId enemy = *world.factory.spawn(world.registry, world::SoldierArchetype, "Soldier");
+    world::set_owner(world.registry, enemy, first);
+
+    // When
+    const world::FactionId second = world::rival_faction(world.registry, world::PlayerFaction);
+
+    // Then
+    EXPECT_EQ(second, first);
 }
 
 TEST(DevSystem, RivalFactionWithoutAiIsAFactionNobodyPlays) {

@@ -189,6 +189,7 @@ void WorldModel::run_tick() {
     // Requests published by a handler (a request made from a subscriber) wait a tick.
     auto requests = std::move(pending_);
     pending_.clear();
+    god_mode_requested_.reset();
     for (const auto& publish : requests) {
         publish(bus_);
     }
@@ -506,9 +507,15 @@ void WorldModel::dev_heal() { enqueue(::world::DevHealRequested{player_}); }
 
 void WorldModel::set_god_mode(bool enabled) {
     enqueue(::world::DevGodModeRequested{player_, enabled});
+    god_mode_requested_ = enabled;
 }
 
-bool WorldModel::god_mode() const { return registry_.has<::world::Invulnerable>(player_); }
+bool WorldModel::god_mode() const {
+    if (god_mode_requested_) {
+        return *god_mode_requested_;
+    }
+    return registry_.has<::world::Invulnerable>(player_);
+}
 
 void WorldModel::dev_finish_construction() {
     enqueue(::world::DevFinishConstructionRequested{faction()});
