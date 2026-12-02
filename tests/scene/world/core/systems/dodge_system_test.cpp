@@ -108,22 +108,17 @@ TEST(DodgeSystem, ADodgeStopsAtABuilding) {
     EXPECT_GT(f.at().x, f.start.x + 1.0f);
 }
 
-TEST(DodgeSystem, AnotherDodgeWaitsForTheCooldownAfterTheDash) {
+TEST(DodgeSystem, AnotherDodgeCanStartAsSoonAsTheDashEnds) {
     // Given: a dodge just finished
     Fixture f;
     f.dodge({1.0f, 0.0f});
     f.run(world::DodgeDuration + 0.05f);
     const world::WorldPoint after_first = f.at();
 
-    // When: one right away, then one after the cooldown
-    f.dodge({0.0f, 1.0f});
-    f.run(world::DodgeDuration + 0.05f);
-    const world::WorldPoint after_early = f.at();
-    f.run(world::DodgeCooldown);
+    // When: another one right away
     f.dodge({0.0f, 1.0f});
     f.run(world::DodgeDuration + 0.05f);
 
-    // Then
-    EXPECT_FLOAT_EQ(after_early.y, after_first.y);
+    // Then: no cooldown, it dashes its whole distance
     EXPECT_NEAR(f.at().y, after_first.y + world::DodgeDistance, 0.05f);
 }

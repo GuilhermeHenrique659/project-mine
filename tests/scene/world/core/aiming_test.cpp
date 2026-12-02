@@ -189,7 +189,7 @@ TEST(Aiming, ADodgingBodyCannotBeHit) {
     // Given: an enemy in the middle of a dodge, in front of another
     Fixture f;
     const core::EntityId dodging = f.body({2.0f, 0.0f}, Them);
-    f.registry.add(dodging, world::Dodger{world::DodgeDuration, 0.0f, {0.0f, 1.0f}});
+    f.registry.add(dodging, world::Dodger{world::DodgeDuration, {0.0f, 1.0f}});
     const core::EntityId behind = f.body({4.0f, 0.0f}, Them);
 
     // When

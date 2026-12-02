@@ -37,6 +37,7 @@ constexpr const char* IdleClip = "idle";
 constexpr const char* WalkClip = "walk";
 constexpr const char* RunClip = "run";
 constexpr const char* DriveClip = "drive";
+constexpr const char* DodgeClip = "dodge";
 
 } // namespace
 
@@ -82,6 +83,9 @@ GameSprites::GameSprites(SpriteLibrary library) : library_(std::move(library)) {
     // Without a run clip the character runs with the walk cycle.
     character_[static_cast<std::size_t>(::world::CharacterState::Running)] =
         library_.has_clip(*character, RunClip) ? library_.clip(*character, RunClip) : walk;
+    if (library_.has_clip(*character, DodgeClip)) {
+        dodge_ = library_.clip(*character, DodgeClip);
+    }
 }
 
 const GameSprites& GameSprites::none() {
@@ -116,6 +120,13 @@ std::optional<SpriteFrame> GameSprites::character(Direction facing,
         return std::nullopt;
     }
     return library_.frame(*clip, static_cast<int>(facing), seconds);
+}
+
+std::optional<SpriteFrame> GameSprites::dodge(Direction direction, float seconds) const {
+    if (!dodge_) {
+        return std::nullopt;
+    }
+    return library_.frame(*dodge_, static_cast<int>(direction), seconds);
 }
 
 GameSprites::FacingSheet GameSprites::facing_sheet(const std::string& name) const {

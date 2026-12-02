@@ -33,6 +33,14 @@ SpriteDefinition character() {
              SpriteClip{"run", 1, 6, 16.0f, true}}};
 }
 
+// The character sheet with a 6-frame roll after the walk cycle, played once at 24 fps.
+SpriteDefinition rolling_character() {
+    SpriteDefinition definition = character();
+    definition.columns = 13;
+    definition.clips.push_back(SpriteClip{"dodge", 7, 6, 24.0f, false});
+    return definition;
+}
+
 // `rows` facings (row i = i * 360 / rows degrees from North, clockwise) of 5 columns:
 // parked, then a 4-frame drive cycle (moving treads).
 SpriteDefinition battle_tank(int rows = 36) {
@@ -128,6 +136,32 @@ TEST(GameSprites, ACharacterSheetWithoutARunClipWalksWhenRunning) {
     // Then: shown at the walk rate
     ASSERT_TRUE(running);
     EXPECT_EQ(cell_of(*running).first, 1 + 2);
+}
+
+TEST(GameSprites, ADodgeRollsInTheRowOfItsDirectionAndHoldsItsLastFrame) {
+    // Given
+    SpriteLibrary library;
+    library.add(graphics::CharacterSpriteName, rolling_character(), graphics::TextureId{});
+    const GameSprites sprites(std::move(library));
+
+    // When: 0.1 s into the roll is frame 2; long after it, past its last frame
+    const auto rolling = sprites.dodge(Direction::East, 0.1f);
+    const auto finished = sprites.dodge(Direction::East, 5.0f);
+
+    // Then: row 2 (east), the roll starts at column 7
+    ASSERT_TRUE(rolling && finished);
+    EXPECT_EQ(cell_of(*rolling), std::make_pair(7 + 2, 2));
+    EXPECT_EQ(cell_of(*finished).first, 7 + 5);
+}
+
+TEST(GameSprites, ACharacterSheetWithoutADodgeClipHasNoDodgeFrame) {
+    // Given
+    SpriteLibrary library;
+    library.add(graphics::CharacterSpriteName, character(), graphics::TextureId{});
+    const GameSprites sprites(std::move(library));
+
+    // When / Then
+    EXPECT_FALSE(sprites.dodge(Direction::East, 0.1f));
 }
 
 TEST(GameSprites, WithoutACharacterSpriteTheCharacterHasNone) {

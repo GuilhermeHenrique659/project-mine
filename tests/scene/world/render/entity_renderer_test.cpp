@@ -9,6 +9,7 @@
 #include "core/registry.hpp"
 #include "graphics/game_sprites.hpp"
 #include "graphics/texture_manager.hpp"
+#include "scene/world/core/components/dodge.hpp"
 #include "scene/world/core/components/facing.hpp"
 #include "scene/world/core/camera.hpp"
 #include "scene/world/core/faction.hpp"
@@ -124,6 +125,14 @@ protected:
         return {"character.png", 32, 48, 7, 8, {16.0f, 44.0f},
                 {graphics::SpriteClip{"idle", 0, 1, 0.0f, true},
                  graphics::SpriteClip{"walk", 1, 6, 10.0f, true}}};
+    }
+
+    // The same with a 6-frame roll after the walk cycle, played once at 24 fps.
+    static graphics::SpriteDefinition rolling_character() {
+        graphics::SpriteDefinition definition = character();
+        definition.columns = 13;
+        definition.clips.push_back(graphics::SpriteClip{"dodge", 7, 6, 24.0f, false});
+        return definition;
     }
 
     // 36 facings of one 42x40 frame anchored at (21, 30).
@@ -329,6 +338,30 @@ TEST_F(EntityRendererTexture, ACharacterIsDrawnAsTheFrameOfItsFacingAndState) {
     EXPECT_FLOAT_EQ(drawn.dest.x + 16.0f, Screen.width / 2.0f);
     EXPECT_FLOAT_EQ(drawn.dest.y + 44.0f, Screen.height / 2.0f);
     EXPECT_EQ(canvas.texts.size(), 1u); // the label is still shown
+}
+
+TEST_F(EntityRendererTexture, ADodgingCharacterRollsAlongItsDashFromTheStartOfTheDash) {
+    // Given: facing west but dashing east, 0.1 s into the dash; the clock is unrelated
+    const graphics::GameSprites sprites =
+        sprites_with(graphics::CharacterSpriteName, rolling_character());
+    core::Registry registry;
+    const core::EntityId id = world::spawn_character(registry, "Player", {0.0f, 0.0f});
+    registry.get<world::Facing>(id)->degrees = world::WestDegrees;
+    registry.add(id, world::Dodger{world::DodgeDuration - 0.1f,
+                                   world::direction_of(world::EastDegrees)});
+    const world::Camera camera;
+    const scene::world::EntityRenderer renderer(registry, camera, sprites, [] { return 7.3f; });
+    FakeCanvas canvas;
+
+    // When
+    renderer.draw(canvas, Screen);
+
+    // Then: row 2 (east), roll frame 7 + 2
+    ASSERT_EQ(canvas.textures.size(), 1u);
+    const DrawnTexture& drawn = canvas.textures.front();
+    ASSERT_TRUE(drawn.options.source);
+    EXPECT_FLOAT_EQ(drawn.options.source->x, 9.0f * 32.0f);
+    EXPECT_FLOAT_EQ(drawn.options.source->y, 2.0f * 48.0f);
 }
 
 TEST_F(EntityRendererTexture, ASpriteWhoseTextureDoesNotLoadStaysACube) {

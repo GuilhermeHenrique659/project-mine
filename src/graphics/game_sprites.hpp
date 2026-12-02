@@ -24,7 +24,8 @@ namespace graphics {
 //   environment/<tile type in snake_case>    a terrain tile, clip "idle"; each row is a
 //                                            variant, picked per tile
 //   units/character                          one row per Direction (enum order),
-//                                            clips "idle", "walk", "run"
+//                                            clips "idle", "walk", "run", and
+//                                            "dodge" (a roll, played once per dash)
 //   units/<vehicle sprite>                   a vehicle (world::Vehicle::sprite:
 //                                            battle_tank, cargo_truck...) or the
 //                                            hauling worker's forklift: rows split the
@@ -51,6 +52,9 @@ public:
     // None without a character sprite (it keeps its box).
     std::optional<SpriteFrame> character(Direction facing,
                                          ::world::CharacterState state, float seconds) const;
+    // The dodge roll, `seconds` after the dash began, in the row of the dash direction;
+    // none when the character sheet has no "dodge" clip (it keeps its usual frame).
+    std::optional<SpriteFrame> dodge(Direction direction, float seconds) const;
 
     // The vehicle sheet `sprite` (vehicle_sprite_name), none without one (it keeps its
     // box). Moving or running = "drive". `facing_degrees` is the model's angle
@@ -80,6 +84,7 @@ private:
     std::array<std::optional<ClipHandle>, BuildingTypes> buildings_;
     std::array<std::optional<ClipHandle>, TileTypes> tiles_;
     std::array<std::optional<ClipHandle>, CharacterStates> character_;
+    std::optional<ClipHandle> dodge_;
     // Vehicle sheets by sprite, resolved the first time each is drawn.
     mutable std::map<std::string, FacingSheet, std::less<>> vehicles_;
 };

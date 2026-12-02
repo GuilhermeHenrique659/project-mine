@@ -2,6 +2,7 @@
 
 #include "graphics/compass.hpp"
 #include "scene/world/core/components/character.hpp"
+#include "scene/world/core/components/dodge.hpp"
 #include "scene/world/core/components/facing.hpp"
 #include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/components/vehicle.hpp"
@@ -72,6 +73,7 @@ public:
 };
 
 // A character: the frame of its facing and state, labelled with its state ("Player (Moving)").
+// While it dodges it rolls along its dash instead, from the start of the dash.
 class CharacterStyle : public EntityStyle {
 public:
     bool applies_to(const core::Registry& registry, core::EntityId id) const override {
@@ -81,11 +83,27 @@ public:
     EntityLook look(const core::Registry& registry, core::EntityId id,
                     const LookContext& context) const override {
         const auto& character = *registry.get<::world::Character>(id);
+        if (auto roll = dodge_frame(registry, id, context)) {
+            return {Cube(UnitCubeSize * context.scale), roll, std::nullopt};
+        }
         return {Cube(UnitCubeSize * context.scale),
                 context.sprites.character(
                     graphics::compass_direction(facing_degrees(registry, id)), character.state,
                     context.seconds),
                 std::nullopt};
+    }
+
+    // The roll of a character in the middle of a dodge; none otherwise.
+    static std::optional<graphics::SpriteFrame> dodge_frame(const core::Registry& registry,
+                                                            core::EntityId id,
+                                                            const LookContext& context) {
+        const auto* dodger = registry.get<::world::Dodger>(id);
+        if (dodger == nullptr || !::world::is_dodging(*dodger)) {
+            return std::nullopt;
+        }
+        return context.sprites.dodge(
+            graphics::compass_direction(::world::facing_of(dodger->direction)),
+            ::world::DodgeDuration - dodger->time_left);
     }
 
     // A passenger is inside its vehicle.
