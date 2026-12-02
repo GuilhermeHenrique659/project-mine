@@ -11,6 +11,7 @@
 #include "input/pointer_gate.hpp"
 #include "input/raylib_keyboard.hpp"
 #include "input/raylib_pointer.hpp"
+#include "scene/world/render/dev_panel.hpp"
 #include "scene/world/render/entity_renderer.hpp"
 #include "scene/world/render/player_aim.hpp"
 #include "scene/world/render/player_hud.hpp"
@@ -75,6 +76,7 @@ public:
                            [&model] { model.equip(::world::PlayerWeapon::Shotgun); });
         input_->handler.on(input::Action::EquipHandgun,
                            [&model] { model.equip(::world::PlayerWeapon::Handgun); });
+        input_->handler.on(input::Action::ToggleDevTools, [&model] { model.toggle_dev_tools(); });
     }
 
     // The mouse is not handled here: the menu renderer reads it itself.
@@ -123,6 +125,8 @@ std::unique_ptr<scene::Scene> make_world_scene(game::Game& game, game::SaveGame 
     renderers.push_back(std::make_unique<VehicleHud>(*model, pointer));
     renderers.push_back(std::make_unique<BuildingPanel>(*model, pointer));
     renderers.push_back(std::make_unique<PlayerMenu>(*model, pointer));
+    // The developer tools (F3), over every panel but the pause menu.
+    renderers.push_back(std::make_unique<DevPanel>(*model, pointer));
     renderers.push_back(std::move(menu));
 
     auto view = std::make_unique<WorldView>(std::move(renderers), pointer);

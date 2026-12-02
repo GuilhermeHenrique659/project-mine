@@ -40,4 +40,7 @@ struct AttackOrder {
 // Health as usual, but at 0 it is restored to MaxHealth instead of being destroyed.
 struct TrainingTarget {};
 
+// Takes no damage at all (the developer tools' god mode, see DevGodModeRequested). Not saved.
+struct Invulnerable {};
+
 } // namespace world

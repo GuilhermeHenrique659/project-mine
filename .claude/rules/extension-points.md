@@ -21,7 +21,7 @@ The world code is built so that the common additions are one new piece in one kn
 | A new kind of entity on screen | One more `EntityStyle` in `EntityStyles::standard()` (most specific first), never a type check in `EntityRenderer` | world-scene.md |
 | A new sprite | Drop `<name>.sprite` and its sheet under `resource/sprite/` with the naming convention in `GameSprites` (a vehicle: `units/<Vehicle::sprite>`) (see the `make-sprites` / `obj-to-sprite` skills) | engine-modules.md, graphics |
 | A new thing on the world screen | One more `Renderer` in `make_world_scene()` (list order = draw order, bottom first) | world-scene.md |
-| A new enum value that sizes a table | Append it and move the enum's `Last<Enum>` constant (`LastBuildingType`, `LastTileType`, `LastCharacterState`) | world-logic.md |
+| A new enum value that sizes a table | Append it and move the enum's `Last<Enum>` constant (`LastBuildingType`, `LastTileType`, `LastCharacterState`, `LastItemType`) | world-logic.md |
 | A new player command | A `WorldModel` method that queues its request with `enqueue()` (see world-core rule) | architecture.md |
 
 When an addition does not fit any row, say so and propose the extension point before writing the special case.

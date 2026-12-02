@@ -56,14 +56,21 @@ void ConstructionWorkSystem::update(float delta_time) {
         }
     });
     for (const core::EntityId id : finished) {
-        registry_.remove<ConstructionSite>(id);
-        registry_.each<Builder>([id](core::EntityId, Builder& builder) {
-            if (builder.site == id) {
-                builder.site = 0;
-            }
-        });
-        bus_.publish(BuildingCompleted{id});
+        complete_construction(registry_, bus_, id);
     }
+}
+
+void complete_construction(core::Registry& registry, event::EventBus& bus, core::EntityId site) {
+    if (!registry.has<ConstructionSite>(site)) {
+        return;
+    }
+    registry.remove<ConstructionSite>(site);
+    registry.each<Builder>([site](core::EntityId, Builder& builder) {
+        if (builder.site == site) {
+            builder.site = 0;
+        }
+    });
+    bus.publish(BuildingCompleted{site});
 }
 
 } // namespace world

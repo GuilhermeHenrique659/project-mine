@@ -7,6 +7,9 @@ namespace world {
 // Kinds of item that can be stored in an inventory.
 enum class ItemType { IronOre, CopperOre, Coal, Steel, Electronics, Tool, Ammo, Weapon, Oil, Diesel, Engine, Gas, Plastic, Sulfur };
 
+// The last ItemType: a loop over every item type goes up to it. Move it when appending one.
+inline constexpr ItemType LastItemType = ItemType::Sulfur;
+
 // Physical state of an item: decides which inventories can store it (SolidInventory or
 // LiquidInventory).
 enum class ItemCategory { Solid, Liquid };
