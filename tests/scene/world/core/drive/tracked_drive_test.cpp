@@ -4,18 +4,15 @@
 #include <numbers>
 
 #include "scene/world/core/drive/tracked_drive.hpp"
+#include "scene/world/core/entities/battle_tank.hpp"
 
 namespace {
 
-// 10 tiles/s at most, +5 tiles/s per second, -20 tiles/s per second, 2 tiles wide,
-// traction far above what the tracks ask for (the body follows them at once).
-constexpr world::TrackedDriveSpec Tank{10.0f, 5.0f, 20.0f, 2.0f, 1000.0f};
+// 10 tiles/s at most, +5 tiles/s per second, -20 tiles/s per second, 2 tiles wide.
+constexpr world::TrackedDriveSpec Tank{10.0f, 5.0f, 20.0f, 2.0f};
 
-// The same tank with real traction: 4 tiles/s of velocity change per second at most.
-constexpr world::TrackedDriveSpec HeavyTank{10.0f, 5.0f, 20.0f, 2.0f, 4.0f};
-
-// Going 10 tiles/s along +x with the hull just swung to +y.
-constexpr world::TrackedState Swung{std::numbers::pi_v<float> / 2.0f, 10.0f, 10.0f, {10.0f, 0.0f}};
+// Both tracks at 10 tiles/s with the hull just swung to +y.
+constexpr world::TrackedState Swung{std::numbers::pi_v<float> / 2.0f, 10.0f, 10.0f};
 
 void drive_for(world::TrackedDrive& drive, world::DriveControl control, float seconds) {
     for (int i = 0; i < static_cast<int>(seconds * 100.0f); ++i) {
@@ -174,39 +171,42 @@ TEST(TrackedDrive, LettingGoOfTheSteeringStopsTheTurnSmoothly) {
     EXPECT_LT(drive.state().turn_rate, turning);
 }
 
-TEST(TrackedDrive, AfterTheHullSwingsTheTankKeepsGoingItsOldWay) {
-    // Given: full speed along +x, the hull just swung to +y
-    world::TrackedDrive drive(HeavyTank, Swung);
+TEST(TrackedDrive, LettingGoOfTheSteeringStopsThePivotQuicklyButTheTankRollsOn) {
+    // Given: rolling at 8 tiles/s while turning (left 10, right 6)
+    world::TrackedDriveSpec spec = Tank;
+    spec.pivot_braking = 100.0f;
+    world::TrackedDrive drive(spec, {0.0f, 10.0f, 6.0f});
+
+    // When: no control for 0.1 s
+    drive_for(drive, {}, 0.1f);
+
+    // Then: the tracks' difference is gone, the common speed only braked by 20 * 0.1
+    EXPECT_NEAR(drive.state().left, drive.state().right, 0.01f);
+    EXPECT_NEAR(drive.state().left, 6.0f, 0.1f);
+}
+
+TEST(TrackedDrive, TheBattleTankStopsAFullPivotWithinAFewDegreesOfLettingGo) {
+    // Given: the Battle Tank pivoting in place at full rate
+    world::TrackedDrive drive(world::BattleTankDrive);
+    drive_for(drive, {0.0f, 1.0f}, 5.0f);
+    const float released_at = drive.state().heading;
+
+    // When: the steering is let go
+    drive_for(drive, {}, 2.0f);
+
+    // Then: it stopped turning less than 30 degrees further on
+    const float overshoot = std::remainder(drive.state().heading - released_at,
+                                           2.0f * std::numbers::pi_v<float>);
+    EXPECT_LT(std::abs(overshoot), 30.0f * std::numbers::pi_v<float> / 180.0f);
+    EXPECT_NEAR(drive.state().turn_rate, 0.0f, 0.01f);
+}
+
+TEST(TrackedDrive, RightAfterTheHullSwingsItGoesWhereTheHullPointsWithNoSideSlip) {
+    // Given: full speed, the hull just swung from +x to +y
+    world::TrackedDrive drive(Tank, Swung);
 
     // When
     drive.step({1.0f, 0.0f}, 0.01f);
-
-    // Then: it still goes along +x, barely bent yet
-    EXPECT_GT(drive.velocity().x, 9.9f);
-    EXPECT_LT(drive.velocity().y, 0.1f);
-}
-
-TEST(TrackedDrive, TheTracksBendThePathRoundGradually) {
-    // Given: the same swing
-    world::TrackedDrive drive(HeavyTank, Swung);
-
-    // When: half a second
-    drive_for(drive, {1.0f, 0.0f}, 0.5f);
-
-    // Then: turned partly, mostly still along the old way; the change is 4 * 0.5 tiles/s
-    EXPECT_GT(drive.velocity().y, 0.5f);
-    EXPECT_GT(drive.velocity().x, drive.velocity().y);
-    const float dx = 10.0f - drive.velocity().x;
-    const float dy = drive.velocity().y;
-    EXPECT_NEAR(std::hypot(dx, dy), 2.0f, 0.01f);
-}
-
-TEST(TrackedDrive, InTheEndItGoesWhereTheHullPoints) {
-    // Given: the same swing
-    world::TrackedDrive drive(HeavyTank, Swung);
-
-    // When
-    drive_for(drive, {1.0f, 0.0f}, 5.0f);
 
     // Then
     EXPECT_NEAR(drive.velocity().x, 0.0f, 0.01f);
@@ -215,12 +215,12 @@ TEST(TrackedDrive, InTheEndItGoesWhereTheHullPoints) {
 
 TEST(TrackedDrive, HittingAnObstacleStopsItButKeepsTheTurn) {
     // Given: rolling at 5 tiles/s while turning (left 6, right 4)
-    world::TrackedDrive drive(Tank, {0.0f, 6.0f, 4.0f, {5.0f, 0.0f}});
+    world::TrackedDrive drive(Tank, {0.0f, 6.0f, 4.0f});
 
     // When
     drive.on_blocked();
 
-    // Then: the common speed and the momentum are gone, the difference stays
+    // Then: the common speed is gone, the difference stays
     EXPECT_FLOAT_EQ(drive.state().left, 1.0f);
     EXPECT_FLOAT_EQ(drive.state().right, -1.0f);
     EXPECT_FLOAT_EQ(drive.velocity().x, 0.0f);

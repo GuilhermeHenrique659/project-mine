@@ -17,10 +17,12 @@ inline constexpr std::size_t BattleTankSeats = 6;
 inline constexpr float BattleTankSpeed = 12.0f;
 // How the tank's two tracks handle (its drive strategy is a TrackedDrive): BattleTankSpeed at most, slow to
 // get going, quicker to brake; the wide gauge keeps its pivot to about 2.6 s a full turn.
-// It is heavy: a turn takes about a third of a second to build up or settle, and its
-// tracks change its velocity by 7 tiles/s per second at most, so swinging the hull 90
-// degrees at full speed drifts it along its old line for about 2.4 s while it bends round.
-inline constexpr TrackedDriveSpec BattleTankDrive{BattleTankSpeed, 4.0f, 10.0f, 10.0f, 7.0f, 3.0f};
+// Its turn follows the tracks within about a tenth of a second and, let go of the
+// steering, the pivot grinds to a halt in about 0.1 s (a full-rate pivot stops about 20
+// degrees further on) while its momentum still brakes slowly. It only ever moves where
+// the hull points (no drift).
+inline constexpr TrackedDriveSpec BattleTankDrive{BattleTankSpeed, 4.0f, 10.0f, 10.0f, 12.0f,
+                                                  120.0f};
 inline constexpr int BattleTankHealth = 400;
 inline constexpr std::size_t BattleTankInventorySlots = 10;
 // The tank's cannon: 8 tiles, 50 damage, one shell every 2 s, semi-automatic, 60%.

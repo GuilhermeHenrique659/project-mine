@@ -15,9 +15,10 @@ inline constexpr const char* LiquidCargoTruckArchetype = "liquid_cargo_truck";
 inline constexpr std::size_t LiquidCargoTruckSeats = 2;
 inline constexpr float LiquidCargoTruckSpeed = 15.0f;
 // Handles like the cargo truck (a WheeledDrive), a little slower and longer with its load
-// sloshing in the tank: a tightest turn of about 1.6 tiles.
+// sloshing in the tank: a tightest turn of about 1.6 tiles, opening to about 6.4 at full
+// speed (35 tiles/s^2 of grip).
 inline constexpr WheeledDriveSpec LiquidCargoTruckDrive{LiquidCargoTruckSpeed, 5.0f, 5.0f, 11.0f,
-                                                        1.1f, 0.61f, 2.5f, 9.0f};
+                                                        1.1f, 0.61f, 2.5f, 35.0f};
 inline constexpr int LiquidCargoTruckHealth = 200;
 // Its tank: any one liquid at a time (Diesel, Oil...).
 inline constexpr int LiquidCargoTruckCapacity = 3000;
