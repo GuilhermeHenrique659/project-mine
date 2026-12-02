@@ -321,7 +321,7 @@ TEST(WorldSerializer, AHeadquartersRoundTripsOnItsTile) {
     ASSERT_NE(building, nullptr);
     EXPECT_EQ(building->type, world::BuildingType::Headquarters);
     EXPECT_EQ(building->tile, (world::TileCoord{-3, 7}));
-    EXPECT_FLOAT_EQ(loaded.registry.get<world::Position>(hq)->point.x, -0.5f); // centre of its 5x5 footprint
+    EXPECT_FLOAT_EQ(loaded.registry.get<world::Position>(hq)->point.x, 4.0f); // centre of its 14x14 footprint
     EXPECT_FALSE(loaded.registry.has<world::ConstructionSite>(hq));
     EXPECT_TRUE(world::has_headquarters(loaded.registry, world::NoFaction));
 }
@@ -417,7 +417,7 @@ TEST(WorldSerializer, AMineKeepsItsInventoryThroughASave) {
 }
 
 TEST(WorldSerializer, ABuildingIsPlacedOnItsFootprintWhateverPositionWasSaved) {
-    // Given: a 5x5 headquarters saved by an older version with its origin tile's centre
+    // Given: a 14x14 headquarters saved by an older version with its origin tile's centre
     Fixture f;
     const std::vector<game::EntityRecord> records{
         {"building", "Headquarters",
@@ -430,8 +430,8 @@ TEST(WorldSerializer, ABuildingIsPlacedOnItsFootprintWhateverPositionWasSaved) {
     // Then: it stands at the centre of the tiles it covers
     ASSERT_EQ(f.registry.entities().size(), 1u);
     const core::EntityId id = f.registry.entities()[0].id;
-    EXPECT_FLOAT_EQ(f.registry.get<world::Position>(id)->point.x, 2.5f);
-    EXPECT_FLOAT_EQ(f.registry.get<world::Position>(id)->point.y, 2.5f);
+    EXPECT_FLOAT_EQ(f.registry.get<world::Position>(id)->point.x, 7.0f);
+    EXPECT_FLOAT_EQ(f.registry.get<world::Position>(id)->point.y, 7.0f);
 }
 
 TEST(WorldSerializer, ToolsAmmoWeaponsAndEnginesInAnInventorySurviveASaveAndLoad) {

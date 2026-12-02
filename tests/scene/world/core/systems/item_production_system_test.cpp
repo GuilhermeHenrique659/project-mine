@@ -127,10 +127,10 @@ TEST(ItemProductionSystem, AMineWithoutWorkersIsIdleForLackOfWorkersAndProducesN
 }
 
 TEST(ItemProductionSystem, WorkersStillWalkingToTheBuildingDoNotCount) {
-    // Given: assigned, but 5 tiles away (reach is 2)
+    // Given: assigned, but 5 tiles from its edge (reach is 2)
     Fixture f;
     const core::EntityId mine = f.mine_on(world::TileType::IronOre);
-    f.staff(mine, 10, 5.0f);
+    f.staff(mine, 10, 8.0f);
 
     // When
     f.system.update(10.0f);

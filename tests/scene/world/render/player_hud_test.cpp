@@ -215,7 +215,7 @@ TEST_F(PlayerHud, ClickingTheWorldWithASelectionBuildsItOnTheTileUnderThePointer
 
 TEST_F(PlayerHud, TheHeadquartersCannotBeSelectedOnceItExists) {
     // Given
-    model.request_build(::world::BuildingType::Headquarters, {2, 2});
+    model.request_build(::world::BuildingType::Headquarters, {-7, -7});
     model.update(scene::world::SimulationTick);
     click(centre_of(hud.tab_bounds(0)));
 
@@ -269,7 +269,7 @@ TEST_F(PlayerHud, PreviewsTheSelectionOnTheTileUnderThePointer) {
 }
 
 TEST_F(PlayerHud, ThePreviewCoversTheWholeFootprintOfTheSelection) {
-    // Given: the Headquarters (5x5) selected, the pointer over the world
+    // Given: the Headquarters (14x14) selected, the pointer over the world
     click(centre_of(hud.tab_bounds(0)));
     click(centre_of(hud.item_bounds(0)));
     pointer->at = {Screen.width / 2.0f + 70.0f, Screen.height / 3.0f};
@@ -278,7 +278,7 @@ TEST_F(PlayerHud, ThePreviewCoversTheWholeFootprintOfTheSelection) {
     // When
     hud.draw(canvas, Screen);
 
-    // Then: its cube is five tiles wide on screen
+    // Then: its cube is fourteen tiles wide on screen
     ASSERT_FALSE(canvas.triangles.empty());
     float left = canvas.triangles.front().a.x;
     float right = left;
@@ -287,7 +287,7 @@ TEST_F(PlayerHud, ThePreviewCoversTheWholeFootprintOfTheSelection) {
         right = std::max({right, t.a.x, t.b.x, t.c.x});
     }
     const float tile = model.camera().projection(Screen.width, Screen.height).tile_width;
-    EXPECT_FLOAT_EQ(right - left, 5.0f * tile);
+    EXPECT_FLOAT_EQ(right - left, 14.0f * tile);
 }
 
 TEST_F(PlayerHud, ThePreviewIsInvalidOnATileThatCannotBeBuilt) {
@@ -326,7 +326,7 @@ TEST_F(PlayerHud, ARefusedClickKeepsThePreviewAndMarksItRejected) {
     click(centre_of(hud.item_bounds(0)));
     const ui::Point target{Screen.width / 2.0f + 70.0f, Screen.height / 3.0f};
     pointer->at = {target.x, target.y};
-    model.request_build(::world::BuildingType::Headquarters, {-20, -20});
+    model.request_build(::world::BuildingType::Headquarters, {-7, -7});
     model.update(scene::world::SimulationTick);
     std::vector<::world::BuildRequested> requests;
     const auto subscription = event::subscribe_scoped<::world::BuildRequested>(
@@ -347,7 +347,7 @@ TEST_F(PlayerHud, TheRejectedMarkClearsOnAnotherTile) {
     // Given
     click(centre_of(hud.tab_bounds(0)));
     click(centre_of(hud.item_bounds(0)));
-    model.request_build(::world::BuildingType::Headquarters, {-20, -20});
+    model.request_build(::world::BuildingType::Headquarters, {-7, -7});
     model.update(scene::world::SimulationTick);
     click({Screen.width / 2.0f + 70.0f, Screen.height / 3.0f});
 

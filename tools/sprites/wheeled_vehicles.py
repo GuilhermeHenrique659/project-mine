@@ -21,6 +21,11 @@ DRIVE_FRAMES = 4
 DRIVE_FPS = 10
 COLUMNS = 1 + DRIVE_FRAMES
 BOUNDS = ((-0.62, 0.82), (-0.30, 0.30), (0.0, 0.56))
+# The shapes are designed 1.44 tiles long and drawn SCALE times bigger: a real truck is about
+# 8 m, 4 tiles (1 tile ~ 2 m, the character's scale). Frame and anchor grow with it.
+SCALE = 2.8
+FRAME = (round(FRAME_W * SCALE), round(FRAME_H * SCALE))
+FRAME_ANCHOR = (round(ANCHOR[0] * SCALE), round(ANCHOR[1] * SCALE))
 
 WHEEL_RADIUS = 0.09
 WHEEL_Z = WHEEL_RADIUS
@@ -164,7 +169,7 @@ def colour(voxel, axles, phase):
 
 
 def render(shown, voxels, axles, phase):
-    image = blank(FRAME_W, FRAME_H)
+    image = blank(*FRAME)
     for (px, py), (index, lit) in shown.items():
         image[py][px] = (*shade(colour(voxels[index], axles, phase), lit), 255)
     return outlined(image)
@@ -174,17 +179,17 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join("resource", "sprite", "units")
     os.makedirs(out, exist_ok=True)
     for name, (fill, axles) in VEHICLES.items():
-        voxels = voxelize(fill, BOUNDS)
+        voxels = voxelize(fill, BOUNDS, SCALE)
         # The windows glow like the tank's sight (project() lights "sight" brighter).
         voxels = [(f, r, z, "sight" if kind == "glass" else kind, n) for f, r, z, kind, n in voxels]
         BASE["sight"] = GLASS
         frames = []
         for row in range(FACINGS):
-            shown = project(row * 360.0 / FACINGS, voxels)
+            shown = project(row * 360.0 / FACINGS, voxels, SCALE, FRAME, FRAME_ANCHOR)
             frames.append(render(shown, voxels, axles, 0.0))
             for frame in range(DRIVE_FRAMES):
                 frames.append(render(shown, voxels, axles, frame / DRIVE_FRAMES))
-        write_sprite(out, name, frames, COLUMNS, anchor=ANCHOR,
+        write_sprite(out, name, frames, COLUMNS, anchor=FRAME_ANCHOR,
                      clips={"idle": (0, 1, 0, True), "drive": (1, DRIVE_FRAMES, DRIVE_FPS, True)})
         print(f"wrote {name} ({len(voxels)} surface voxels, {FACINGS} facings) to {out}")
 

@@ -22,7 +22,7 @@
 
 namespace {
 
-// A finished barracks covering tiles (2..4, 0..2) holding 3 weapons and 300 ammo; the spawn
+// A finished barracks covering tiles (2..11, 0..9) holding 3 weapons and 300 ammo; the spawn
 // clearing around the origin is dry land.
 struct Fixture {
     core::Registry registry;
@@ -174,9 +174,9 @@ TEST(ResupplySystem, NothingIsTakenFromABarracksStillUnderConstruction) {
 }
 
 TEST(ResupplySystem, EveryFiveSecondsAnUnarmedSoldierSeeksTheNearestSupply) {
-    // Given: a second stocked barracks further away, on (-10, 0)
+    // Given: a second stocked barracks further away, on (-30, 0)
     Fixture f;
-    const core::EntityId far = f.add_barracks({-10, 0});
+    const core::EntityId far = f.add_barracks({-30, 0});
     f.registry.get<world::SolidInventory>(far)->add(world::items::Weapon, 1);
     const core::EntityId soldier = world::spawn_soldier(f.registry, "Soldier", {-1.5f, 4.5f});
 
@@ -232,10 +232,10 @@ TEST(ResupplySystem, ASoldierOutOfAmmoSeeksASupplyButAnArmedOneWithAmmoDoesNot) 
 }
 
 TEST(ResupplySystem, ASupplyWithoutWhatTheSoldierLacksIsSkipped) {
-    // Given: the near barracks has no ammo left, a far one on (-10, 0) has some
+    // Given: the near barracks has no ammo left, a far one on (-30, 0) has some
     Fixture f;
     f.supply().remove(world::items::Ammo, 300);
-    const core::EntityId far = f.add_barracks({-10, 0});
+    const core::EntityId far = f.add_barracks({-30, 0});
     f.registry.get<world::SolidInventory>(far)->add(world::items::Ammo, 50);
     const core::EntityId soldier = world::spawn_soldier(f.registry, "Soldier", {-1.5f, 4.5f});
     f.carried(soldier).add(world::items::Weapon, 1);

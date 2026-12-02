@@ -49,8 +49,8 @@ float noise(std::uint64_t seed, float x, float y) {
 constexpr float Pi = 3.14159265358979f;
 
 // Starting nodes: one per type on a ring just outside the spawn clearing.
-constexpr float StartNodeDistance = 24.0f;
-constexpr float StartNodeRadius = 5.0f;
+constexpr float StartNodeDistance = 32.0f;
+constexpr float StartNodeRadius = 7.0f;
 // Scattered nodes: one candidate per square cell, bigger the further from the spawn.
 constexpr int NodeCellSize = 64;
 constexpr float NodeChance = 0.6f;
@@ -75,7 +75,7 @@ constexpr std::array<TileType, 4> OreTypes{TileType::IronOre, TileType::CopperOr
 // tried first, then further and further from it) and out to MaxStartNodeDistance (small
 // enough to stay close to the spawn).
 constexpr int StartAngleSteps = 24;
-constexpr float MaxStartNodeDistance = 36.0f;
+constexpr float MaxStartNodeDistance = 48.0f;
 constexpr int StartDistanceSteps = 4;
 // Centres closer than this would make two starting nodes touch.
 constexpr float MinStartNodeGap = 2.0f * StartNodeRadius * ShapeMax + 2.0f;

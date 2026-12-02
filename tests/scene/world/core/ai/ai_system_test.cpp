@@ -33,7 +33,7 @@
 namespace {
 
 constexpr world::FactionId Rival{2};
-constexpr world::TileCoord HqTile{-2, -2}; // 5x5 inside the spawn clearing
+constexpr world::TileCoord HqTile{-7, -7}; // 14x14 centred on the spawn
 constexpr world::TileCoord HqCentre{0, 0};
 
 // A rival AI base around the spawn: its commander holding the starting ore and its finished
@@ -190,14 +190,14 @@ TEST(AiSystem, TheAiPutsTakeHaulersOnEachOfItsLogisticRoutes) {
     // Given: its storage and its mine, linked by a logistic route
     AiBase base;
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
-    const core::EntityId storage = base.place(world::BuildingType::Storage, {4, -2}, true);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
     base.network.rebuild(base.registry, base.terrain);
 
     // When
     base.think();
 
     // Then
-    ASSERT_EQ(base.haulers.size(), 1u);
+    ASSERT_FALSE(base.haulers.empty()); // the first is the route's minimum; a long route also asks for extras
     EXPECT_EQ(base.haulers[0].route, (world::RouteKey{storage, mine}));
     EXPECT_EQ(base.haulers[0].mode, world::HaulMode::Take);
     EXPECT_EQ(base.haulers[0].count, world::AiHaulersPerRoute);
@@ -239,9 +239,9 @@ TEST(AiSystem, TheAiSkipsOreItsWorkersCannotWalkTo) {
     // footprint (so the walkway around it is free, but nobody can get in)
     AiBase base;
     const world::TileCoord walled = AiBase::first_choice();
-    for (int y = walled.y - 2; y <= walled.y + 3; ++y) {
-        for (int x = walled.x - 2; x <= walled.x + 3; ++x) {
-            if (x == walled.x - 2 || x == walled.x + 3 || y == walled.y - 2 || y == walled.y + 3) {
+    for (int y = walled.y - 2; y <= walled.y + 7; ++y) {
+        for (int x = walled.x - 2; x <= walled.x + 7; ++x) {
+            if (x == walled.x - 2 || x == walled.x + 7 || y == walled.y - 2 || y == walled.y + 7) {
                 const core::EntityId wall = base.registry.create("Wall");
                 base.registry.add(wall, world::Building{world::BuildingType::Pipe, {x, y}});
             }
@@ -309,10 +309,10 @@ TEST(AiSystem, TheAiHaulsInputsIntoFactoriesAndSuppliesAndOutputsOutOfThem) {
     // Given: its storage with routes to a steelworks (inputs and output), a barracks (only
     // takes) and a coal generator (only burns)
     AiBase base;
-    const core::EntityId storage = base.place(world::BuildingType::Storage, {4, -2}, true);
-    const core::EntityId steelworks = base.place(world::BuildingType::Steelworks, {4, 2}, true);
-    const core::EntityId barracks = base.place(world::BuildingType::Barracks, {-6, 4}, true);
-    const core::EntityId generator = base.place(world::BuildingType::CoalGenerator, {-6, -6}, true);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
+    const core::EntityId steelworks = base.place(world::BuildingType::Steelworks, {10, 6}, true);
+    const core::EntityId barracks = base.place(world::BuildingType::Barracks, {-20, -4}, true);
+    const core::EntityId generator = base.place(world::BuildingType::CoalGenerator, {-7, -20}, true);
     base.network.rebuild(base.registry, base.terrain);
 
     // When
@@ -339,7 +339,7 @@ namespace {
 struct ChainBase : AiBase {
     ChainBase(std::vector<world::AiBuildStep> build_order, int workers)
         : AiBase(std::move(build_order), workers) {
-        storage = place(world::BuildingType::Storage, {4, -2}, true);
+        storage = place(world::BuildingType::Storage, {10, -2}, true);
         auto& stock = *registry.get<world::SolidInventory>(storage);
         stock.add(world::items::IronOre, 1000);
         stock.add(world::items::Steel, 1000);
@@ -504,7 +504,7 @@ TEST(AiSystem, EveryRouteGetsItsMinimumHaulersBeforeWorkplacesAreStaffed) {
     // Given: a mine needing workers and its route to the storage, with only two workers to spare
     AiBase base(world::ai_build_order(), world::AiBuilderReserve + world::AiHaulersPerRoute);
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
-    const core::EntityId storage = base.place(world::BuildingType::Storage, {4, -2}, true);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
     base.network.rebuild(base.registry, base.terrain);
 
     // When
@@ -557,7 +557,7 @@ TEST(AiSystem, ShortOfWorkersTheAiCallsBackExtraHaulers) {
     AiBase base({}, world::AiBuilderReserve);
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
     base.registry.remove<world::Staffing>(mine);
-    const core::EntityId storage = base.place(world::BuildingType::Storage, {4, -2}, true);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
     base.place(world::BuildingType::Steelworks, {-8, 4}, true);
     base.network.rebuild(base.registry, base.terrain);
     employ(base, 5, world::RouteKey{storage, mine});
@@ -578,7 +578,7 @@ TEST(AiSystem, ShortOfWorkersTheAiCallsBackTheMinersOfAnOreInSurplus) {
     // holds more iron ore than it needs, and no worker to spare
     AiBase base({}, world::AiBuilderReserve);
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
-    const core::EntityId storage = base.place(world::BuildingType::Storage, {4, -2}, true);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
     base.registry.get<world::SolidInventory>(storage)->add(world::items::IronOre, world::AiOreSurplus);
     base.place(world::BuildingType::Steelworks, {-8, 4}, true);
     employ(base, base.registry.get<world::Staffing>(mine)->needed, std::nullopt, mine);
@@ -613,9 +613,9 @@ TEST(AiSystem, ARouteWithoutItsHaulersCallsBackTheMinersOfAnOreInSurplus) {
     // fully staffed while the storage holds more iron ore than it needs
     AiBase base({}, world::AiBuilderReserve);
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
-    const core::EntityId storage = base.place(world::BuildingType::Storage, {4, -2}, true);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
     base.registry.get<world::SolidInventory>(storage)->add(world::items::IronOre, world::AiOreSurplus);
-    base.place(world::BuildingType::CoalGenerator, {-8, 4}, true);
+    base.place(world::BuildingType::CoalGenerator, {-8, 10}, true);
     employ(base, base.registry.get<world::Staffing>(mine)->needed, std::nullopt, mine);
     employ(base, world::AiHaulersPerRoute, world::RouteKey{storage, mine});
     base.network.rebuild(base.registry, base.terrain);
@@ -633,10 +633,10 @@ TEST(AiSystem, ACoalGeneratorsRouteGetsItsHaulersBeforeTheOtherRoutes) {
     // Given: its storage with routes to a steelworks (built first) and a coal generator, and
     // only enough workers for one route's haulers
     AiBase base({}, world::AiBuilderReserve + world::AiHaulersPerRoute);
-    const core::EntityId storage = base.place(world::BuildingType::Storage, {4, -2}, true);
-    const core::EntityId steelworks = base.place(world::BuildingType::Steelworks, {4, 2}, true);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
+    const core::EntityId steelworks = base.place(world::BuildingType::Steelworks, {10, 6}, true);
     base.registry.remove<world::Staffing>(steelworks); // only the haulers want workers here
-    const core::EntityId generator = base.place(world::BuildingType::CoalGenerator, {-6, -6}, true);
+    const core::EntityId generator = base.place(world::BuildingType::CoalGenerator, {-7, -20}, true);
     base.network.rebuild(base.registry, base.terrain);
 
     // When
@@ -652,8 +652,8 @@ TEST(AiSystem, ShortOfWorkersTheAiLeavesTheHaulersOfACoalGeneratorAlone) {
     // Given: a steelworks with nobody, no idle worker beyond the reserve, and five haulers on
     // its coal generator's route
     AiBase base({}, world::AiBuilderReserve);
-    const core::EntityId storage = base.place(world::BuildingType::Storage, {4, -2}, true);
-    const core::EntityId generator = base.place(world::BuildingType::CoalGenerator, {-6, -6}, true);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
+    const core::EntityId generator = base.place(world::BuildingType::CoalGenerator, {-7, -20}, true);
     base.place(world::BuildingType::Steelworks, {-8, 4}, true);
     base.network.rebuild(base.registry, base.terrain);
     employ(base, 5, world::RouteKey{storage, generator});

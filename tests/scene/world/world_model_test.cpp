@@ -499,7 +499,7 @@ TEST(WorldModel, ARequestedHeadquartersIsBuiltAndSurvivesASave) {
     const auto before = model.build_status(hq);
 
     // When
-    model.request_build(::world::BuildingType::Headquarters, {3, 2});
+    model.request_build(::world::BuildingType::Headquarters, {-7, -7});
     model.update(scene::world::SimulationTick);
 
     // Then
@@ -663,7 +663,7 @@ TEST(WorldModel, WalkingOutOfReachClosesTheTransfer) {
     w.input.keyboard.down = {input::Key::S, input::Key::D}; // walk away along world +x
 
     // When
-    for (int frame = 0; frame < 10; ++frame) {
+    for (int frame = 0; frame < 40; ++frame) {
         w.model.update(0.1f);
     }
 
@@ -727,7 +727,7 @@ TEST(WorldModel, ARequestedBuildIsAppliedOnTheNextTickNotWhenRequested) {
         *::world::find_construction(::world::BuildingType::Headquarters);
 
     // When
-    model.request_build(::world::BuildingType::Headquarters, {3, 2});
+    model.request_build(::world::BuildingType::Headquarters, {-7, -7});
     const auto before_tick = model.build_status(hq);
     model.update(scene::world::SimulationTick);
 
@@ -744,7 +744,7 @@ TEST(WorldModel, RequestsMadeWhilePausedWaitForTheSimulationToResume) {
     const ::world::Construction& hq =
         *::world::find_construction(::world::BuildingType::Headquarters);
     model.toggle_pause();
-    model.request_build(::world::BuildingType::Headquarters, {3, 2});
+    model.request_build(::world::BuildingType::Headquarters, {-7, -7});
 
     // When
     model.update(scene::world::SimulationTick);

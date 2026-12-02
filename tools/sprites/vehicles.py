@@ -132,14 +132,15 @@ def frange(a, b, step):
     return [a + (i + 0.5) * (b - a) / n for i in range(n)]
 
 
-def voxelize(fill=material, bounds=((-0.52, 0.72), (-0.37, 0.37), (0.0, 0.54))):
+def voxelize(fill=material, bounds=((-0.52, 0.72), (-0.37, 0.37), (0.0, 0.54)), scale=1.0):
     """The surface voxels of the solid `fill` (f, r, z -> material or None) within `bounds`
     ((f range), (r range), (z range), in tiles): (f, r, z, material, normal) with normals in
-    the vehicle's frame. Defaults to the tank."""
+    the vehicle's frame. Defaults to the tank. `scale` (the size project() will draw it at)
+    makes the voxels that much finer, so the bigger drawing has no gaps."""
     (f0, f1), (r0, r1), (z0, z1) = bounds
-    fs = frange(f0, f1, STEP)
-    rs = frange(r0, r1, STEP)
-    zs = frange(z0, z1, ZSTEP)
+    fs = frange(f0, f1, STEP / scale)
+    rs = frange(r0, r1, STEP / scale)
+    zs = frange(z0, z1, ZSTEP / scale)
     grid = [[[fill(f, r, z) for z in zs] for r in rs] for f in fs]
     nf, nr, nz = len(fs), len(rs), len(zs)
 
@@ -160,9 +161,9 @@ def voxelize(fill=material, bounds=((-0.52, 0.72), (-0.37, 0.37), (0.0, 0.54))):
                     for dj in range(-2, 3):
                         for dk in range(-2, 3):
                             if (di or dj or dk) and not filled(i + di, j + dj, k + dk):
-                                normal[0] += di * STEP
-                                normal[1] += dj * STEP
-                                normal[2] += dk * ZSTEP
+                                normal[0] += di * STEP / scale
+                                normal[1] += dj * STEP / scale
+                                normal[2] += dk * ZSTEP / scale
                                 if abs(di) + abs(dj) + abs(dk) == 1:
                                     exposed = True
                 if not exposed:
@@ -188,23 +189,26 @@ def colour(kind, f, phase):
     return BASE[kind]
 
 
-def project(degrees, voxels):
-    """Which voxel each pixel shows at this facing, and its light: {(px, py): (index, lit)}."""
+def project(degrees, voxels, scale=1.0, frame=(FRAME_W, FRAME_H), anchor=ANCHOR):
+    """Which voxel each pixel shows at this facing, and its light: {(px, py): (index, lit)}.
+    `scale` draws the vehicle that many times bigger, in a `frame` (w, h) around `anchor`."""
+    frame_w, frame_h = frame
     fx, fy = world_forward(degrees)
     rx, ry = -fy, fx  # right of forward in world space
     shown = {}
     depth = {}
     for index, (f, r, z, kind, (nf, nr, nz)) in enumerate(voxels):
-        x, y = f * fx + r * rx, f * fy + r * ry
-        sx = ANCHOR[0] + (x - y) * TILE_W / 2
-        sy = ANCHOR[1] + (x + y) * TILE_H / 2 - z * RISE
+        x, y = (f * fx + r * rx) * scale, (f * fy + r * ry) * scale
+        z *= scale
+        sx = anchor[0] + (x - y) * TILE_W / 2
+        sy = anchor[1] + (x + y) * TILE_H / 2 - z * RISE
         d = (x + y) * TILE_H / 2 + z * RISE  # towards the viewer and up = in front
         wx, wy = nf * fx + nr * rx, nf * fy + nr * ry
         lambert = max(0.0, wx * LIGHT[0] + wy * LIGHT[1] + nz * LIGHT[2])
         lit = 2.0 if kind == "sight" else 0.5 + 0.7 * lambert
         for px in (int(sx), int(sx) + 1):
             for py in (int(sy), int(sy) + 1):
-                if 0 <= px < FRAME_W and 0 <= py < FRAME_H and d > depth.get((px, py), -1e9):
+                if 0 <= px < frame_w and 0 <= py < frame_h and d > depth.get((px, py), -1e9):
                     depth[(px, py)] = d
                     shown[(px, py)] = (index, lit)
     return shown
@@ -221,13 +225,14 @@ def render(shown, voxels, phase):
 def outlined(image):
     """A one-pixel dark outline around the silhouette, so it reads on any ground."""
     out = [row[:] for row in image]
-    for y in range(FRAME_H):
-        for x in range(FRAME_W):
+    frame_h, frame_w = len(image), len(image[0])
+    for y in range(frame_h):
+        for x in range(frame_w):
             if image[y][x][3]:
                 continue
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 nx, ny = x + dx, y + dy
-                if 0 <= nx < FRAME_W and 0 <= ny < FRAME_H and image[ny][nx][3]:
+                if 0 <= nx < frame_w and 0 <= ny < frame_h and image[ny][nx][3]:
                     out[y][x] = (*OUTLINE, 255)
                     break
     return out

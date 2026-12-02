@@ -23,7 +23,7 @@ inline constexpr bool is_ore(TileType type) {
 // in the water or on ore.
 inline constexpr int SpawnClearRadius = 12;
 
-// Radius (in tiles) around world (0, 0) with no scattered ore nodes: only the three
+// Radius (in tiles) around world (0, 0) with no scattered ore nodes: only the four
 // starting nodes (iron, copper, coal) are there.
 inline constexpr int StartingAreaRadius = 64;
 

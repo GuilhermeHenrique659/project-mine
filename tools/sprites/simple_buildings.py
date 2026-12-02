@@ -20,13 +20,28 @@ MARGIN = 8
 PUMP_FRAMES, PUMP_FPS = 8, 6
 
 
+# The footprint (tiles a side) of each building in the game's catalog
+# (src/scene/world/core/construction/construction.cpp). Each shape is designed for a small
+# footprint and drawn scaled up to this one, so it keeps its looks at real size (1 tile ~ 2 m).
+FOOTPRINTS = {
+    "storage": 5, "liquid_storage": 5, "house": 5, "storage_outpost": 5, "mine": 6,
+    "oil_pump": 4, "coal_generator": 10, "barracks": 10, "steelworks": 12, "refinery": 12,
+    "vehicle_factory": 12, "electronic_factory": 10, "tool_factory": 10, "ammo_factory": 10,
+    "weapon_factory": 10, "engine_factory": 10, "pipe": 1, "training_target": 1,
+}
+_footprint = None  # the footprint of the building being drawn (set by main)
+
+
 def frame_for(size, height):
-    """A blank frame and canvas for a size x size footprint with `height` px above it."""
-    w = size * 64 + MARGIN * 2
-    h = size * 32 + height + MARGIN * 2
-    anchor = (w // 2, h - MARGIN - size * 16)
+    """A blank frame and canvas for a shape designed on a size x size footprint with `height`
+    px above it, scaled to the footprint of the building being drawn."""
+    target = _footprint or size
+    k = target / size
+    w = target * 64 + MARGIN * 2
+    h = target * 32 + math.ceil(height * k) + MARGIN * 2
+    anchor = (w // 2, h - MARGIN - target * 16)
     image = blank(w, h)
-    return image, IsoCanvas(image, anchor), anchor
+    return image, IsoCanvas(image, anchor, k), anchor
 
 
 def trim(canvas, half, z0, z1, color):
@@ -271,9 +286,12 @@ BUILDINGS = {
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join("resource", "sprite", "buildings")
     os.makedirs(out, exist_ok=True)
+    global _footprint
     for name, draw in BUILDINGS.items():
+        _footprint = FOOTPRINTS[name]
         frames, anchor = draw()
         write_sprite(out, name, frames, 1, anchor=anchor, clips={"idle": (0, 1, 1, True)})
+    _footprint = FOOTPRINTS["oil_pump"]
     frames, anchor = oil_pump()
     write_sprite(out, "oil_pump", frames, PUMP_FRAMES, anchor=anchor,
                  clips={"idle": (0, PUMP_FRAMES, PUMP_FPS, True)})
