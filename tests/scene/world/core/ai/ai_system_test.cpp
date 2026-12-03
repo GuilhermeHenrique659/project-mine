@@ -390,6 +390,36 @@ TEST(AiSystem, ABuildingItsPowerCouldNotFeedIsPrecededByACoalGenerator) {
     EXPECT_EQ(base.builds[0].type, world::BuildingType::CoalGenerator);
 }
 
+TEST(AiSystem, WithoutTheMeansForAGeneratorABuildingThatStillFitsTheSupplyGoesAhead) {
+    // Given: 700 of its headquarters' 1000 kW used, a steelworks (200 kW) next, and no steel
+    // for a coal generator (steel is what the steelworks makes)
+    ChainBase base({{world::BuildingType::Steelworks, std::nullopt}}, 100);
+    base.consumer(700.0f);
+    auto& stock = *base.registry.get<world::SolidInventory>(base.storage);
+    stock.remove(world::items::Steel, stock.count(world::items::Steel));
+
+    // When
+    base.think();
+
+    // Then
+    ASSERT_EQ(base.builds.size(), 1u);
+    EXPECT_EQ(base.builds[0].type, world::BuildingType::Steelworks);
+}
+
+TEST(AiSystem, WithoutTheMeansForAGeneratorABuildingThePowerCouldNotFeedWaits) {
+    // Given: 900 of its headquarters' 1000 kW used, a steelworks (200 kW) next, no steel
+    ChainBase base({{world::BuildingType::Steelworks, std::nullopt}}, 100);
+    base.consumer(900.0f);
+    auto& stock = *base.registry.get<world::SolidInventory>(base.storage);
+    stock.remove(world::items::Steel, stock.count(world::items::Steel));
+
+    // When
+    base.think();
+
+    // Then
+    EXPECT_TRUE(base.builds.empty());
+}
+
 TEST(AiSystem, ABuildingThatWouldEatIntoThePowerMarginIsPrecededByACoalGenerator) {
     // Given: 700 of its headquarters' 1000 kW used, a steelworks (200 kW) next: 900 kW fits,
     // but leaves less than the margin
