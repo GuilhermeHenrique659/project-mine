@@ -7,7 +7,7 @@
 
 #include "scene/world/core/ai/ai_economy.hpp"
 #include "scene/world/core/ai/ai_military.hpp"
-#include "scene/world/core/ai/ai_system.hpp"
+#include "scene/world/core/ai/ai_tuning.hpp"
 #include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/combat.hpp"

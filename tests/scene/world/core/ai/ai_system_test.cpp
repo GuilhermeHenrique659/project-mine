@@ -10,6 +10,8 @@
 #include "scene/world/core/ai/ai_economy.hpp"
 #include "scene/world/core/ai/ai_military.hpp"
 #include "scene/world/core/ai/ai_system.hpp"
+#include "scene/world/core/ai/ai_tuning.hpp"
+#include "scene/world/core/ai/brain/build_order.hpp"
 #include "scene/world/core/ai/site_choice.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/hauler.hpp"
