@@ -107,3 +107,51 @@ TEST(Simulation, RunReportsThePlayerAndTheThreeAiFactionsOfANewGame) {
     ASSERT_EQ(result.factions.size(), 4u);
     EXPECT_EQ(result.factions[0].faction, world::PlayerFaction);
 }
+
+TEST(Simulation, WarTrackerCountsSoldiersAndBuildingsThatDisappearAsTheirFactionsLosses) {
+    // Given
+    core::Registry registry;
+    const core::EntityId fallen = add_unit(registry, Enemy);
+    registry.add(fallen, world::Soldier{});
+    registry.add(add_unit(registry, Enemy), world::Soldier{});
+    const core::EntityId mine = add_unit(registry, world::PlayerFaction);
+    registry.add(mine, world::Building{});
+    sim::WarTracker tracker;
+    tracker.observe(registry);
+
+    // When
+    registry.destroy(fallen);
+    registry.destroy(mine);
+    tracker.observe(registry);
+    const auto war = tracker.snapshot(registry);
+
+    // Then
+    ASSERT_EQ(war.size(), 2u);
+    EXPECT_EQ(war[0].faction, world::PlayerFaction);
+    EXPECT_EQ(war[0].buildings_lost, 1);
+    EXPECT_EQ(war[1].soldiers, 1);
+    EXPECT_EQ(war[1].soldiers_lost, 1);
+}
+
+TEST(Simulation, WarSnapshotSeparatesArmedSoldiersFromThoseOutOfAmmo) {
+    // Given
+    core::Registry registry;
+    const core::EntityId armed = add_unit(registry, Enemy);
+    registry.add(armed, world::Soldier{});
+    auto& armed_bag = registry.add(armed, world::SolidInventory{4});
+    armed_bag.add(world::items::Weapon, 1);
+    armed_bag.add(world::items::Ammo, 10);
+    const core::EntityId dry = add_unit(registry, Enemy);
+    registry.add(dry, world::Soldier{});
+    registry.add(dry, world::SolidInventory{4}).add(world::items::Weapon, 1);
+    sim::WarTracker tracker;
+
+    // When
+    tracker.observe(registry);
+    const auto war = tracker.snapshot(registry);
+
+    // Then
+    ASSERT_EQ(war.size(), 1u);
+    EXPECT_EQ(war[0].armed, 1);
+    EXPECT_EQ(war[0].out_of_ammo, 1);
+}
