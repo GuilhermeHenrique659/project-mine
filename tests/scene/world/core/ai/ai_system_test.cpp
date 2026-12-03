@@ -569,13 +569,21 @@ void employ(AiBase& base, int count, const std::optional<world::RouteKey>& route
     }
 }
 
+// A finished steelworks that holds what it consumes, so the AI does not take its workers back.
+core::EntityId place_fed_steelworks(AiBase& base, world::TileCoord tile) {
+    const core::EntityId id = base.place(world::BuildingType::Steelworks, tile, true);
+    base.registry.get<world::SolidInventory>(id)->add(world::items::IronOre, 10);
+    base.registry.get<world::SolidInventory>(id)->add(world::items::Coal, 10);
+    return id;
+}
+
 } // namespace
 
 TEST(AiSystem, FactoriesAreStaffedBeforeMines) {
     // Given: a mine built first, then a steelworks, and just enough workers for the steelworks
     AiBase base({}, world::AiBuilderReserve + 50);
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
-    const core::EntityId steelworks = base.place(world::BuildingType::Steelworks, {4, 4}, true);
+    const core::EntityId steelworks = place_fed_steelworks(base, {4, 4});
 
     // When
     base.think();
@@ -594,7 +602,7 @@ TEST(AiSystem, ShortOfWorkersTheAiCallsBackExtraHaulers) {
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
     base.registry.remove<world::Staffing>(mine);
     const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
-    base.place(world::BuildingType::Steelworks, {-8, 4}, true);
+    place_fed_steelworks(base, {-8, 4});
     base.network.rebuild(base.registry, base.terrain);
     employ(base, 5, world::RouteKey{storage, mine});
 
@@ -616,7 +624,7 @@ TEST(AiSystem, ShortOfWorkersTheAiCallsBackTheMinersOfAnOreInSurplus) {
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
     const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
     base.registry.get<world::SolidInventory>(storage)->add(world::items::IronOre, world::AiOreSurplus);
-    base.place(world::BuildingType::Steelworks, {-8, 4}, true);
+    place_fed_steelworks(base, {-8, 4});
     employ(base, base.registry.get<world::Staffing>(mine)->needed, std::nullopt, mine);
 
     // When
@@ -817,6 +825,7 @@ struct BarracksBase : AiBase {
 TEST(AiSystem, TheAiRecruitsAtItsBarracksWhileItHoldsAWeaponForTheRecruit) {
     // Given: three weapons in the barracks, no soldier yet
     BarracksBase base(3, 0, false);
+    base.registry.get<world::SolidInventory>(base.barracks)->add(world::items::Ammo, world::items::Ammo.max_stack);
 
     // When
     base.think();

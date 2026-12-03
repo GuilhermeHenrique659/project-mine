@@ -390,7 +390,7 @@ std::vector<AiRecruiter> RegistryAiWorld::recruiters(FactionId faction) const {
         if (owner_of(registry_, id) != faction || registry_.has<ConstructionSite>(id)) {
             return;
         }
-        found.push_back({id, stock.count(items::Weapon)});
+        found.push_back({id, stock.count(items::Weapon), stock.count(items::Ammo)});
     });
     return found;
 }

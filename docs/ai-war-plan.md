@@ -15,6 +15,37 @@ The AI is being split into an API layer (`ai/api/`: `AiWorld`, `AiCommand`, `Reg
 - c. [x] Personality: `aggressiveness` / `conservativeness` drawn from the seed per AI in `start_ai_bases`, stored on the commander, saved by a codec, settable from the sim and the dev panel.
 - d. [x] 4X priorities from the personality (aggressive: smaller attack army, smaller guard, barracks earlier; conservative: bigger guard and margins, more danger weight; expand further as the economy grows). This covers step 3 below.
 - e. [ ] Explore: once fog of war exists, `AiWorld` shows only what the faction has explored, and the AI scouts.
+- f. [ ] Dynamic build planner (below).
+
+## Dynamic build planner (step f)
+
+Why: the build order (`brain/build_order.cpp`) is a fixed list that ends with a second barracks. Its only reactions are two guards (a generator when power is short, a house when workers are short and a house is affordable). Sims on 2026-12-03 (seeds 1, 42, 2024, 7, 99, 40 min) showed what follows. AIs that could not pay for a house built factories understaffed. `staff()` (factories first) then left every mine at 0 workers. Without ore there was no steel, without steel no house, and the AI stayed stuck at 300 workers with 0 ammo and dry soldiers. Once the list is done the AI never builds again: no house, no outpost, no vehicle chain. The low-aggressiveness AIs attacking more than the high ones came from this economy, not from the trait (same seed, all AIs at 0.1 or at 0.9: the same factions starve).
+
+Design: the brain picks each next building from what the faction lacks, weighted by its personality.
+
+- **Opening**: a short fixed opening stays (mines, storage, first steelworks), so every AI gets the basics the same way.
+- **Needs** (`brain/needs.hpp`, pure functions over `AiWorld`): each building type that the planner may build gets a score from what the faction lacks:
+  - housing: jobs exceed workers;
+  - power: the margin would be broken;
+  - an input running low (a mine for ore, or the factory making an intermediate that is running low);
+  - the next link of a production chain not built yet (steel → electronics → tools → weapons/ammo → barracks → engine → vehicle factory; oil pump → refinery for fuel);
+  - military: army below its cap with weapons and ammo to equip it → barracks; no supply near the front → outpost;
+  - storage: storages close to full → storage.
+- **Personality weights**: aggressiveness raises the military and supply needs, conservativeness raises the power, housing and storage needs. This replaces `early_barracks` and `personal_build_order()`.
+- **Choice**: build the highest-scoring need the faction can pay for and place. If the top need can't be paid for, save up for it: a lower need never jumps ahead, which ends the "understaffed factory instead of a house" trap. A housing shortage outranks any new workplace.
+- **Every building**: the planner can choose every type the catalogue builds for a faction (`is_buildable`), except the HQ, pipes, walls, turrets and Training Target (later steps). It covers Liquid Storage, Oil Pump, Refinery, Engine and Vehicle Factory, Storage Outpost, extra barracks and generators.
+- **Staffing fix**: each mine gets a minimum crew before the factories (`AiMineMinimumCrew`), then the factories, then the rest of the mines, so steel always flows.
+- **Never ends**: after the opening, the planner runs every think. Nothing is ever "done".
+
+Steps (each through the implementer, sims before/after, `finish-feature` into `epic/ai-refactor`):
+
+- f0. [x] Recruiting gated by ammo: barracks + storages hold a full stack per soldier armed (`feature/ai-ammo-supply`). A "starved factory releases its workers" rule was tried there and dropped: it made the economy oscillate (seed 2024 went from about 60 weapons per AI to 0).
+- f1. [ ] Mine minimum crew in `staff()`.
+- f2. [ ] `AiWorld` queries the planner needs (jobs vs workers, stock and throughput per item, chain links built, storage fill, front position) and `brain/needs.*` scoring with personality weights. Pure, fully tested against the fake world.
+- f3. [ ] Replace the fixed build order with opening + planner in `expand()`, with no ending, and saving up for the top need. Remove `personal_build_order` and `early_barracks`.
+- f4. [ ] Frontline outposts (step 4 below): when the attack target is farther than `AiOutpostDistance` from every own supply, build a Storage Outpost on own ground nearest the target. Put-haul routes from the storages carry Weapon/Ammo (and Fuel from a Liquid Storage) to it. Dry attackers already restock at the nearest Supply (the `ResupplySystem` serves any `Supply`, outposts included) and then resume their attack order.
+- f5. [ ] Ammo to the barracks: check why storages hold 1000+ ammo while soldiers stay dry (haulers on the Supply routes), and fix it.
+- f6. [ ] Check with sims on 5 seeds and the e2e suite: no AI stuck at a worker cap, no dry army with ammo in stock, and aggressiveness visibly changes army size and attack timing (`--aggressiveness 0.1` vs `0.9` on the same seed).
 
 ## Steps
 
