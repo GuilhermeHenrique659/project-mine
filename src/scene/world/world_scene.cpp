@@ -21,6 +21,7 @@
 #include "scene/world/render/site_work.hpp"
 #include "scene/world/render/unit_command.hpp"
 #include "scene/world/render/terrain_renderer.hpp"
+#include "scene/world/render/territory_renderer.hpp"
 #include "scene/world/render/building_panel.hpp"
 #include "scene/world/render/world_menu.hpp"
 #include "scene/world/world_model.hpp"
@@ -112,6 +113,8 @@ std::unique_ptr<scene::Scene> make_world_scene(game::Game& game, game::SaveGame 
     renderers.push_back(
         std::make_unique<TerrainRenderer>(model->terrain(), model->camera(), game.sprites(),
                                           animation_clock));
+    renderers.push_back(std::make_unique<TerritoryRenderer>(model->registry(), model->camera(),
+                                                            model->faction()));
     auto entities = std::make_unique<EntityRenderer>(model->registry(), model->camera(),
                                                      game.sprites(), animation_clock);
     entities->set_viewer(model->faction());

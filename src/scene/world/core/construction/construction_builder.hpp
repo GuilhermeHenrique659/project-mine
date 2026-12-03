@@ -32,6 +32,9 @@ public:
     // Hit points per tile of its footprint for a building that does not say health().
     static constexpr int DefaultBuildingHealthPerTile = 150;
 
+    // Claim radius of a building that does not say claims().
+    static constexpr int DefaultClaimRadius = 3;
+
     // Filtered slots given to each recipe input and fuel unless said otherwise.
     static constexpr std::size_t InputSlots = 5;
 
@@ -50,6 +53,9 @@ public:
     ConstructionBuilder& unique();
     // Hit points of the finished building; without it, DefaultBuildingHealthPerTile per tile.
     ConstructionBuilder& health(int hit_points);
+    // Territory it claims once finished: the tiles within `radius` of the middle of its
+    // footprint (TerritoryClaim); 0 claims nothing. Without it, DefaultClaimRadius.
+    ConstructionBuilder& claims(int radius);
 
     // What it consumes and makes. Each input gets its own filtered section of `slots` (a
     // liquid: its own tank of `slots` * max_stack units). The first produces() is the
@@ -106,6 +112,7 @@ private:
     std::vector<ItemType> consumed_;
     std::vector<ProductionMethod> methods_;
     std::optional<int> health_;
+    std::optional<int> claim_radius_;
     std::optional<int> workers_;
     std::optional<float> power_kw_;
     std::optional<int> houses_;
