@@ -103,3 +103,17 @@ TEST_F(DevPanel, CloseButtonClosesTheDevTools) {
     // Then
     EXPECT_FALSE(model.is_dev_tools_open());
 }
+
+TEST_F(DevPanel, AiTraitButtonRaisesThatFactionsAggressiveness) {
+    // Given
+    const ::world::AiTraits before = model.ai_traits().at(0);
+    const std::string key = "ai:" + std::to_string(static_cast<int>(before.faction)) + ":aggressiveness+";
+
+    // When: the row sits at the end of the scrolling body, so the button is pressed directly
+    const_cast<ui::Button*>(panel.button(key))->click();
+    model.update(0.1f);
+
+    // Then
+    EXPECT_NEAR(model.ai_traits().at(0).aggressiveness, std::min(1.0f, before.aggressiveness + 0.1f), 1e-5f);
+    EXPECT_FLOAT_EQ(model.ai_traits().at(0).conservativeness, before.conservativeness);
+}

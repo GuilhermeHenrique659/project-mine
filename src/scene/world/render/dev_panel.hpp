@@ -23,6 +23,8 @@ namespace scene::world {
 // - Add to inventory: one button per solid item, adding one stack to the player;
 // - Spawn friendly / Spawn enemy: soldiers, workers and the vehicles, beside the player
 //   (enemy vehicles come crewed).
+// - AI personality (last): one row per AI faction with its aggressiveness and conservativeness and
+//   -/+ buttons (0.1 steps) for each.
 // Every button only calls the model (WorldModel::dev_*), which queues the request. The body
 // scrolls when it is taller than the screen. It reads the mouse itself in update() through
 // the injected pointer. The model must outlive it.
@@ -40,10 +42,13 @@ public:
     void layout(const ui::Canvas& canvas, ui::Size screen) const;
 
     // A button by key, for tests: "close", "heal", "finish", "speed:x2", "item:<item name>",
-    // "friend:<label>", "enemy:<label>"; null when there is none.
+    // "friend:<label>", "enemy:<label>", "ai:<faction>:aggressiveness-" / "+" and
+    // "ai:<faction>:conservativeness-" / "+"; null when there is none.
     const ui::Button* button(const std::string& key) const;
     const ui::Checkbox& god_mode_checkbox() const { return *god_mode_; }
     const ui::Label& info_label() const { return *info_; }
+    // The text of an AI faction's row (tests); empty when there is none.
+    std::string ai_row_text(::world::FactionId faction) const;
 
 private:
     DevPanel(const DevPanel&) = delete;
@@ -60,6 +65,8 @@ private:
     std::map<std::string, std::unique_ptr<ui::Button>> buttons_;
     std::unique_ptr<ui::Checkbox> god_mode_;
     std::unique_ptr<ui::Label> info_;
+    // One label per AI faction, showing its traits.
+    std::map<::world::FactionId, std::unique_ptr<ui::Label>> ai_labels_;
     std::unique_ptr<ui::Box> body_;
     std::unique_ptr<ui::ScrollBox> body_view_;
     // Rebuilt when the screen size changes (its size follows the screen).

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <utility>
 
 #include "scene/world/core/components/position.hpp"
@@ -27,6 +28,7 @@ constexpr float Gap = 12.0f;
 constexpr float BorderWidth = 2.0f;
 constexpr float SeparatorHeight = 2.0f;
 constexpr float ScrollStep = 40.0f;
+constexpr float AiTraitStep = 0.1f;
 constexpr int TitleFontSize = 32;
 constexpr int SectionFontSize = 22;
 constexpr std::size_t GridColumns = 4;
@@ -65,6 +67,11 @@ ui::Style active_button_style() {
                                            ui::theme::GreenShadow)
         .with_font_size(18)
         .with_padding(ui::Insets::symmetric(8.0f, 10.0f));
+}
+
+std::string ai_text(const ::world::AiTraits& traits) {
+    return std::format("AI {}  aggr {:.2f}  cons {:.2f}", static_cast<int>(traits.faction),
+                       traits.aggressiveness, traits.conservativeness);
 }
 
 std::unique_ptr<ui::Label> heading(std::string text) {
@@ -117,6 +124,34 @@ DevPanel::DevPanel(WorldModel& model, std::shared_ptr<const input::Pointer> poin
                                    [&model, type, count] { model.dev_add_items(type, count); }));
     }
 
+    ui::BoxBuilder personalities = ui::column();
+    personalities.gap(Gap);
+    for (const ::world::AiTraits& traits : model.ai_traits()) {
+        const ::world::FactionId faction = traits.faction;
+        ai_labels_[faction] = ui::label("").style(ui::theme::label_style()).build();
+        ui::BoxBuilder row = ui::row();
+        row.gap(Gap).align(ui::Align::Center).child_ref(*ai_labels_[faction]);
+        for (const char* trait : {"aggressiveness", "conservativeness"}) {
+            const bool aggressive = std::string(trait) == "aggressiveness";
+            for (const float step : {-AiTraitStep, AiTraitStep}) {
+                const std::string key = "ai:" + text::format(static_cast<int>(faction)) + ":" + trait +
+                                        (step < 0.0f ? "-" : "+");
+                row.child_ref(add_button(key, step < 0.0f ? "-" : "+",
+                                         [&model, faction, aggressive, step] {
+                                             for (const ::world::AiTraits& now : model.ai_traits()) {
+                                                 if (now.faction != faction) {
+                                                     continue;
+                                                 }
+                                                 model.dev_ai_personality(
+                                                     faction, now.aggressiveness + (aggressive ? step : 0.0f),
+                                                     now.conservativeness + (aggressive ? 0.0f : step));
+                                             }
+                                         }));
+            }
+        }
+        personalities.child(row.build());
+    }
+
     ui::GridBuilder friendly = ui::grid(GridColumns);
     friendly.gap(Gap);
     for (const Spawnable& spawnable : Friendly) {
@@ -148,6 +183,8 @@ DevPanel::DevPanel(WorldModel& model, std::shared_ptr<const input::Pointer> poin
                 .child(friendly.build())
                 .child(heading("Spawn enemy (beside you, crewed)"))
                 .child(enemies.build())
+                .child(heading("AI personality (aggressiveness / conservativeness)"))
+                .child(personalities.build())
                 .build();
     body_view_ = ui::scroll_box(*body_).step(ScrollStep).build();
 }
@@ -159,6 +196,15 @@ ui::Button& DevPanel::add_button(const std::string& key, std::string text,
     ui::Button& ref = *button;
     buttons_[key] = std::move(button);
     return ref;
+}
+
+std::string DevPanel::ai_row_text(::world::FactionId faction) const {
+    for (const ::world::AiTraits& traits : model_.ai_traits()) {
+        if (traits.faction == faction) {
+            return ai_text(traits);
+        }
+    }
+    return {};
 }
 
 const ui::Button* DevPanel::button(const std::string& key) const {
@@ -213,6 +259,12 @@ void DevPanel::refresh() const {
                                                            : small_button_style());
     }
     god_mode_->set_checked(model_.god_mode());
+    for (const ::world::AiTraits& traits : model_.ai_traits()) {
+        const auto label = ai_labels_.find(traits.faction);
+        if (label != ai_labels_.end()) {
+            label->second->set_text(ai_text(traits));
+        }
+    }
 }
 
 void DevPanel::layout(const ui::Canvas& canvas, ui::Size screen) const {

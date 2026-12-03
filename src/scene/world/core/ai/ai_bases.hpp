@@ -22,9 +22,19 @@ inline constexpr int AiBaseCount = StartAreaCount - 1;
 // The faction of the first AI base; the next ones take the following numbers.
 inline constexpr FactionId FirstAiFaction{2};
 
+// The character of one AI faction (see AiCommander), 0..1.
+struct AiTraits {
+    FactionId faction = NoFaction;
+    float aggressiveness = 0.5f;
+    float conservativeness = 0.5f;
+};
+
+// The traits of every AI commander, by faction.
+std::vector<AiTraits> ai_traits(const core::Registry& registry);
+
 // Founds the AI bases of a new game: for each of ai_base_sites(terrain, count), an AI
 // commander (through the factory, so it is saved) of its own faction (FirstAiFaction, then
-// the next numbers) holding StartingIronOre, like a new player. Returns the requests for their
+// the next numbers) holding StartingIronOre, like a new player, and traits drawn from the terrain seed and the faction. Returns the requests for their
 // headquarters, one per commander and paid by it, for the caller to publish: the base is
 // then built like the player's (the BuildSystem places it, the WorkerSystem brings its
 // workers).

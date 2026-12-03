@@ -12,7 +12,7 @@ The AI is being split into an API layer (`ai/api/`: `AiWorld`, `AiCommand`, `Reg
 
 - a. [x] API layer, no behaviour change.
 - b. [x] Decision layer, no behaviour change: move the logic of `AiSystem` into `AiBrain` + `exploit` / `expand` / `exterminate` (an `explore` stub until fog of war exists), the per-faction maps (`retry_at_`, `cut_off_`, `blocker_`) into an `AiMemory`, and the `Ai*` tuning constants out of `ai_system.hpp` into their own header (`registry_ai_world.cpp` includes `ai_system.hpp` only for them). Brain tests run against a fake `AiWorld`. Check: `project-mine-sim --seeds 1,42,2024 --minutes 10 --war-every 5` gives the same faction lines as before.
-- c. [ ] Personality: `aggressiveness` / `conservativeness` drawn from the seed per AI in `start_ai_bases`, stored on the commander, saved by a codec, settable from the sim and the dev panel.
+- c. [x] Personality: `aggressiveness` / `conservativeness` drawn from the seed per AI in `start_ai_bases`, stored on the commander, saved by a codec, settable from the sim and the dev panel.
 - d. [ ] 4X priorities from the personality (aggressive: smaller attack army, smaller guard, barracks earlier; conservative: bigger guard and margins, more danger weight; expand further as the economy grows). This covers step 3 below.
 - e. [ ] Explore: once fog of war exists, `AiWorld` shows only what the faction has explored, and the AI scouts.
 

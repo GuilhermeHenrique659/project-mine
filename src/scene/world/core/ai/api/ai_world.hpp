@@ -87,6 +87,10 @@ public:
     // The ore a mine digs; none for anything else.
     virtual std::optional<Item> mine_ore(core::EntityId building) const = 0;
 
+    // The faction's character (aggressiveness and conservativeness; the site weights are the
+    // defaults).
+    virtual AiPersonality personality(FactionId faction) const = 0;
+
     // -- Sites --
     // The free spots for a building of `type` (on `ore` for a mine) the faction could place,
     // best first by `personality`, leaving out what lies near a `cut_off` tile.

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -23,6 +24,9 @@ struct FactionSnapshot {
     int power_demand_kw = 0;
     int weapons = 0;
     int ammo = 0;
+    // The AI's character, 0..1; negative for a faction no AI plays.
+    float aggressiveness = -1.0f;
+    float conservativeness = -1.0f;
 };
 
 // One entry for every faction that owns at least one entity (NoFaction excluded), sorted by faction id.
@@ -82,7 +86,10 @@ struct SimResult {
 
 // Runs a new game of the seed for `minutes` simulated minutes, headless (no window, no input).
 // With `war_every` > 0 it also samples the war every that many minutes.
-SimResult run_simulation(std::uint64_t seed, int minutes, int war_every = 0);
+// `aggressiveness` / `conservativeness`, when given, replace the seeded traits of every AI.
+SimResult run_simulation(std::uint64_t seed, int minutes, int war_every = 0,
+                         std::optional<float> aggressiveness = std::nullopt,
+                         std::optional<float> conservativeness = std::nullopt);
 
 // One header line (seed, minutes, ms per simulated second), one line per faction, then one
 // war line per faction and sample.

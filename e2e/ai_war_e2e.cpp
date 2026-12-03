@@ -24,7 +24,7 @@ const std::map<std::uint64_t, sim::SimResult>& games() {
         logging::set_sink([](logging::Level, const std::string&) {});
         std::vector<std::future<sim::SimResult>> runs;
         for (const std::uint64_t seed : Seeds) {
-            runs.push_back(std::async(std::launch::async, sim::run_simulation, seed, GameMinutes, SampleEvery));
+            runs.push_back(std::async(std::launch::async, [seed] { return sim::run_simulation(seed, GameMinutes, SampleEvery); }));
         }
         std::map<std::uint64_t, sim::SimResult> results;
         for (auto& run : runs) {

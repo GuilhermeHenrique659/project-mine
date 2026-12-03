@@ -21,6 +21,9 @@ struct AiPersonality {
     float danger_aversion = 1.0f;
     // The share of its appeal a site keeps when another faction builds within AiContestRadius.
     float contest_penalty = 0.3f;
+    // 0..1 (from the faction's AiCommander; used by the brain from step d of the AI split).
+    float aggressiveness = 0.5f;
+    float conservativeness = 0.5f;
 };
 
 // How many ore nodes (one site on each) an AI weighs for a mine.

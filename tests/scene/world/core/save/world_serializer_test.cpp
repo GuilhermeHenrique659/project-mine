@@ -2,6 +2,7 @@
 
 #include "core/registry.hpp"
 #include "logging/logger.hpp"
+#include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/character.hpp"
 #include "scene/world/core/construction/build_rules.hpp"
@@ -561,4 +562,43 @@ TEST(WorldSerializer, GasAndDieselFromAnOlderSaveLoadAsFuel) {
     for (const core::Entity& entity : loaded.registry.entities()) {
         EXPECT_EQ(loaded.registry.get<world::LiquidInventory>(entity.id)->count(world::items::Fuel), 40);
     }
+}
+
+TEST(AiCommanderCodec, KeepsTheTraitsAndClampsThemToTheUnitRange) {
+    // Given
+    core::Registry registry;
+    const world::AiCommanderCodec codec;
+    const core::EntityId saved = registry.create("ai");
+    registry.add(saved, world::AiCommander{0.25f, 0.75f});
+    world::Fields fields;
+    codec.write(registry, saved, fields);
+    const core::EntityId loaded = registry.create("ai");
+    registry.add(loaded, world::AiCommander{});
+    const core::EntityId wild = registry.create("ai");
+    registry.add(wild, world::AiCommander{});
+
+    // When
+    codec.read(registry, loaded, fields);
+    codec.read(registry, wild, world::Fields{{"aggressiveness", "7"}, {"conservativeness", "-2"}});
+
+    // Then
+    EXPECT_FLOAT_EQ(registry.get<world::AiCommander>(loaded)->aggressiveness, 0.25f);
+    EXPECT_FLOAT_EQ(registry.get<world::AiCommander>(loaded)->conservativeness, 0.75f);
+    EXPECT_FLOAT_EQ(registry.get<world::AiCommander>(wild)->aggressiveness, 1.0f);
+    EXPECT_FLOAT_EQ(registry.get<world::AiCommander>(wild)->conservativeness, 0.0f);
+}
+
+TEST(AiCommanderCodec, AnOldSaveWithoutTraitsKeepsTheDefaults) {
+    // Given
+    core::Registry registry;
+    const world::AiCommanderCodec codec;
+    const core::EntityId id = registry.create("ai");
+    registry.add(id, world::AiCommander{});
+
+    // When
+    codec.read(registry, id, world::Fields{});
+
+    // Then
+    EXPECT_FLOAT_EQ(registry.get<world::AiCommander>(id)->aggressiveness, 0.5f);
+    EXPECT_FLOAT_EQ(registry.get<world::AiCommander>(id)->conservativeness, 0.5f);
 }

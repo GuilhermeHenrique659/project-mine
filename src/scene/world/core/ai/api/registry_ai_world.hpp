@@ -22,6 +22,7 @@ public:
     void send(const AiCommand& command) override;
 
     std::vector<FactionId> ai_factions() const override;
+    AiPersonality personality(FactionId faction) const override;
     std::optional<TileCoord> home_of(FactionId faction) const override;
 
     int built_count(FactionId faction, BuildingType type, std::optional<TileType> ore) const override;
