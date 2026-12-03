@@ -58,11 +58,12 @@ std::vector<core::EntityId> armed_soldiers(const core::Registry& registry, Facti
     return soldiers;
 }
 
-std::vector<core::EntityId> attack_group(const std::vector<core::EntityId>& armed) {
-    if (armed.size() < static_cast<std::size_t>(AiAttackArmySize)) {
+std::vector<core::EntityId> attack_group(const std::vector<core::EntityId>& armed, int attack_army,
+                                         int home_guard) {
+    if (armed.size() < static_cast<std::size_t>(attack_army)) {
         return {};
     }
-    return {armed.begin() + AiHomeGuard, armed.end()};
+    return {armed.begin() + home_guard, armed.end()};
 }
 
 core::EntityId nearest_target(const core::Registry& registry, FactionId faction, TileCoord from) {

@@ -13,14 +13,14 @@ The AI is being split into an API layer (`ai/api/`: `AiWorld`, `AiCommand`, `Reg
 - a. [x] API layer, no behaviour change.
 - b. [x] Decision layer, no behaviour change: move the logic of `AiSystem` into `AiBrain` + `exploit` / `expand` / `exterminate` (an `explore` stub until fog of war exists), the per-faction maps (`retry_at_`, `cut_off_`, `blocker_`) into an `AiMemory`, and the `Ai*` tuning constants out of `ai_system.hpp` into their own header (`registry_ai_world.cpp` includes `ai_system.hpp` only for them). Brain tests run against a fake `AiWorld`. Check: `project-mine-sim --seeds 1,42,2024 --minutes 10 --war-every 5` gives the same faction lines as before.
 - c. [x] Personality: `aggressiveness` / `conservativeness` drawn from the seed per AI in `start_ai_bases`, stored on the commander, saved by a codec, settable from the sim and the dev panel.
-- d. [ ] 4X priorities from the personality (aggressive: smaller attack army, smaller guard, barracks earlier; conservative: bigger guard and margins, more danger weight; expand further as the economy grows). This covers step 3 below.
+- d. [x] 4X priorities from the personality (aggressive: smaller attack army, smaller guard, barracks earlier; conservative: bigger guard and margins, more danger weight; expand further as the economy grows). This covers step 3 below.
 - e. [ ] Explore: once fog of war exists, `AiWorld` shows only what the faction has explored, and the AI scouts.
 
 ## Steps
 
 1. [x] **War metrics and e2e suite**: `sim::WarTracker`, `--war-every`, the `project-mine-e2e` target.
 2. [ ] **Every AI recruits**: find out why some AIs with weapons and ammo in storage never recruit (no barracks built? lost? never stocked?) and fix it.
-3. [ ] **Army size grows with the economy**: replace the fixed `AiArmySize` (12) with a cap that grows with the faction's weapon and ammo output and its barracks (several barracks). Attack in waves: the home guard stays, and each ready wave joins the front.
+3. [~] **Army size grows with the economy** (partly done by step d: the cap is `army_per_barracks` per finished barracks and the build order ends with a second barracks; the weapon/ammo-output part and attack waves remain): replace the fixed `AiArmySize` (12) with a cap that grows with the faction's weapon and ammo output and its barracks (several barracks). Attack in waves: the home guard stays, and each ready wave joins the front.
 4. [ ] **Frontline supply**: build a Storage Outpost (supply point, `supplies(20)`, stores Fuel) near the front, on the faction's own or captured ground. Keep it stocked with Weapon, Ammo and Fuel by Put haulers, and by Cargo Trucks on a logistic route once trucks exist. Dry soldiers restock at the nearest own supply and then return to their attack order. Vehicles reload ammo and fuel there too.
 5. [ ] **Vehicles**: add the Engine Factory and Vehicle Factory to the build order, produce Battle Tanks (and later Mobile Artillery), crew them with soldiers, load their ammo, and send them with the infantry waves.
 6. [ ] **Conquest objective**: the AI chooses an enemy faction to eliminate (nearest/weakest), takes its outskirts and then its headquarters, and builds outposts on the captured ground to expand. Once that enemy is gone, it picks the next one.

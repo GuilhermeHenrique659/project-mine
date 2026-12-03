@@ -53,4 +53,24 @@ inline constexpr int AiHaulersPerRoute = 2;
 // waits behind a coal generator, so a generator short of coal only dims the base.
 inline constexpr float AiPowerMargin = 0.2f;
 
+// The personality traits (AiPersonality, 0..1) are neutral at AiNeutralTrait; the swings below are
+// how far a trait moves a number of brain/priorities.hpp across the whole 0..1 range.
+inline constexpr float AiNeutralTrait = 0.5f;
+// Armed soldiers needed to attack: fewer by AiAttackArmySwing * aggressiveness.
+inline constexpr float AiAttackArmySwing = 8.0f;
+// The home guard: bigger by this per point of conservativeness, smaller per point of aggressiveness.
+inline constexpr float AiHomeGuardCautionSwing = 4.0f;
+inline constexpr float AiHomeGuardAggressionSwing = 2.0f;
+// The soldiers kept per barracks, as a share of AiArmySize: one at the neutral personality, more
+// by this per point of aggressiveness (so 0.75 to 1.25 over the range).
+inline constexpr float AiArmyAggressionSwing = 0.5f;
+inline constexpr float AiPowerMarginCautionSwing = 0.2f;
+// The danger aversion of a site choice at the neutral personality (AiPersonality's default).
+inline constexpr float AiNeutralDangerAversion = 1.0f;
+// From this aggressiveness an AI builds its first barracks before its weapon factory.
+inline constexpr float AiEarlyBarracksAggressiveness = 0.7f;
+
+// A mine's worth of reach: its site search's distance_scale grows by 1/AiMinesPerReach per mine.
+inline constexpr int AiMinesPerReach = 10;
+
 } // namespace world

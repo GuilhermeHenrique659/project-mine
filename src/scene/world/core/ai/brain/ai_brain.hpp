@@ -26,6 +26,9 @@ public:
     void think(FactionId faction, float clock);
 
 private:
+    // The mines (iron, coal, copper) `faction` has finished.
+    int mines_of(FactionId faction) const;
+
     AiWorld& world_;
     std::vector<AiBuildStep> order_;
     std::map<FactionId, AiMemory> memory_;

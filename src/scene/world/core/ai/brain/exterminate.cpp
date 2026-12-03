@@ -6,9 +6,10 @@
 
 namespace world {
 
-void exterminate(AiWorld& world, AiMemory& memory, FactionId faction, TileCoord home) {
-        const std::vector<core::EntityId> armed = world.armed_soldiers(faction);
-    const std::vector<core::EntityId> group = attack_group(armed);
+void exterminate(AiWorld& world, AiMemory& memory, const AiPriorities& priorities, FactionId faction,
+                 TileCoord home) {
+    const std::vector<core::EntityId> armed = world.armed_soldiers(faction);
+    const std::vector<core::EntityId> group = attack_group(armed, priorities.attack_army, priorities.home_guard);
     const core::EntityId target = group.empty() ? 0 : world.attack_target(faction, memory.blocker);
     if (target != 0) {
         // Only those not already on it: an order given again would restart their walk.

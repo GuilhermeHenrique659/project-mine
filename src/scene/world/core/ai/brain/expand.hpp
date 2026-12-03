@@ -25,6 +25,6 @@ namespace world {
 // again before AiSiteRetryInterval, and is skipped once the faction has a finished producer
 // (before that it waits, keeping its ore for the first mine).
 void expand(AiWorld& world, AiMemory& memory, const std::vector<AiBuildStep>& order,
-            const AiPersonality& personality, FactionId faction, float clock);
+            const AiPersonality& personality, float power_margin, FactionId faction, float clock);
 
 } // namespace world
