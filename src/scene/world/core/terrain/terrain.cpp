@@ -48,9 +48,15 @@ float noise(std::uint64_t seed, float x, float y) {
 
 constexpr float Pi = 3.14159265358979f;
 
-// Starting nodes: one per type on a ring just outside the spawn clearing.
-constexpr float StartNodeDistance = 32.0f;
-constexpr float StartNodeRadius = 7.0f;
+// Starting nodes: on a ring just outside the clearing, at fixed angles (plus jitter).
+constexpr float StartNodeDistance = 26.0f;
+constexpr float StartNodeDistanceJitter = 4.0f;
+constexpr float StartNodeAngleJitter = 0.15f;
+constexpr float StartNodeRadius = 6.0f;
+// Scattered nodes start at this radius near the starting area.
+constexpr float ScatteredBaseRadius = 7.0f;
+// A tile further than this from every start-area centre cannot be in a starting node.
+constexpr float StartNodeReach = StartNodeDistance + StartNodeDistanceJitter + StartNodeRadius * 1.3f + 1.0f;
 // Scattered nodes: one candidate per square cell, bigger the further from the spawn.
 constexpr int NodeCellSize = 64;
 constexpr float NodeChance = 0.6f;
@@ -67,86 +73,35 @@ constexpr std::uint64_t ShapeSalt = 0x51ED270B0F1A3C5Dull;
 constexpr std::uint64_t StartSalt = 0x2545F4914F6CDD1Dull;
 constexpr std::uint64_t NodeSalt = 0x7F4A7C15D1E3B9A7ull;
 
-// Each type also has one starting node near the spawn.
 constexpr std::array<TileType, 4> OreTypes{TileType::IronOre, TileType::CopperOre, TileType::Coal,
                                            TileType::CrudeOil};
 
-// Where a starting node may move to find dry land: anywhere around the spawn (its own angle
-// tried first, then further and further from it) and out to MaxStartNodeDistance (small
-// enough to stay close to the spawn).
-constexpr int StartAngleSteps = 24;
-constexpr float MaxStartNodeDistance = 48.0f;
-constexpr int StartDistanceSteps = 4;
-// Centres closer than this would make two starting nodes touch.
-constexpr float MinStartNodeGap = 2.0f * StartNodeRadius * ShapeMax + 2.0f;
+// The private nodes of an area, in ring order (a fifth of a turn apart).
+constexpr std::array<TileType, StartNodesPerArea> StartNodeTypes{
+    TileType::IronOre, TileType::CopperOre, TileType::IronOre, TileType::Coal, TileType::CrudeOil};
 
-bool is_water(std::uint64_t seed, TileCoord tile) {
+// Water noise boost near a start area: full within 60% of the dry radius, fading to none.
+constexpr float DryCore = 0.6f;
+
+float dry_boost(float distance) {
+    const float t = distance / StartAreaDryRadius;
+    if (t >= 1.0f) {
+        return 0.0f;
+    }
+    if (t <= DryCore) {
+        return 1.0f;
+    }
+    return 1.0f - smooth((t - DryCore) / (1.0f - DryCore));
+}
+
+bool is_water(std::uint64_t seed, TileCoord tile, float boost) {
     const float value = noise(seed, static_cast<float>(tile.x) / NoiseScale,
                               static_cast<float>(tile.y) / NoiseScale);
-    return value < WaterLevel;
+    return value + boost < WaterLevel;
 }
 
-// The node's footprint: the circle that holds all its tiles and their neighbours.
-bool in_footprint(const OreNode& node, TileCoord tile) {
-    const float reach = node.radius * ShapeMax + 1.5f;
-    const float dx = static_cast<float>(tile.x) - node.x;
-    const float dy = static_cast<float>(tile.y) - node.y;
-    return dx * dx + dy * dy <= reach * reach;
-}
-
-// Water tiles in the node's footprint.
-int water_under(const OreNode& node, std::uint64_t seed) {
-    const int reach = static_cast<int>(std::ceil(node.radius * ShapeMax)) + 2;
-    const int cx = static_cast<int>(std::round(node.x));
-    const int cy = static_cast<int>(std::round(node.y));
-    int water = 0;
-    for (int y = cy - reach; y <= cy + reach; ++y) {
-        for (int x = cx - reach; x <= cx + reach; ++x) {
-            water += in_footprint(node, {x, y}) && is_water(seed, {x, y}) ? 1 : 0;
-        }
-    }
-    return water;
-}
-
-bool overlaps(const OreNode& node, const OreNode* placed, std::size_t placed_count) {
-    for (std::size_t i = 0; i < placed_count; ++i) {
-        if (std::hypot(node.x - placed[i].x, node.y - placed[i].y) < MinStartNodeGap) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// The starting node of `type` near `angle` on the ring: the first spot (closest to the ring
-// position first) with no water around it and away from the nodes already placed, or the
-// driest such spot when every one is wet.
-OreNode place_starting_node(std::uint64_t seed, float angle, TileType type, const OreNode* placed,
-                            std::size_t placed_count) {
-    OreNode best{};
-    int best_water = -1;
-    for (int a = 0; a < StartAngleSteps; ++a) {
-        // 0, +1, -1, +2, -2, ... steps away from the ring position
-        const int step = (a + 1) / 2 * (a % 2 == 1 ? 1 : -1);
-        const float shift = 2.0f * Pi * static_cast<float>(step) / StartAngleSteps;
-        for (int d = 0; d < StartDistanceSteps; ++d) {
-            const float distance = StartNodeDistance + (MaxStartNodeDistance - StartNodeDistance) *
-                                                           static_cast<float>(d) / (StartDistanceSteps - 1);
-            const OreNode node{std::cos(angle + shift) * distance, std::sin(angle + shift) * distance,
-                               StartNodeRadius, type};
-            if (overlaps(node, placed, placed_count)) {
-                continue;
-            }
-            const int water = water_under(node, seed);
-            if (water == 0) {
-                return node;
-            }
-            if (best_water < 0 || water < best_water) {
-                best = node;
-                best_water = water;
-            }
-        }
-    }
-    return best;
+float distance_to(TileCoord a, TileCoord b) {
+    return std::hypot(static_cast<float>(a.x - b.x), static_cast<float>(a.y - b.y));
 }
 
 bool node_contains(const OreNode& node, std::uint64_t seed, TileCoord tile) {
@@ -159,7 +114,8 @@ bool node_contains(const OreNode& node, std::uint64_t seed, TileCoord tile) {
 }
 
 // The scattered node of the cell holding `tile`, if the cell has one.
-bool scattered_node(std::uint64_t seed, TileCoord tile, OreNode& node) {
+bool scattered_node(std::uint64_t seed, const std::array<TileCoord, StartAreaCount>& areas, TileCoord tile,
+                    OreNode& node) {
     const auto cell = [](int value) {
         return static_cast<int>(std::floor(static_cast<float>(value) / static_cast<float>(NodeCellSize)));
     };
@@ -168,15 +124,12 @@ bool scattered_node(std::uint64_t seed, TileCoord tile, OreNode& node) {
     const float centre_x = static_cast<float>(cx * NodeCellSize + NodeCellSize / 2);
     const float centre_y = static_cast<float>(cy * NodeCellSize + NodeCellSize / 2);
     const float distance = std::hypot(centre_x, centre_y);
-    if (distance < static_cast<float>(StartingAreaRadius)) {
-        return false;
-    }
     const std::uint64_t bits = hash(seed ^ NodeSalt, cx, cy);
     const auto unit = [&](int shift) { return static_cast<float>((bits >> shift) & 0xFFFFu) / 65536.0f; };
     if (unit(0) >= NodeChance) {
         return false;
     }
-    const float radius = std::min(MaxNodeRadius, StartNodeRadius + distance * NodeGrowthPerTile);
+    const float radius = std::min(MaxNodeRadius, ScatteredBaseRadius + distance * NodeGrowthPerTile);
     // Keep the whole blob inside the cell, so only the tile's own cell needs checking.
     const float margin = radius * ShapeMax + 1.0f;
     const float room = static_cast<float>(NodeCellSize) - 2.0f * margin;
@@ -184,44 +137,70 @@ bool scattered_node(std::uint64_t seed, TileCoord tile, OreNode& node) {
     node.y = static_cast<float>(cy * NodeCellSize) + margin + unit(32) * room;
     node.radius = radius;
     node.type = OreTypes[static_cast<std::size_t>((bits >> 48) % OreTypes.size())];
-    return true;
+    // Nobody shares a start area's ore.
+    return std::none_of(areas.begin(), areas.end(), [&](TileCoord area) {
+        return std::hypot(node.x - static_cast<float>(area.x), node.y - static_cast<float>(area.y)) <
+               static_cast<float>(StartingAreaRadius);
+    });
 }
 
 } // namespace
 
 Terrain::Terrain(std::uint64_t seed) : seed_(seed) {
-    const std::uint64_t bits = hash(seed ^ StartSalt, 0, 0);
-    const float rotation = static_cast<float>(bits & 0xFFFFFFu) / 16777216.0f * 2.0f * Pi;
-    for (std::size_t i = 0; i < starting_nodes_.size(); ++i) {
-        const std::uint64_t jitter_bits = hash(seed ^ StartSalt, static_cast<int>(i) + 1, 0);
-        const float jitter = (static_cast<float>(jitter_bits & 0xFFFFu) / 65536.0f - 0.5f) * 0.3f;
-        // Iron, copper and coal sit a third of a turn apart; crude oil, added later, goes
-        // between the first two, so older saves keep their other starting nodes in place.
-        const float slot = i < 3 ? static_cast<float>(i) * 2.0f * Pi / 3.0f : Pi / 3.0f;
-        const float angle = rotation + slot + jitter;
-        starting_nodes_[i] = place_starting_node(seed, angle, OreTypes[i], starting_nodes_.data(), i);
+    const auto unit = [&](int a, int b) {
+        return static_cast<float>(hash(seed ^ StartSalt, a, b) & 0xFFFFFFu) / 16777216.0f;
+    };
+    start_areas_[0] = {0, 0};
+    const float ring_rotation = unit(0, 0) * 2.0f * Pi;
+    for (int i = 1; i < StartAreaCount; ++i) {
+        const float angle = ring_rotation + 2.0f * Pi * static_cast<float>(i - 1) / (StartAreaCount - 1);
+        start_areas_[static_cast<std::size_t>(i)] = {static_cast<int>(std::round(std::cos(angle) * StartAreaDistance)),
+                                                     static_cast<int>(std::round(std::sin(angle) * StartAreaDistance))};
+    }
+    for (int area = 0; area < StartAreaCount; ++area) {
+        const float rotation = unit(100 + area, 0) * 2.0f * Pi;
+        for (int n = 0; n < StartNodesPerArea; ++n) {
+            const float angle = rotation + 2.0f * Pi * static_cast<float>(n) / StartNodesPerArea +
+                                (unit(100 + area, 1 + n) - 0.5f) * 2.0f * StartNodeAngleJitter;
+            const float distance = StartNodeDistance + unit(100 + area, 20 + n) * StartNodeDistanceJitter;
+            const TileCoord centre = start_areas_[static_cast<std::size_t>(area)];
+            start_nodes_[static_cast<std::size_t>(area * StartNodesPerArea + n)] = {
+                static_cast<float>(centre.x) + std::cos(angle) * distance,
+                static_cast<float>(centre.y) + std::sin(angle) * distance, StartNodeRadius,
+                StartNodeTypes[static_cast<std::size_t>(n)]};
+        }
     }
 }
 
 TileType Terrain::tile_at(TileCoord tile) const {
-    if (std::abs(tile.x) <= SpawnClearRadius && std::abs(tile.y) <= SpawnClearRadius) {
+    // The nearest start area decides the clearing, the dry boost and the starting nodes.
+    std::size_t nearest = 0;
+    float nearest_distance = distance_to(tile, start_areas_[0]);
+    for (std::size_t i = 1; i < start_areas_.size(); ++i) {
+        const float d = distance_to(tile, start_areas_[i]);
+        if (d < nearest_distance) {
+            nearest = i;
+            nearest_distance = d;
+        }
+    }
+    const TileCoord area = start_areas_[nearest];
+    if (std::abs(tile.x - area.x) <= SpawnClearRadius && std::abs(tile.y - area.y) <= SpawnClearRadius) {
         return TileType::Grass;
     }
-    // Ore never replaces water: water first, then the nodes on what is left. A starting node
-    // keeps its footprint dry (it only holds water when no dry spot was found near the spawn).
-    const bool in_starting_footprint =
-        std::any_of(starting_nodes_.begin(), starting_nodes_.end(),
-                    [&](const OreNode& node) { return in_footprint(node, tile); });
-    if (!in_starting_footprint && is_water(seed_, tile)) {
+    // Ore never replaces water: water first, then the nodes on what is left.
+    if (is_water(seed_, tile, dry_boost(nearest_distance))) {
         return TileType::Water;
     }
-    for (const OreNode& node : starting_nodes_) {
-        if (node_contains(node, seed_, tile)) {
-            return node.type;
+    if (nearest_distance <= StartNodeReach) {
+        for (int n = 0; n < StartNodesPerArea; ++n) {
+            const OreNode& node = start_nodes_[nearest * StartNodesPerArea + static_cast<std::size_t>(n)];
+            if (node_contains(node, seed_, tile)) {
+                return node.type;
+            }
         }
     }
     OreNode node;
-    if (scattered_node(seed_, tile, node) && node_contains(node, seed_, tile)) {
+    if (scattered_node(seed_, start_areas_, tile, node) && node_contains(node, seed_, tile)) {
         return node.type;
     }
     return TileType::Grass;
@@ -232,7 +211,7 @@ std::vector<OreNode> Terrain::nodes_near(TileCoord centre, float radius) const {
     const float cy = static_cast<float>(centre.y);
     const auto distance = [&](const OreNode& node) { return std::hypot(node.x - cx, node.y - cy); };
     std::vector<OreNode> nodes;
-    for (const OreNode& node : starting_nodes_) {
+    for (const OreNode& node : start_nodes_) {
         if (distance(node) <= radius) {
             nodes.push_back(node);
         }
@@ -244,7 +223,8 @@ std::vector<OreNode> Terrain::nodes_near(TileCoord centre, float radius) const {
     for (int y = cell(cy - radius); y <= cell(cy + radius); ++y) {
         for (int x = cell(cx - radius); x <= cell(cx + radius); ++x) {
             OreNode node;
-            if (scattered_node(seed_, {x * NodeCellSize, y * NodeCellSize}, node) && distance(node) <= radius) {
+            if (scattered_node(seed_, start_areas_, {x * NodeCellSize, y * NodeCellSize}, node) &&
+                distance(node) <= radius) {
                 nodes.push_back(node);
             }
         }

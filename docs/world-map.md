@@ -4,13 +4,13 @@ Part of [World logic](world-logic.md) (`scene/world/core/`, namespace `world`). 
 
 ## Terrain
 
-`terrain/terrain.hpp`: `Terrain(seed)`, a flat unbounded world of `TileType::Grass` / `Water` / `IronOre` / `CopperOre` / `Coal` / `CrudeOil` (`LastTileType` sizes tables indexed by type: move it when appending one; `is_ore()`; scattered nodes pick any of the four, and each has one starting node). `tile_at(tile)` is a pure function of the seed (value noise), so a loaded save recreates the same world:
+`terrain/terrain.hpp`: `Terrain(seed)`, a flat unbounded world of `TileType::Grass` / `Water` / `IronOre` / `CopperOre` / `Coal` / `CrudeOil` (`LastTileType` sizes tables indexed by type: move it when appending one; `is_ore()`; scattered nodes pick any of the four, and each area has starting nodes). `tile_at(tile)` is a pure function of the seed (value noise), so a loaded save recreates the same world:
 
-- the `SpawnClearRadius` around (0,0) is always grass;
-- four medium starting ore nodes, one per type, 32–48 tiles out (radius 7, so a 6x6 mine fits) (iron, copper and coal a third of a turn apart, crude oil between iron and copper so older saves keep the other three in place), each on the first dry spot around its seed-random angle (when none is fully dry, the driest one is used and its footprint turned into land), so ore never touches water;
-- scattered nodes, one per 64-tile cell, only on land, none inside `StartingAreaRadius` (64), radius growing with the distance from (0,0) up to a cap; irregular edges via the noise.
+- start areas (`start_areas()`, `StartAreaCount` = 4): [0] is (0,0), the player's; [1..3] are the AI bases on a ring of `StartAreaDistance` (160) tiles, a third of a turn apart, the ring rotated by an angle drawn from the seed. Around each centre the `SpawnClearRadius` (12, square) is always grass, and water is suppressed by a noise boost that is full within 60% of `StartAreaDryRadius` (60) and fades to nothing at it (natural shorelines, no hard circle);
+- each start area holds 5 private nodes (`StartNodesPerArea`: 2 iron, copper, coal, crude oil; radius 6 so a 6x6 mine fits) on a ring 26–30 tiles from its centre, a fifth of a turn apart (seed rotation and jitter), inside the dry core, outside the clearing, never touching;
+- scattered nodes, one per 64-tile cell, only on land, none within `StartingAreaRadius` (64) of any start area (factions never share starting ore), radius growing with the distance from (0,0) up to a cap; irregular edges via the noise.
 
-`nodes_near(centre, radius)` lists the ore nodes (`OreNode { x, y, radius, type }`, starting and scattered) whose centre lies within `radius` tiles, nearest first, from the generator itself (a few hashes per 64-tile cell, no tile lookups); a node's tiles lie within `radius * OreNodeShapeMax` (1.3) of its centre.
+`nodes_near(centre, radius)` lists the ore nodes (`OreNode { x, y, radius, type }`, every start area's and scattered) whose centre lies within `radius` tiles, nearest first, from the generator itself (a few hashes per 64-tile cell, no tile lookups); a node's tiles lie within `radius * OreNodeShapeMax` (1.3) of its centre.
 
 ## Pathfinding
 

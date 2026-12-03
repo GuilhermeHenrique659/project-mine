@@ -128,7 +128,7 @@ graphics::GameSprites every_tile_sprite() {
     graphics::SpriteLibrary library;
     for (const world::TileType type : {world::TileType::Grass, world::TileType::Water,
                                        world::TileType::IronOre, world::TileType::CopperOre,
-                                       world::TileType::Coal}) {
+                                       world::TileType::Coal, world::TileType::CrudeOil}) {
         const std::string name = graphics::tile_sprite_name(type);
         library.add(name,
                     {"tile.png", 64, 32, 8, 4, {}, {graphics::SpriteClip{"idle", 0, 8, 8.0f, true}}},

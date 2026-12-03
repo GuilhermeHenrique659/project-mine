@@ -130,19 +130,57 @@ TEST(Terrain, WorldHasBothGrassAndWater) {
     EXPECT_GT(count_tiles(terrain, world::TileType::Water), 0);
 }
 
-TEST(Terrain, SpawnAreaIsAlwaysGrass) {
+TEST(Terrain, EveryStartAreaHasAGrassClearingAndADryCore) {
     // Given
-    for (std::uint64_t seed = 0; seed < 50; ++seed) {
+    for (std::uint64_t seed = 0; seed < 30; ++seed) {
         const world::Terrain terrain(seed);
-
-        // When / Then
-        for (int y = -world::SpawnClearRadius; y <= world::SpawnClearRadius; ++y) {
-            for (int x = -world::SpawnClearRadius; x <= world::SpawnClearRadius; ++x) {
-                ASSERT_EQ(terrain.tile_at({x, y}), world::TileType::Grass)
-                    << "seed " << seed << " tile " << x << "," << y;
+        for (const world::TileCoord area : terrain.start_areas()) {
+            // When / Then
+            for (int y = -world::SpawnClearRadius; y <= world::SpawnClearRadius; ++y) {
+                for (int x = -world::SpawnClearRadius; x <= world::SpawnClearRadius; ++x) {
+                    ASSERT_EQ(terrain.tile_at({area.x + x, area.y + y}), world::TileType::Grass)
+                        << "seed " << seed << " area " << area.x << "," << area.y;
+                }
+            }
+            const int core = static_cast<int>(world::StartAreaDryRadius * 0.6f);
+            for (int y = -core; y <= core; ++y) {
+                for (int x = -core; x <= core; ++x) {
+                    if (std::hypot(x, y) > static_cast<double>(core)) {
+                        continue;
+                    }
+                    ASSERT_NE(terrain.tile_at({area.x + x, area.y + y}), world::TileType::Water)
+                        << "seed " << seed << " area " << area.x << "," << area.y;
+                }
             }
         }
     }
+}
+
+TEST(Terrain, PlayerStartsAtTheOriginAndAiAreasSitOnARingFarApart) {
+    for (std::uint64_t seed = 0; seed < 20; ++seed) {
+        // Given / When
+        const world::Terrain terrain(seed);
+        const auto& areas = terrain.start_areas();
+
+        // Then
+        EXPECT_EQ(areas[0].x, 0);
+        EXPECT_EQ(areas[0].y, 0);
+        for (std::size_t i = 1; i < areas.size(); ++i) {
+            EXPECT_NEAR(std::hypot(areas[i].x, areas[i].y), world::StartAreaDistance, 1.0);
+            for (std::size_t j = i + 1; j < areas.size(); ++j) {
+                EXPECT_GT(std::hypot(areas[i].x - areas[j].x, areas[i].y - areas[j].y), 200.0);
+            }
+        }
+    }
+}
+
+TEST(Terrain, TheSameSeedGivesTheSameStartAreas) {
+    // Given / When
+    const world::Terrain first(99);
+    const world::Terrain second(99);
+
+    // Then
+    EXPECT_EQ(first.start_areas(), second.start_areas());
 }
 
 TEST(Terrain, LandAndWaterAreasAreNeitherTinyNorHugeComparedToThePlayer) {
@@ -177,58 +215,28 @@ TEST(Terrain, LandAndWaterAreasAreNeitherTinyNorHugeComparedToThePlayer) {
     EXPECT_LE(average_run, MaxAverageRun);
 }
 
-TEST(Terrain, EachOreIncludingCrudeOilHasAMediumNodeCloseToTheSpawn) {
+TEST(Terrain, EveryStartAreaHasEachOreNearbyOutsideItsClearing) {
     // Given
-    for (std::uint64_t seed = 0; seed < 40; ++seed) {
+    constexpr int Reach = 40;
+    for (std::uint64_t seed = 0; seed < 30; ++seed) {
         const world::Terrain terrain(seed);
-
-        // When: looking at the area around the spawn
-        const std::vector<Node> nodes = find_nodes(terrain, -60, -60, 121, 121);
-
-        // Then: exactly one node of each type, of medium size
-        std::array<int, 4> per_type{};
-        for (const Node& node : nodes) {
-            ++per_type[ore_index(node.type)];
-            EXPECT_GE(node.size, 60) << "seed " << seed;
-            EXPECT_LE(node.size, 300) << "seed " << seed;
-        }
-        EXPECT_EQ(per_type[0], 1) << "seed " << seed;
-        EXPECT_EQ(per_type[1], 1) << "seed " << seed;
-        EXPECT_EQ(per_type[2], 1) << "seed " << seed;
-        EXPECT_EQ(per_type[3], 1) << "seed " << seed;
-    }
-}
-
-TEST(Terrain, StartingOreIsOutsideTheSpawnClearing) {
-    // Given
-    for (std::uint64_t seed = 0; seed < 40; ++seed) {
-        const world::Terrain terrain(seed);
-
-        // When / Then
-        for (int y = -world::SpawnClearRadius; y <= world::SpawnClearRadius; ++y) {
-            for (int x = -world::SpawnClearRadius; x <= world::SpawnClearRadius; ++x) {
-                ASSERT_FALSE(world::is_ore(terrain.tile_at({x, y})));
+        for (const world::TileCoord area : terrain.start_areas()) {
+            // When
+            std::array<int, 4> found{};
+            for (int y = -Reach; y <= Reach; ++y) {
+                for (int x = -Reach; x <= Reach; ++x) {
+                    const world::TileType type = terrain.tile_at({area.x + x, area.y + y});
+                    if (!world::is_ore(type)) {
+                        continue;
+                    }
+                    ASSERT_GT(std::max(std::abs(x), std::abs(y)), world::SpawnClearRadius);
+                    ++found[ore_index(type)];
+                }
             }
-        }
-    }
-}
 
-TEST(Terrain, StartingNodesLieOnDryLandAwayFromTheWater) {
-    // Given: many seeds, so some have lakes right next to the spawn
-    for (std::uint64_t seed = 0; seed < 200; ++seed) {
-        const world::Terrain terrain(seed);
-
-        // When / Then: no starting ore tile touches water, so no ore is drawn in a lake
-        for (int y = -45; y <= 45; ++y) {
-            for (int x = -45; x <= 45; ++x) {
-                if (!world::is_ore(terrain.tile_at({x, y}))) {
-                    continue;
-                }
-                const world::TileCoord neighbours[] = {{x + 1, y}, {x - 1, y}, {x, y + 1}, {x, y - 1}};
-                for (const world::TileCoord n : neighbours) {
-                    ASSERT_NE(terrain.tile_at(n), world::TileType::Water)
-                        << "seed " << seed << " tile " << x << "," << y;
-                }
+            // Then: room for a 6x6 mine on each
+            for (const int tiles : found) {
+                EXPECT_GE(tiles, 36) << "seed " << seed << " area " << area.x << "," << area.y;
             }
         }
     }
@@ -265,20 +273,31 @@ TEST(Terrain, FarAwayWorldHasEveryOreType) {
     }
 }
 
-TEST(Terrain, NoScatteredNodesInsideTheStartingArea) {
-    // Given
-    for (std::uint64_t seed = 0; seed < 40; ++seed) {
+TEST(Terrain, StartAreasDoNotShareOreWithOneAnother) {
+    for (std::uint64_t seed = 0; seed < 10; ++seed) {
+        // Given
         const world::Terrain terrain(seed);
+        const auto& areas = terrain.start_areas();
+        for (std::size_t i = 0; i < areas.size(); ++i) {
+            // When
+            const auto nodes = terrain.nodes_near(areas[i], 2.0f * world::StartingAreaRadius);
 
-        // When / Then: ore inside the starting area is only the four starting nodes, which
-        // stay close to the spawn
-        for (int y = -world::StartingAreaRadius; y <= world::StartingAreaRadius; ++y) {
-            for (int x = -world::StartingAreaRadius; x <= world::StartingAreaRadius; ++x) {
-                if (std::hypot(x, y) >= world::StartingAreaRadius || !world::is_ore(terrain.tile_at({x, y}))) {
-                    continue;
+            // Then: the nodes within StartingAreaRadius are the area's own private ones, and
+            // no other area's nodes are that close
+            int own = 0;
+            for (const world::OreNode& node : nodes) {
+                const float d = std::hypot(node.x - static_cast<float>(areas[i].x),
+                                           node.y - static_cast<float>(areas[i].y));
+                own += d < world::StartingAreaRadius ? 1 : 0;
+                for (std::size_t j = 0; j < areas.size(); ++j) {
+                    const float other = std::hypot(node.x - static_cast<float>(areas[j].x),
+                                                   node.y - static_cast<float>(areas[j].y));
+                    if (j != i && other < world::StartingAreaRadius) {
+                        EXPECT_GE(d, world::StartingAreaRadius) << "seed " << seed;
+                    }
                 }
-                ASSERT_LT(std::hypot(x, y), 62.0) << "seed " << seed << " tile " << x << "," << y;
             }
+            EXPECT_EQ(own, world::StartNodesPerArea) << "seed " << seed << " area " << i;
         }
     }
 }

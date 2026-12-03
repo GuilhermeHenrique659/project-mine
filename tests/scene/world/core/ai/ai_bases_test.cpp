@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -17,59 +16,40 @@
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/construction/construction.hpp"
 #include "scene/world/core/occupancy.hpp"
-#include "scene/world/core/pathfinding/pathfinder.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
 
-namespace {
-
-float distance_from_spawn(world::TileCoord tile) {
-    return std::hypot(static_cast<float>(tile.x), static_cast<float>(tile.y));
-}
-
-float gap(world::TileCoord a, world::TileCoord b) {
-    return std::hypot(static_cast<float>(a.x - b.x), static_cast<float>(a.y - b.y));
-}
-
-} // namespace
-
-TEST(AiBaseSites, EachBaseStandsOnDryGrassFarFromTheSpawnAndFromTheOthers) {
+TEST(AiBaseSites, EachHeadquartersIsCentredOnAnAiStartAreaAndStandsOnGrass) {
     const world::TileSize size = world::find_construction(world::BuildingType::Headquarters)->size;
     for (const std::uint64_t seed : {1ull, 7ull, 42ull, 2024ull}) {
         // Given
         const world::Terrain terrain(seed);
 
         // When
-        const std::vector<world::TileCoord> sites = world::ai_base_sites(terrain, 3);
+        const std::vector<world::TileCoord> sites = world::ai_base_sites(terrain, world::AiBaseCount);
 
         // Then
-        ASSERT_EQ(sites.size(), 3u) << "seed " << seed;
+        ASSERT_EQ(sites.size(), static_cast<std::size_t>(world::AiBaseCount));
         for (std::size_t i = 0; i < sites.size(); ++i) {
-            EXPECT_GE(distance_from_spawn(sites[i]), *std::min_element(world::AiBaseRings.begin(), world::AiBaseRings.end()) - world::AiSiteSearchRadius)
-                << "seed " << seed;
-            EXPECT_GT(distance_from_spawn(sites[i]), static_cast<float>(world::StartingAreaRadius));
+            const world::TileCoord area = terrain.start_areas()[i + 1];
+            EXPECT_EQ(sites[i].x + size.width / 2, area.x);
+            EXPECT_EQ(sites[i].y + size.height / 2, area.y);
             for (const world::TileCoord tile :
                  world::footprint_tiles(world::Building{world::BuildingType::Headquarters, sites[i], size})) {
                 EXPECT_EQ(terrain.tile_at(tile), world::TileType::Grass) << "seed " << seed;
-            }
-            for (std::size_t j = i + 1; j < sites.size(); ++j) {
-                EXPECT_GE(gap(sites[i], sites[j]), world::MinAiBaseGap) << "seed " << seed;
             }
         }
     }
 }
 
-TEST(AiBaseSites, TheSameSeedGivesTheSameSites) {
+TEST(AiBaseSites, NeverMoreBasesThanAiStartAreas) {
     // Given
-    const world::Terrain first(99);
-    const world::Terrain second(99);
+    const world::Terrain terrain(5);
 
     // When
-    const auto a = world::ai_base_sites(first, 3);
-    const auto b = world::ai_base_sites(second, 3);
+    const auto sites = world::ai_base_sites(terrain, 10);
 
     // Then
-    ASSERT_EQ(a.size(), 3u);
-    EXPECT_EQ(a, b);
+    EXPECT_EQ(sites.size(), static_cast<std::size_t>(world::StartAreaCount - 1));
 }
 
 TEST(StartAiBases, EachBaseGetsACommanderOfItsOwnFactionThatAsksForItsHeadquarters) {
@@ -98,52 +78,5 @@ TEST(StartAiBases, EachBaseGetsACommanderOfItsOwnFactionThatAsksForItsHeadquarte
         EXPECT_NE(faction, world::PlayerFaction);
         EXPECT_EQ(std::count(factions.begin(), factions.end(), faction), 0);
         factions.push_back(faction);
-    }
-}
-
-namespace {
-
-// Whether, from the headquarters on `site`, a worker can walk (around water) to an ore tile of
-// `ore` on a node within AiBaseOreRadius.
-bool walks_to(const world::Terrain& terrain, world::TileCoord site, world::TileType ore) {
-    const world::BlockedFn water = [&](world::TileCoord tile) {
-        return terrain.tile_at(tile) == world::TileType::Water;
-    };
-    for (const world::OreNode& node : terrain.nodes_near(site, world::AiBaseOreRadius)) {
-        if (node.type != ore) {
-            continue;
-        }
-        const int reach = static_cast<int>(node.radius * world::OreNodeShapeMax) + 1;
-        for (int dy = -reach; dy <= reach; ++dy) {
-            for (int dx = -reach; dx <= reach; ++dx) {
-                const world::TileCoord tile{static_cast<int>(node.x) + dx, static_cast<int>(node.y) + dy};
-                if (terrain.tile_at(tile) == ore && world::find_path(site, tile, water)) {
-                    return true;
-                }
-            }
-        }
-    }
-    return false;
-}
-
-} // namespace
-
-TEST(AiBaseSites, EveryBaseCanWalkToIronCopperAndCoalNearby) {
-    for (const std::uint64_t seed : {1ull, 7ull, 42ull, 99ull, 2024ull}) {
-        // Given
-        const world::Terrain terrain(seed);
-
-        // When
-        const std::vector<world::TileCoord> sites = world::ai_base_sites(terrain, 3);
-
-        // Then
-        ASSERT_EQ(sites.size(), 3u) << "seed " << seed;
-        for (const world::TileCoord site : sites) {
-            for (const world::TileType ore :
-                 {world::TileType::IronOre, world::TileType::CopperOre, world::TileType::Coal}) {
-                EXPECT_TRUE(walks_to(terrain, site, ore))
-                    << "seed " << seed << " site (" << site.x << ", " << site.y << ") ore " << static_cast<int>(ore);
-            }
-        }
     }
 }

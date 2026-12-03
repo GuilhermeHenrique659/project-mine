@@ -19,17 +19,29 @@ inline constexpr bool is_ore(TileType type) {
            type == TileType::CrudeOil;
 }
 
-// Radius (in tiles) around world (0, 0) that is always grass, so the player never spawns
-// in the water or on ore.
+// Start areas: one per faction (index 0 is the player at world (0, 0), the others are the AI
+// bases on a ring StartAreaDistance tiles around it, a third of a turn apart).
+inline constexpr int StartAreaCount = 4;
+inline constexpr float StartAreaDistance = 160.0f;
+
+// Half-size (in tiles, a square) around each start-area centre that is always grass, so a
+// headquarters fits there and the faction never spawns in water or on ore.
 inline constexpr int SpawnClearRadius = 12;
 
-// Radius (in tiles) around world (0, 0) with no scattered ore nodes: only the four
-// starting nodes (iron, copper, coal, crude oil) are there.
+// Around each start-area centre water is suppressed: none within 60% of this radius, fading
+// out to natural shorelines at the radius.
+inline constexpr float StartAreaDryRadius = 60.0f;
+
+// Radius (in tiles) around each start-area centre with no scattered ore nodes: only that
+// area's private starting nodes (2 iron, copper, coal, crude oil) are there.
 inline constexpr int StartingAreaRadius = 64;
 
 // How far an ore node's tiles reach from its centre, times its radius (its edge is
 // irregular, between 0.7 and 1.3 radius).
 inline constexpr float OreNodeShapeMax = 1.3f;
+
+// How many private nodes each start area holds.
+inline constexpr int StartNodesPerArea = 5;
 
 // An ore node: a blob of tiles of one type around a centre.
 struct OreNode {
@@ -40,9 +52,9 @@ struct OreNode {
 };
 
 // A flat world of grass, water and ore nodes (iron, copper, coal, crude oil), generated from a
-// seed. Four medium starting nodes (one per type) lie on dry land just outside the spawn
-// clearing; further away scattered nodes get bigger with the distance from the spawn. Ore is
-// never placed on water. Every tile is a pure function of the seed, so the same seed recreates the same
+// seed. Each start area has its own small nodes (2 iron, copper, coal, crude oil) on dry land
+// just outside its clearing; elsewhere scattered nodes get bigger with the distance from
+// (0, 0). Ore is never placed on water. Every tile is a pure function of the seed, so the same seed recreates the same
 // world (a loaded save) and the world has no limits. Raylib-free.
 class Terrain {
 public:
@@ -51,6 +63,9 @@ public:
     std::uint64_t seed() const { return seed_; }
     TileType tile_at(TileCoord tile) const;
 
+    // The centres of the start areas: [0] is (0, 0), the player's; the rest are the AI bases'.
+    const std::array<TileCoord, StartAreaCount>& start_areas() const { return start_areas_; }
+
     // The ore nodes (starting and scattered) whose centre lies within `radius` tiles of
     // `centre`, nearest first. Every ore tile belongs to one; its tiles lie within
     // radius * OreNodeShapeMax of the centre (part of a node may be under water).
@@ -58,7 +73,8 @@ public:
 
 private:
     std::uint64_t seed_;
-    std::array<OreNode, 4> starting_nodes_;
+    std::array<TileCoord, StartAreaCount> start_areas_;
+    std::array<OreNode, StartAreaCount * StartNodesPerArea> start_nodes_;
 };
 
 } // namespace world
