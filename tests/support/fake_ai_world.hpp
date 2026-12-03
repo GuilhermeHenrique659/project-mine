@@ -1,0 +1,88 @@
+#pragma once
+
+#include <map>
+#include <optional>
+#include <variant>
+#include <vector>
+
+#include "scene/world/core/ai/api/ai_world.hpp"
+
+namespace test {
+
+// An AiWorld with fixed answers and a record of the commands sent, so a decision can be
+// tested without a registry. Every field is what the matching query returns.
+class FakeAiWorld : public world::AiWorld {
+public:
+    std::vector<world::AiCommand> sent;
+
+    std::optional<world::TileCoord> home{world::TileCoord{0, 0}};
+    int built = 0;
+    bool construction_site = false;
+    bool producer = true;
+    core::EntityId payer = 1;
+    std::vector<world::TileCoord> sites;
+    int idle = 0;
+    world::AiSoldierCount soldiers{};
+    std::vector<world::AiRecruiter> barracks;
+    std::vector<core::EntityId> armed;
+    core::EntityId target = 0;
+    std::map<core::EntityId, core::EntityId> orders;
+    mutable int site_queries = 0;
+
+    template <typename Command>
+    std::vector<Command> sent_of() const {
+        std::vector<Command> found;
+        for (const world::AiCommand& command : sent) {
+            if (const auto* match = std::get_if<Command>(&command)) {
+                found.push_back(*match);
+            }
+        }
+        return found;
+    }
+
+    void send(const world::AiCommand& command) override { sent.push_back(command); }
+    std::vector<world::FactionId> ai_factions() const override { return {world::FactionId{2}}; }
+    std::optional<world::TileCoord> home_of(world::FactionId) const override { return home; }
+    int built_count(world::FactionId, world::BuildingType, std::optional<world::TileType>) const override {
+        return built;
+    }
+    bool has_construction_site(world::FactionId) const override { return construction_site; }
+    bool has_producer(world::FactionId) const override { return producer; }
+    bool is_buildable(world::BuildingType) const override { return true; }
+    core::EntityId payer_for(world::FactionId, world::BuildingType) const override { return payer; }
+    bool power_short(world::FactionId, world::BuildingType, float) const override { return false; }
+    bool generator_starving(world::FactionId) const override { return false; }
+    bool workers_short(world::FactionId, world::BuildingType) const override { return false; }
+    int stock_of(world::FactionId, world::Item) const override { return 0; }
+    std::optional<float> product_fill(world::FactionId, core::EntityId) const override { return std::nullopt; }
+    int idle_workers(world::FactionId) const override { return idle; }
+    std::vector<world::WorkplaceEntry> workplaces(world::FactionId) const override { return {}; }
+    std::vector<world::LogisticEntry> routes(world::FactionId) const override { return {}; }
+    bool is_factory(core::EntityId) const override { return false; }
+    world::HaulMode haul_mode(core::EntityId) const override { return world::HaulMode::Take; }
+    bool feeds_generator(core::EntityId) const override { return false; }
+    std::optional<world::Item> mine_ore(core::EntityId) const override { return std::nullopt; }
+    std::vector<world::TileCoord> candidate_sites(world::FactionId, world::BuildingType,
+                                                  std::optional<world::TileType>,
+                                                  const std::vector<world::TileCoord>&,
+                                                  const world::AiPersonality&) const override {
+        ++site_queries;
+        return sites;
+    }
+    bool can_walk_from_home(world::FactionId, world::TileCoord) const override { return true; }
+    core::EntityId ore_blocker(world::FactionId, world::TileType) const override { return 0; }
+    world::AiSoldierCount soldier_count(world::FactionId) const override { return soldiers; }
+    std::vector<world::AiRecruiter> recruiters(world::FactionId) const override { return barracks; }
+    std::vector<core::EntityId> armed_soldiers(world::FactionId) const override { return armed; }
+    core::EntityId attack_target(world::FactionId, core::EntityId) const override { return target; }
+    core::EntityId attack_order_of(core::EntityId soldier) const override {
+        const auto order = orders.find(soldier);
+        return order == orders.end() ? 0 : order->second;
+    }
+    std::vector<core::EntityId> idle_far_from_home(world::FactionId,
+                                                   const std::vector<core::EntityId>&) const override {
+        return {};
+    }
+};
+
+} // namespace test
