@@ -6,6 +6,16 @@ Goal: each AI faction plays to win. It grows its economy, expands, raises a larg
 
 Baseline (before step 2): AIs arm late (about 40 min), armies stop at 12, there are no vehicles, dry soldiers walk 100–250 tiles home to restock, 5 of 9 AIs never recruit at all, and no headquarters falls.
 
+## Layer split (before step 2)
+
+The AI is being split into an API layer (`ai/api/`: `AiWorld`, `AiCommand`, `RegistryAiWorld`, the only code touching the world) and a decision layer (`ai/brain/`: `AiBrain` with explore / expand / exploit / exterminate, driven by an `AiPersonality` with `aggressiveness` and `conservativeness` in 0..1). Steps:
+
+- a. [x] API layer, no behaviour change.
+- b. [ ] Decision layer, no behaviour change: move the logic of `AiSystem` into `AiBrain` + `exploit` / `expand` / `exterminate` (an `explore` stub until fog of war exists), the per-faction maps (`retry_at_`, `cut_off_`, `blocker_`) into an `AiMemory`, and the `Ai*` tuning constants out of `ai_system.hpp` into their own header (`registry_ai_world.cpp` includes `ai_system.hpp` only for them). Brain tests run against a fake `AiWorld`. Check: `project-mine-sim --seeds 1,42,2024 --minutes 10 --war-every 5` gives the same faction lines as before.
+- c. [ ] Personality: `aggressiveness` / `conservativeness` drawn from the seed per AI in `start_ai_bases`, stored on the commander, saved by a codec, settable from the sim and the dev panel.
+- d. [ ] 4X priorities from the personality (aggressive: smaller attack army, smaller guard, barracks earlier; conservative: bigger guard and margins, more danger weight; expand further as the economy grows). This covers step 3 below.
+- e. [ ] Explore: once fog of war exists, `AiWorld` shows only what the faction has explored, and the AI scouts.
+
 ## Steps
 
 1. [x] **War metrics and e2e suite**: `sim::WarTracker`, `--war-every`, the `project-mine-e2e` target.
