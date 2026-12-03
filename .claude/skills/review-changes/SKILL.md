@@ -1,6 +1,6 @@
 ---
 name: review-changes
-description: Code review of the pending changes in this C++/raylib game (the working tree, the current branch against main, or given commits) against this project's own rules - layer boundaries and events, raylib only in raylib_*.cpp, dependency injection, smart pointers, early return, naming, Given/When/Then and meaningful tests, docs kept in sync, the new-building checklist - plus quality issues the change introduces (duplicating a helper that already exists, a rule placed in the wrong layer, a speculative abstraction, a fragile constant). Use whenever the user asks to review, check or look over "my changes", "this branch", "the diff", "what I did", "before I commit/push/open a PR", or asks whether a change follows the project's conventions or architecture. For hunting runtime bugs in a diff the built-in code-review skill exists; this one checks conventions and design, and can be used alongside it.
+description: Code review of the pending changes in this C++/raylib game (the working tree, the current branch against master, or given commits) against this project's own rules - layer boundaries and events, raylib only in raylib_*.cpp, dependency injection, smart pointers, early return, naming, Given/When/Then and meaningful tests, docs kept in sync, the new-building checklist - plus quality issues the change introduces (duplicating a helper that already exists, a rule placed in the wrong layer, a speculative abstraction, a fragile constant). Use whenever the user asks to review, check or look over "my changes", "this branch", "the diff", "what I did", "before I commit/merge", or asks whether a change follows the project's conventions or architecture. For hunting runtime bugs in a diff the built-in code-review skill exists; this one checks conventions and design, and can be used alongside it.
 ---
 
 # Reviewing the changes
@@ -10,7 +10,7 @@ A review here protects two things the compiler cannot: the architecture rules in
 ## 1. Get the change
 
 - Uncommitted work: `git status`, `git diff`, `git diff --staged`; new files in full.
-- A branch: `git diff main...HEAD --stat`, then the diff per file, plus the uncommitted part.
+- A branch: `git diff master...HEAD --stat`, then the diff per file, plus the uncommitted part.
 - Given commits: `git show <sha>`.
 
 Read AGENTS.md and the docs pages for the touched modules (docs/index.md). For each changed function, open enough of the surrounding file to know what is already there.
