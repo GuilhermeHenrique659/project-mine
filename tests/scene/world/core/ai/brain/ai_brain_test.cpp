@@ -81,7 +81,7 @@ TEST(AiBrain, RecruitsUpToTheArmySize) {
     // Given: three barracks with weapons, the army one short of full
     test::FakeAiWorld fake;
     fake.soldiers = {3 * AiArmySize - 1, 0};
-    fake.barracks = {{10, 5}, {11, 5}, {12, 5}};
+    fake.barracks = {{10, 5, 500}, {11, 5, 500}, {12, 5, 500}};
     AiBrain brain(fake, {});
 
     // When
@@ -89,6 +89,74 @@ TEST(AiBrain, RecruitsUpToTheArmySize) {
 
     // Then
     EXPECT_EQ(fake.sent_of<Recruit>().size(), 1u);
+}
+
+WorkplaceEntry workplace(core::EntityId id, int assigned, int needed) {
+    WorkplaceEntry entry;
+    entry.id = id;
+    entry.assigned = assigned;
+    entry.needed = needed;
+    return entry;
+}
+
+TEST(AiBrain, DoesNotRecruitAtABarracksWithoutAmmoForTheRecruit) {
+    // Given: a barracks with a weapon but no ammo
+    test::FakeAiWorld fake;
+    fake.soldiers = {1, 0};
+    fake.barracks = {{10, 5, 0}};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_TRUE(fake.sent_of<Recruit>().empty());
+}
+
+TEST(AiBrain, RecruitsAtABarracksHoldingAWeaponAndAFullAmmoStack) {
+    // Given
+    test::FakeAiWorld fake;
+    fake.soldiers = {1, 0};
+    fake.barracks = {{10, 5, items::Ammo.max_stack}};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_EQ(fake.sent_of<Recruit>().size(), 1u);
+}
+
+TEST(AiBrain, RecruitsWhenTheAmmoForTheRecruitWaitsInTheStorages) {
+    // Given: a barracks with a weapon and no ammo yet, a full stack in the storages
+    test::FakeAiWorld fake;
+    fake.soldiers = {1, 0};
+    fake.barracks = {{10, 5, 0}};
+    fake.ammo_stock = items::Ammo.max_stack;
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_EQ(fake.sent_of<Recruit>().size(), 1u);
+}
+
+TEST(AiBrain, AFactoryIsStaffedBeforeTheMines) {
+    // Given
+    test::FakeAiWorld fake;
+    fake.idle = AiBuilderReserve + 10;
+    fake.factories = {20};
+    fake.workplace_list = {workplace(21, 0, 10), workplace(20, 0, 10)};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    const auto assigned = fake.sent_of<AssignWorkers>();
+    ASSERT_EQ(assigned.size(), 1u);
+    EXPECT_EQ(assigned[0].workplace, 20u);
 }
 
 TEST(AiBrain, AttackOrdersOnlySoldiersNotAlreadyOnTheTarget) {
@@ -162,13 +230,13 @@ TEST(AiBrain, TheArmyCapGrowsWithTheBarracks) {
     // Given: a full army for one barracks
     test::FakeAiWorld fake;
     fake.soldiers = {AiArmySize, 0};
-    fake.barracks = {{10, 5}};
+    fake.barracks = {{10, 5, 500}};
     AiBrain brain(fake, {});
 
     // When: only one barracks, then a second one
     brain.think(Faction, 0.0f);
     const std::size_t with_one = fake.sent_of<Recruit>().size();
-    fake.barracks = {{10, 5}, {11, 5}};
+    fake.barracks = {{10, 5, 500}, {11, 5, 500}};
     brain.think(Faction, 1.0f);
 
     // Then

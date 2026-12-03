@@ -16,10 +16,11 @@
 
 namespace world {
 
-// A barracks that can recruit, with the weapons it holds.
+// A barracks that can recruit, with the weapons and the ammo it holds.
 struct AiRecruiter {
     core::EntityId id = 0;
     int weapons = 0;
+    int ammo = 0;
 };
 
 // How many soldiers a faction has, and how many of them carry no weapon.

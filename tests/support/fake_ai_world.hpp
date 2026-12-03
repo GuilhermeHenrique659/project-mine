@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <variant>
@@ -58,12 +59,21 @@ public:
     }
     bool generator_starving(world::FactionId) const override { return false; }
     bool workers_short(world::FactionId, world::BuildingType) const override { return false; }
-    int stock_of(world::FactionId, world::Item) const override { return 0; }
+    int stock_of(world::FactionId, world::Item item) const override {
+        return item.type == world::ItemType::Ammo ? ammo_stock : 0;
+    }
+    // The ammo the faction's storages hold.
+    int ammo_stock = 0;
     std::optional<float> product_fill(world::FactionId, core::EntityId) const override { return std::nullopt; }
     int idle_workers(world::FactionId) const override { return idle; }
-    std::vector<world::WorkplaceEntry> workplaces(world::FactionId) const override { return {}; }
+    std::vector<world::WorkplaceEntry> workplace_list;
+    std::vector<world::WorkplaceEntry> workplaces(world::FactionId) const override { return workplace_list; }
     std::vector<world::LogisticEntry> routes(world::FactionId) const override { return {}; }
-    bool is_factory(core::EntityId) const override { return false; }
+    // The factories (is_factory).
+    std::vector<core::EntityId> factories;
+    bool is_factory(core::EntityId building) const override {
+        return std::find(factories.begin(), factories.end(), building) != factories.end();
+    }
     world::HaulMode haul_mode(core::EntityId) const override { return world::HaulMode::Take; }
     bool feeds_generator(core::EntityId) const override { return false; }
     std::optional<world::Item> mine_ore(core::EntityId) const override { return std::nullopt; }
