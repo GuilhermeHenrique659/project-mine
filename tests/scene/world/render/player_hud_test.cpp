@@ -367,3 +367,30 @@ TEST_F(PlayerHud, CapturesThePointerOnlyOverTheBar) {
     EXPECT_TRUE(hud.captures_pointer(on_bar));
     EXPECT_FALSE(hud.captures_pointer({Screen.width / 2.0f, 10.0f}));
 }
+
+TEST_F(PlayerHud, ShowsTheSelectionCostAboveTheBarAndItsPowerDemandOnTop) {
+    // Given: a headquarters built, then the Mine (100 iron ore, 100 kW) selected with the
+    // pointer over the world
+    model.request_build(::world::BuildingType::Headquarters, {0, 0});
+    model.update(scene::world::SimulationTick);
+    hud.layout(canvas, Screen);
+    click(centre_of(hud.tab_bounds(1)));
+    click(centre_of(hud.item_bounds(0)));
+    ASSERT_EQ(hud.selected()->name, "Mine");
+    pointer->at = {Screen.width / 2.0f + 70.0f, Screen.height / 3.0f};
+    const auto drawn = [&](const std::string& text) {
+        return std::find_if(canvas.texts.begin(), canvas.texts.end(),
+                            [&](const auto& t) { return t.text == text; });
+    };
+
+    // When
+    hud.draw(canvas, Screen);
+
+    // Then: a card with the iron ore count right above the bar, the power demand above it
+    const auto cost = drawn("x100");
+    const auto power = drawn("100 kW");
+    ASSERT_NE(cost, canvas.texts.end());
+    ASSERT_NE(power, canvas.texts.end());
+    EXPECT_LT(cost->position.y, hud.bar_bounds().y);
+    EXPECT_LT(power->position.y, cost->position.y);
+}

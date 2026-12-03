@@ -2,7 +2,12 @@
 
 #include <algorithm>
 
+#include "graphics/icons.hpp"
+#include "graphics/sprite.hpp"
+#include "scene/world/core/components/power.hpp"
 #include "scene/world/core/occupancy.hpp"
+#include "scene/world/render/inventory_grid.hpp"
+#include "text/parse.hpp"
 #include "scene/world/render/cube.hpp"
 #include "ui/theme.hpp"
 
@@ -22,6 +27,16 @@ constexpr ui::Color PreviewBlockedTop{235, 100, 100, 140};
 // After a refused click: opaque, saturated red.
 constexpr ui::Color PreviewRejectedFront{220, 0, 0, 230};
 constexpr ui::Color PreviewRejectedTop{255, 40, 40, 230};
+
+// The selection's info above the bar: a card per cost item, the power demand on top.
+constexpr float CardSize = 56.0f;
+constexpr float CardIconInset = 6.0f;
+constexpr float CardGap = 6.0f;
+constexpr float InfoMargin = 10.0f;
+constexpr int CardFontSize = 16;
+constexpr int PowerFontSize = 18;
+constexpr float LabelPadding = 6.0f;
+constexpr ui::Color PowerColor{255, 214, 90, 255};
 
 const std::vector<::world::ConstructionGroup>& catalog() {
     return ::world::construction_catalog();
@@ -150,6 +165,54 @@ void PlayerHud::draw_preview(ui::Canvas& canvas) const {
     cube.draw(canvas, center);
 }
 
+void PlayerHud::draw_selection_info(ui::Canvas& canvas) const {
+    if (selected_ == nullptr) {
+        return;
+    }
+    const float middle = bar_.x + bar_.width / 2.0f;
+    // Right above the bar: one card per item it costs, its icon and the count needed.
+    const auto& cost = selected_->cost;
+    const float count = static_cast<float>(cost.size());
+    float x = middle - (count * CardSize + std::max(count - 1.0f, 0.0f) * CardGap) / 2.0f;
+    const float cards_y = bar_.y - InfoMargin - CardSize;
+    for (const ::world::ItemStack& stack : cost) {
+        const ui::Rect card{x, cards_y, CardSize, CardSize};
+        canvas.fill_rect(card, ui::theme::Outline);
+        canvas.fill_rect({card.x + BorderWidth, card.y + BorderWidth, card.width - 2.0f * BorderWidth,
+                          card.height - 2.0f * BorderWidth},
+                         ui::theme::Panel);
+        const ui::Rect icon{card.x + CardIconInset, card.y + CardIconInset,
+                            card.width - 2.0f * CardIconInset, card.height - 2.0f * CardIconInset};
+        // The item's icon, or its colour while there is none.
+        if (!graphics::draw_loaded_sprite(canvas, {graphics::item_icon_name(stack.item.type),
+                                                   std::nullopt},
+                                          icon)) {
+            canvas.fill_rect(icon, item_color(stack.item.type));
+        }
+        const std::string amount = "x" + text::format(stack.count);
+        const ui::Size text = canvas.measure_text(amount, CardFontSize);
+        canvas.draw_text(amount,
+                         {card.x + card.width - text.width - 3.0f,
+                          card.y + card.height - text.height - 2.0f},
+                         CardFontSize, ui::theme::Text);
+        x += CardSize + CardGap;
+    }
+    // On top of the cards: the power the building needs once built.
+    const auto* consumer = selected_->blueprint.find<::world::PowerConsumer>();
+    if (consumer == nullptr) {
+        return;
+    }
+    const float top = cost.empty() ? bar_.y : cards_y;
+    const std::string power = text::format(consumer->demand_kw) + " kW";
+    const ui::Size text = canvas.measure_text(power, PowerFontSize);
+    const ui::Rect label{middle - text.width / 2.0f - LabelPadding,
+                         top - InfoMargin - text.height - 2.0f * LabelPadding,
+                         text.width + 2.0f * LabelPadding, text.height + 2.0f * LabelPadding};
+    canvas.fill_rect(label, ui::theme::Panel);
+    canvas.draw_text(power, {label.x + LabelPadding, label.y + LabelPadding}, PowerFontSize,
+                     PowerColor);
+}
+
 bool PlayerHud::is_disabled(const ::world::Construction& construction) const {
     return model_.build_status(construction) != ::world::BuildResult::Ok;
 }
@@ -195,6 +258,7 @@ void PlayerHud::draw(ui::Canvas& canvas, ui::Size screen) const {
     layout(canvas, screen);
     draw_preview(canvas);
     bar_root_->draw(canvas);
+    draw_selection_info(canvas);
     if (list_root_) {
         list_root_->draw(canvas);
     }

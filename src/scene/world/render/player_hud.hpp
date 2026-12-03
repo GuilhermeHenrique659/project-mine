@@ -25,7 +25,9 @@ namespace scene::world {
 // (outside the bar and the list) asks the model to build it on the tile under the pointer
 // and clears the selection (a refused click keeps it and turns the preview a stronger red
 // until the pointer leaves that tile); until then a translucent cube previews it on the tile under
-// the pointer, green where it can be built and red where it cannot. It reads the mouse itself in
+// the pointer, green where it can be built and red where it cannot. While
+// something is selected, a row of cards fixed above the bar shows its cost (icon and count
+// per item), with the power it needs (kW, when any) on top. It reads the mouse itself in
 // update() through the injected pointer, using the bounds of the last layout. The bar is a
 // widget tree (a row of IconButtons) built once; the open list is another one, rebuilt when
 // the open tab changes. The model must outlive the HUD.
@@ -74,6 +76,9 @@ private:
     bool is_disabled(const ::world::Construction& construction) const;
     // A translucent cube of the selection on the tile under the pointer (see preview()).
     void draw_preview(ui::Canvas& canvas) const;
+    // Fixed above the bar while something is selected: a card per cost item (icon and
+    // count), and the power it needs on top of them.
+    void draw_selection_info(ui::Canvas& canvas) const;
 
     // The drop-up of the open tab's constructions (its entries in items_).
     std::unique_ptr<ui::Box> build_list(std::size_t tab) const;
