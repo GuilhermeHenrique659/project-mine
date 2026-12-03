@@ -10,6 +10,7 @@ Reference material for project-mine. The rules every change must follow (build, 
 | [world-scene.md](world-scene.md) | `scene/world/`: `WorldModel`, `WorldView` and the renderers |
 | [world-logic.md](world-logic.md) | `scene/world/core/` (`world::`): hub page linking the topic pages below |
 | [world-factions-ai.md](world-factions-ai.md) | Factions and the AI bases |
+| [ai-war-plan.md](ai-war-plan.md) | Plan in progress: an AI that wages war (steps, acceptance bar) |
 | [world-systems.md](world-systems.md) | The systems and what each does on a tick |
 | [world-entities.md](world-entities.md) | Entity archetypes and their spawn functions |
 | [world-unit-orders.md](world-unit-orders.md) | Unit selection, move orders, paths, resupply (soldiers and vehicles) |

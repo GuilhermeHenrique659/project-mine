@@ -113,6 +113,7 @@ std::vector<WarSnapshot> WarTracker::snapshot(const core::Registry& registry) co
         }
         if (registry.has<world::Vehicle>(entity.id)) {
             ++by_faction[faction].vehicles;
+            by_faction[faction].vehicles_attacking += registry.has<world::AttackOrder>(entity.id) ? 1 : 0;
         }
         if (!registry.has<world::Soldier>(entity.id)) {
             continue;
@@ -138,6 +139,7 @@ std::vector<WarSnapshot> WarTracker::snapshot(const core::Registry& registry) co
     std::vector<WarSnapshot> result;
     for (auto& [faction, war] : by_faction) {
         war.faction = faction;
+        war.has_headquarters = world::find_headquarters(registry, faction) != 0;
         war.front_distance = war.attacking > 0 ? front_sum[faction] / static_cast<float>(war.attacking) : 0.0f;
         result.push_back(war);
     }
@@ -188,9 +190,9 @@ std::string format_result(const SimResult& result) {
     for (const WarSample& sample : result.war) {
         for (const WarSnapshot& w : sample.factions) {
             text += std::format("  war {:>3}m f{}: soldiers {} (armed {} dry {} unarmed {}) attacking {} at {:.0f} tiles "
-                                "resupplying {} vehicles {} lost soldiers {} buildings {}\n",
+                                "resupplying {} vehicles {} ({} attacking) hq {} lost soldiers {} buildings {}\n",
                                 sample.minute, static_cast<int>(w.faction), w.soldiers, w.armed, w.out_of_ammo,
-                                w.unarmed, w.attacking, w.front_distance, w.resupplying, w.vehicles,
+                                w.unarmed, w.attacking, w.front_distance, w.resupplying, w.vehicles, w.vehicles_attacking, w.has_headquarters ? "yes" : "no",
                                 w.soldiers_lost, w.buildings_lost);
         }
     }

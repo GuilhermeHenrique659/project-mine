@@ -31,7 +31,8 @@ std::vector<FactionSnapshot> snapshot_factions(const core::Registry& registry);
 // How one faction's war is going at a moment: its soldiers (armed = a weapon and ammo,
 // out_of_ammo = a weapon but no ammo, unarmed = no weapon), those under an attack order
 // and walking to resupply, how far the attackers stand from its headquarters on average
-// (tiles, 0 with no attacker), its vehicles, and what it has lost since the start.
+// (tiles, 0 with no attacker), its vehicles (and those under an attack order), whether its
+// headquarters still stands, and what it has lost since the start.
 struct WarSnapshot {
     world::FactionId faction = world::NoFaction;
     int soldiers = 0;
@@ -42,6 +43,8 @@ struct WarSnapshot {
     int resupplying = 0;
     float front_distance = 0.0f;
     int vehicles = 0;
+    int vehicles_attacking = 0;
+    bool has_headquarters = false;
     int soldiers_lost = 0;
     int buildings_lost = 0;
 };

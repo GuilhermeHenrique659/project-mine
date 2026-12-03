@@ -27,3 +27,13 @@ build/project-mine-sim.exe --seeds 1,42 --minutes 10
 - a header: `seed | minutes | ms per simulated second: worst, avg` (wall-clock time of one `update(1.0f)` call, the worst and the mean over the run);
 - one line per faction that owns something (player first): `workers`, `soldiers`, `buildings` (finished), `sites` (still under construction), `power produced/demand kW`, and the `weapons` and `ammo` held in the faction's inventories.
 - with `--war-every M` (minutes), a war timeline every M minutes and at the end, one line per faction (`sim::WarTracker`): its soldiers split into armed (weapon and ammo), dry (weapon, no ammo) and unarmed, how many hold an attack order and their mean distance from their headquarters in tiles (how far the front is), how many walk to resupply, its vehicles, and the soldiers and buildings it has lost since the start.
+
+## End-to-end suite (optional, slow)
+
+`build/project-mine-e2e.exe` (sources in `e2e/`, built with the game but **not registered with ctest**, so `ctest` and the normal suite stay fast) plays whole new games headless and checks the AI at war on their war timeline (`sim::WarTracker`). It plays seeds 1 and 42 for 90 simulated minutes, sampled every 5 minutes, once and in parallel, and every test reads that shared result. One run takes about 10 minutes of wall time. Run it by hand when you change the AI, the economy or combat:
+
+```
+build/project-mine-e2e.exe --gtest_brief=1 2>&1 | grep -vE '^\[(INFO|WARN|DEBUG)\]'
+```
+
+Each test is one big situation (an army fielded in time, armies past the old cap, vehicles in battle, supplied front, a headquarters destroyed); a failure names the seed, minute and faction. These are the acceptance bar of [ai-war-plan.md](ai-war-plan.md), so the ones its open steps cover are expected to fail until those steps land.
