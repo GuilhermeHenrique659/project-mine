@@ -25,9 +25,10 @@ TileCoord building_centre(const Building& building);
 // The soldiers of `faction` that carry a Weapon and Ammo and sit in no vehicle, by entity id.
 std::vector<core::EntityId> armed_soldiers(const core::Registry& registry, FactionId faction);
 
-// Who attacks out of the armed soldiers (by id): all but the AiHomeGuard lowest ids, or nobody
-// below AiAttackArmySize.
-std::vector<core::EntityId> attack_group(const std::vector<core::EntityId>& armed);
+// Who attacks out of the armed soldiers (by id): all but the `home_guard` lowest ids, or nobody
+// below `attack_army` (AiAttackArmySize and AiHomeGuard at the neutral personality).
+std::vector<core::EntityId> attack_group(const std::vector<core::EntityId>& armed, int attack_army,
+                                         int home_guard);
 
 // The finished building with a TerritoryClaim of another faction nearest `from`, 0 for none.
 core::EntityId nearest_target(const core::Registry& registry, FactionId faction, TileCoord from);

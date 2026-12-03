@@ -39,8 +39,8 @@ void note_blocker(AiWorld& world, AiMemory& memory, FactionId faction, TileType 
 } // namespace
 
 void expand(AiWorld& world, AiMemory& memory, const std::vector<AiBuildStep>& order,
-            const AiPersonality& personality, FactionId faction, float clock) {
-        if (world.has_construction_site(faction)) {
+            const AiPersonality& personality, float power_margin, FactionId faction, float clock) {
+    if (world.has_construction_site(faction)) {
         return;
     }
     for (std::size_t index = 0; index < order.size(); ++index) {
@@ -63,7 +63,7 @@ void expand(AiWorld& world, AiMemory& memory, const std::vector<AiBuildStep>& or
         // Power and hands first: a building the faction could not feed or staff waits behind a
         // coal generator or a house.
         AiBuildStep chosen = step;
-        if (world.power_short(faction, step.type, AiPowerMargin)) {
+        if (world.power_short(faction, step.type, power_margin)) {
             // A generator waiting for its fuel will cover it soon; another would starve too.
             if (world.generator_starving(faction)) {
                 return;

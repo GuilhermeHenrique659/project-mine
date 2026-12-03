@@ -28,6 +28,9 @@ public:
     core::EntityId target = 0;
     std::map<core::EntityId, core::EntityId> orders;
     mutable int site_queries = 0;
+    world::AiPersonality personality_value{};
+    // The share of power left free; power_short() is true for a margin above it.
+    float power_free = 1.0f;
 
     template <typename Command>
     std::vector<Command> sent_of() const {
@@ -50,7 +53,9 @@ public:
     bool has_producer(world::FactionId) const override { return producer; }
     bool is_buildable(world::BuildingType) const override { return true; }
     core::EntityId payer_for(world::FactionId, world::BuildingType) const override { return payer; }
-    bool power_short(world::FactionId, world::BuildingType, float) const override { return false; }
+    bool power_short(world::FactionId, world::BuildingType, float margin) const override {
+        return margin > power_free;
+    }
     bool generator_starving(world::FactionId) const override { return false; }
     bool workers_short(world::FactionId, world::BuildingType) const override { return false; }
     int stock_of(world::FactionId, world::Item) const override { return 0; }
@@ -69,7 +74,7 @@ public:
         ++site_queries;
         return sites;
     }
-    world::AiPersonality personality(world::FactionId) const override { return {}; }
+    world::AiPersonality personality(world::FactionId) const override { return personality_value; }
     bool can_walk_from_home(world::FactionId, world::TileCoord) const override { return true; }
     core::EntityId ore_blocker(world::FactionId, world::TileType) const override { return 0; }
     world::AiSoldierCount soldier_count(world::FactionId) const override { return soldiers; }

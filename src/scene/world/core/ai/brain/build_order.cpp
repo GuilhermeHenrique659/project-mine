@@ -1,5 +1,7 @@
 #include "scene/world/core/ai/brain/build_order.hpp"
 
+#include <algorithm>
+
 namespace world {
 
 const std::vector<AiBuildStep>& ai_build_order() {
@@ -18,8 +20,28 @@ const std::vector<AiBuildStep>& ai_build_order() {
         {BuildingType::Mine, TileType::Coal},      {BuildingType::Mine, TileType::IronOre},
         {BuildingType::WeaponFactory, std::nullopt}, {BuildingType::AmmoFactory, std::nullopt},
         {BuildingType::Barracks, std::nullopt},
+        // A second barracks lets the army grow (recruit() keeps a share per barracks).
+        {BuildingType::Barracks, std::nullopt},
     };
     return order;
+}
+
+std::vector<AiBuildStep> personal_build_order(const std::vector<AiBuildStep>& order,
+                                              const AiPriorities& priorities) {
+    std::vector<AiBuildStep> personal = order;
+    if (!priorities.early_barracks) {
+        return personal;
+    }
+    const auto is_type = [](BuildingType type) {
+        return [type](const AiBuildStep& step) { return step.type == type; };
+    };
+    const auto barracks = std::find_if(personal.begin(), personal.end(), is_type(BuildingType::Barracks));
+    const auto factory = std::find_if(personal.begin(), personal.end(), is_type(BuildingType::WeaponFactory));
+    if (barracks == personal.end() || factory == personal.end() || barracks < factory) {
+        return personal;
+    }
+    std::rotate(factory, barracks, barracks + 1);
+    return personal;
 }
 
 } // namespace world
