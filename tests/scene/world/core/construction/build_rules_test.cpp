@@ -6,7 +6,9 @@
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/construction/build_rules.hpp"
+#include "scene/world/core/components/territory_claim.hpp"
 #include "scene/world/core/faction.hpp"
+#include "scene/world/core/occupancy.hpp"
 
 namespace {
 
@@ -329,4 +331,41 @@ TEST(BuildRules, AMineCannotStandOnCrudeOil) {
 
     // Then
     EXPECT_EQ(result, world::BuildResult::NeedsOre);
+}
+
+TEST(BuildRules, AnotherFactionsTerritoryRefusesTheTile) {
+    // Given: the rival claims the area around (1, 1); the player has a headquarters
+    core::Registry registry;
+    const world::Terrain terrain(7);
+    world::track_buildings(registry);
+    place(registry, world::BuildingType::Headquarters, {-40, -40}, world::PlayerFaction);
+    const core::EntityId rival = registry.create("building");
+    registry.add(rival, world::Building{world::BuildingType::Storage, {-3, -3}, {3, 3}});
+    registry.add(rival, world::TerritoryClaim{6});
+    world::set_owner(registry, rival, Rival);
+
+    // When
+    const auto result = world::can_place(registry, mine(), Grass, terrain, world::PlayerFaction);
+
+    // Then
+    EXPECT_EQ(result, world::BuildResult::EnemyTerritory);
+}
+
+TEST(BuildRules, OwnTerritoryAndFreeGroundAreFine) {
+    // Given: the player claims the area around (1, 1)
+    core::Registry registry;
+    const world::Terrain terrain(7);
+    world::track_buildings(registry);
+    const core::EntityId own = registry.create("building");
+    registry.add(own, world::Building{world::BuildingType::Headquarters, {-3, -3}, {3, 3}});
+    registry.add(own, world::TerritoryClaim{6});
+    world::set_owner(registry, own, world::PlayerFaction);
+
+    // When
+    const auto inside = world::can_place(registry, mine(), Grass, terrain, world::PlayerFaction);
+    const auto outside = world::can_place(registry, mine(), {-30, -30}, terrain, world::PlayerFaction);
+
+    // Then
+    EXPECT_EQ(inside, world::BuildResult::Ok);
+    EXPECT_NE(outside, world::BuildResult::EnemyTerritory);
 }

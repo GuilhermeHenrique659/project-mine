@@ -106,7 +106,7 @@ const std::vector<ConstructionGroup>& construction_catalog() {
         {ConstructionCategory::Special, "Special", "icon_tab_special",
          {
              ConstructionBuilder{"Headquarters", "icon_headquarters"}
-                 .type(BuildingType::Headquarters).size(14, 14)
+                 .type(BuildingType::Headquarters).size(14, 14).claims(50)
                  .unique()
                  .health(1500)
                  .solar(1000.0f)
@@ -124,7 +124,7 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .power(20.0f)
                  .build(),
              ConstructionBuilder{"Pipe", "icon_pipe"}
-                 .type(BuildingType::Pipe).size(1, 1)
+                 .type(BuildingType::Pipe).size(1, 1).claims(0)
                  .cost(items::Steel, 10).effort(100.0f).needs_headquarters()
                  .build(),
              ConstructionBuilder{"House", "icon_house"}
@@ -143,13 +143,13 @@ const std::vector<ConstructionGroup>& construction_catalog() {
         {ConstructionCategory::Mine, "Mines", "icon_tab_mines",
          {
              ConstructionBuilder{"Mine", "icon_mine"}
-                 .type(BuildingType::Mine).size(6, 6).health(600)
+                 .type(BuildingType::Mine).size(6, 6).claims(5).health(600)
                  .cost(items::IronOre, 100).effort(300.0f).needs_headquarters().needs_ore()
                  .mines_ore().crafts_per_second(4.0f)
                  .storage(10).workers(10).power(100.0f)
                  .build(),
              ConstructionBuilder{"Oil Pump", "icon_oil_pump"}
-                 .type(BuildingType::OilPump).size(4, 4).health(600)
+                 .type(BuildingType::OilPump).size(4, 4).claims(5).health(600)
                  .cost(items::Steel, 100).cost(items::IronOre, 100).effort(300.0f)
                  .needs_headquarters().needs_ore(ItemCategory::Liquid)
                  .mines_ore().crafts_per_second(10.0f)
@@ -159,21 +159,21 @@ const std::vector<ConstructionGroup>& construction_catalog() {
         {ConstructionCategory::Factory, "Factories", "icon_tab_factories",
          {
              ConstructionBuilder{"Steelworks", "icon_steelworks"}
-                 .type(BuildingType::Steelworks).size(12, 12).health(1350)
+                 .type(BuildingType::Steelworks).size(12, 12).claims(10).health(1350)
                  .cost(items::IronOre, 300).effort(1200.0f).needs_headquarters()
                  .consumes(items::IronOre, 2).consumes(items::Coal, 2)
                  .produces(items::Steel).crafts_per_second(2.0f)
                  .storage(10).workers(50).power(200.0f)
                  .build(),
              ConstructionBuilder{"Electronic Factory", "icon_electronic_factory"}
-                 .type(BuildingType::ElectronicFactory).size(10, 10).health(1350)
+                 .type(BuildingType::ElectronicFactory).size(10, 10).claims(10).health(1350)
                  .cost(items::Steel, 200).effort(1200.0f).needs_headquarters()
                  .consumes(items::CopperOre, 2).consumes(items::IronOre, 2)
                  .produces(items::Electronics).crafts_per_second(2.0f)
                  .storage(10).workers(50).power(200.0f)
                  .build(),
              ConstructionBuilder{"Tool Factory", "icon_tool_factory"}
-                 .type(BuildingType::ToolFactory).size(10, 10).health(1350)
+                 .type(BuildingType::ToolFactory).size(10, 10).claims(10).health(1350)
                  .cost(items::Steel, 200).cost(items::Electronics, 100).effort(1200.0f)
                  .needs_headquarters()
                  .consumes(items::Electronics, 1).consumes(items::Steel, 1)
@@ -181,7 +181,7 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .storage(10).workers(50).power(300.0f)
                  .build(),
              ConstructionBuilder{"Ammo Factory", "icon_ammo_factory"}
-                 .type(BuildingType::AmmoFactory).size(10, 10).health(1350)
+                 .type(BuildingType::AmmoFactory).size(10, 10).claims(10).health(1350)
                  .cost(items::Steel, 200).cost(items::Tool, 100).effort(1200.0f)
                  .needs_headquarters()
                  .consumes(items::Coal, 1).consumes(items::IronOre, 1)
@@ -190,7 +190,7 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .storage(10).workers(50).power(300.0f)
                  .build(),
              ConstructionBuilder{"Weapon Factory", "icon_weapon_factory"}
-                 .type(BuildingType::WeaponFactory).size(10, 10).health(1350)
+                 .type(BuildingType::WeaponFactory).size(10, 10).claims(10).health(1350)
                  .cost(items::Steel, 200).cost(items::Tool, 100).effort(1200.0f)
                  .needs_headquarters()
                  .consumes(items::Steel, 1).consumes(items::Tool, 1)
@@ -198,7 +198,7 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .storage(10).workers(50).power(300.0f)
                  .build(),
              ConstructionBuilder{"Engine Factory", "icon_engine_factory"}
-                 .type(BuildingType::EngineFactory).size(10, 10).health(1350)
+                 .type(BuildingType::EngineFactory).size(10, 10).claims(10).health(1350)
                  .cost(items::Steel, 200).cost(items::Tool, 100).cost(items::Electronics, 50)
                  .effort(1200.0f).needs_headquarters()
                  .consumes(items::Steel, 1).consumes(items::Tool, 1)
@@ -206,7 +206,7 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .storage(10).workers(50).power(300.0f)
                  .build(),
              ConstructionBuilder{"Refinery", "icon_refinery"}
-                 .type(BuildingType::Refinery).size(12, 12).health(1350)
+                 .type(BuildingType::Refinery).size(12, 12).claims(10).health(1350)
                  .cost(items::Steel, 300).cost(items::Tool, 100).effort(1600.0f)
                  .needs_headquarters()
                  .consumes(items::Oil, 10)
@@ -227,13 +227,13 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .power(200.0f)
                  .build(),
              ConstructionBuilder{"Storage Outpost", "icon_storage_outpost"}
-                 .type(BuildingType::StorageOutpost).size(5, 5).health(600)
+                 .type(BuildingType::StorageOutpost).size(5, 5).claims(10).health(600)
                  .cost(items::IronOre, 100).effort(200.0f).needs_headquarters()
                  .supplies(20)
                  .stores(items::Fuel, 50)
                  .build(),
              ConstructionBuilder{"Vehicle Factory", "icon_vehicle_factory"}
-                 .type(BuildingType::VehicleFactory).size(12, 12).health(1350)
+                 .type(BuildingType::VehicleFactory).size(12, 12).claims(10).health(1350)
                  .cost(items::Steel, 300).cost(items::Tool, 100).cost(items::Electronics, 100)
                  .effort(1200.0f).needs_headquarters()
                  .consumes(items::Engine, 12).consumes(items::Weapon, 5)
@@ -259,7 +259,7 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .storage(0).workers(50).power(400.0f)
                  .build(),
              ConstructionBuilder{"Training Target", "icon_training_target"}
-                 .type(BuildingType::TrainingTarget).size(1, 1)
+                 .type(BuildingType::TrainingTarget).size(1, 1).claims(0)
                  .needs_headquarters()
                  .training_target()
                  .build(),

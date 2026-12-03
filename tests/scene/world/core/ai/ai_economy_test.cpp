@@ -7,6 +7,8 @@
 #include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
+#include "scene/world/core/components/territory_claim.hpp"
+#include "scene/world/core/territory.hpp"
 #include "scene/world/core/construction/build_rules.hpp"
 #include "scene/world/core/construction/construction.hpp"
 #include "scene/world/core/faction.hpp"
@@ -93,6 +95,24 @@ TEST(NearestSite, NothingWithinTheRadiusGivesNoSite) {
 
     // Then
     EXPECT_FALSE(site.has_value());
+}
+
+TEST(NearestSite, NeverLiesInAnotherFactionsTerritory) {
+    // Given: the player claims a wide area right where the rival would build first
+    Base base;
+    const core::EntityId player = base.registry.create("Headquarters");
+    base.registry.add(player, world::Building{world::BuildingType::Headquarters, {40, 40}, {5, 5}});
+    base.registry.add(player, world::TerritoryClaim{10});
+    world::set_owner(base.registry, player, world::PlayerFaction);
+    const world::Construction& storage = *world::find_construction(world::BuildingType::Storage);
+
+    // When
+    const auto site = world::nearest_site(base.registry, base.terrain, storage, Rival, {42, 42}, 40);
+
+    // Then
+    ASSERT_TRUE(site.has_value());
+    EXPECT_EQ(world::claimant_at(base.registry, *site), world::NoFaction);
+    EXPECT_EQ(world::claimant_at(base.registry, {site->x + 4, site->y + 4}), world::NoFaction);
 }
 
 TEST(AiPayer, TheCommanderPaysWhenItHoldsTheWholeCost) {

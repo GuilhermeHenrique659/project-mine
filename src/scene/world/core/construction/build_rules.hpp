@@ -17,7 +17,8 @@ BuildResult check_unlocked(const core::Registry& registry, const Construction& c
                            FactionId faction);
 
 // Every rule but the cost, for `faction` placing `construction` on `tile`, in order:
-// check_unlocked(), TileBlocked, the check_site() of each of its rules. Where it could stand
+// check_unlocked(), TileBlocked, EnemyTerritory (a tile claimed by another faction, see
+// territory.hpp), the check_site() of each of its rules. Where it could stand
 // once paid for (the AI looks for sites with it).
 BuildResult can_place(const core::Registry& registry, const Construction& construction,
                       TileCoord tile, const Terrain& terrain, FactionId faction);

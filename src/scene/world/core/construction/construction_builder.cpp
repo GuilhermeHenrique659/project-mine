@@ -4,6 +4,7 @@
 
 #include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/military.hpp"
+#include "scene/world/core/components/territory_claim.hpp"
 
 #include "scene/world/core/components/liquid_inventory.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
@@ -44,6 +45,11 @@ ConstructionBuilder& ConstructionBuilder::needs_headquarters() {
 
 ConstructionBuilder& ConstructionBuilder::needs_ore(ItemCategory category) {
     construction_.rules.push_back(std::make_shared<NeedsOreRule>(category));
+    return *this;
+}
+
+ConstructionBuilder& ConstructionBuilder::claims(int radius) {
+    claim_radius_ = radius;
     return *this;
 }
 
@@ -226,6 +232,10 @@ Construction ConstructionBuilder::build() const {
     const int hit_points = health_.value_or(DefaultBuildingHealthPerTile * construction.size.width *
                                             construction.size.height);
     blueprint.with(Health{hit_points, hit_points});
+    const int claim_radius = claim_radius_.value_or(DefaultClaimRadius);
+    if (claim_radius > 0) {
+        blueprint.with(TerritoryClaim{claim_radius});
+    }
     if (training_target_) {
         blueprint.with(TrainingTarget{});
     }

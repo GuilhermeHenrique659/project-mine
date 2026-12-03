@@ -5,6 +5,7 @@
 #include <limits>
 
 #include "scene/world/core/components/position.hpp"
+#include "scene/world/core/territory.hpp"
 
 namespace world {
 
@@ -74,6 +75,7 @@ void track_buildings(core::Registry& registry) {
         return;
     }
     tracked.installed = true;
+    track_territory(registry);
     Occupancy& occupancy = registry.context<Occupancy>();
     registry.each<Building>(
         [&occupancy](core::EntityId id, Building& building) { occupancy.insert(id, building); });

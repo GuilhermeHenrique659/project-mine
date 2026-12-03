@@ -4,6 +4,7 @@
 #include "scene/world/core/entities/building.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
+#include "scene/world/core/territory.hpp"
 
 namespace world {
 
@@ -14,6 +15,18 @@ bool footprint_blocked(const core::Registry& registry, const Construction& const
                        TileCoord origin, const Terrain& terrain) {
     for (const TileCoord tile : footprint_tiles(Building{{}, origin, construction.size})) {
         if (terrain.tile_at(tile) == TileType::Water || building_at(registry, tile) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether any tile the construction would cover on `origin` is claimed by another faction.
+bool in_enemy_territory(const core::Registry& registry, const Construction& construction,
+                        TileCoord origin, FactionId faction) {
+    for (const TileCoord tile : footprint_tiles(Building{{}, origin, construction.size})) {
+        const FactionId claimant = claimant_at(registry, tile);
+        if (claimant != NoFaction && claimant != faction) {
             return true;
         }
     }
@@ -53,6 +66,9 @@ BuildResult can_place(const core::Registry& registry, const Construction& constr
     }
     if (footprint_blocked(registry, construction, tile, terrain)) {
         return BuildResult::TileBlocked;
+    }
+    if (in_enemy_territory(registry, construction, tile, faction)) {
+        return BuildResult::EnemyTerritory;
     }
     for (const auto& rule : construction.rules) {
         const BuildResult result = rule->check_site(terrain, tile);

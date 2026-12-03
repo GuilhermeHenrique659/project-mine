@@ -36,8 +36,8 @@ private:
     std::unordered_map<std::uint64_t, std::vector<core::EntityId>> tiles_;
 };
 
-// Indexes the registry's buildings (those it has now and every later change). Calling it
-// again does nothing.
+// Indexes the registry's buildings (those it has now and every later change), and starts
+// caching the territory they claim (see track_territory()). Calling it again does nothing.
 void track_buildings(core::Registry& registry);
 
 // The building covering `tile`, 0 when none. O(1) on a tracked registry; an untracked one
