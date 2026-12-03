@@ -115,6 +115,11 @@ const std::vector<AiBuildStep>& ai_build_order();
 // - recruits a soldier at each of its finished barracks that holds more weapons than it has
 //   unarmed soldiers (a recruit fetches its weapon there, see ResupplySystem), while it has
 //   fewer than AiArmySize soldiers (SoldierRecruitRequested).
+// - attacks (attack()): with AiAttackArmySize armed soldiers (Weapon and Ammo, ai_military.hpp)
+//   it sends all but the AiHomeGuard of them (UnitsAttackRequested; the ShootSystem walks an
+//   ordered attacker up to its target) against the nearest finished enemy building holding
+//   territory (the building that refused its mine's ore first), again after each target falls;
+//   without a target or army, soldiers far from home walk back (UnitsMoveRequested).
 // Everything passed must outlive it.
 class AiSystem : public System {
 public:
@@ -143,6 +148,11 @@ private:
     // Haulers for its routes: their minimum, or (extra) as many as their length asks for.
     void haul(FactionId faction, bool extra, Workforce& workforce);
     void build(FactionId faction, core::EntityId headquarters);
+    // Remembers the enemy building whose territory holds the centre of the nearest node of the step's ore, if one does.
+    void note_blocker(FactionId faction, core::EntityId headquarters, const AiBuildStep& step);
+    // Sends the attack group (armed soldiers but the home guard) against the target the army
+    // may take, or walks soldiers far from home back to the headquarters.
+    void attack(FactionId faction, core::EntityId headquarters);
     // The best-scoring (site_score) of the candidate sites for `step` that its workers can
     // walk to; the ones they cannot are remembered as cut off.
     std::optional<TileCoord> best_site(FactionId faction, core::EntityId headquarters,
@@ -161,6 +171,9 @@ private:
     std::map<std::pair<FactionId, std::size_t>, float> retry_at_;
     // Sites each faction found its workers cannot walk to (not saved: found again after a load).
     std::map<FactionId, std::vector<TileCoord>> cut_off_;
+    // The enemy building whose territory last refused a faction the ore it wanted for a mine:
+    // the attack goes for it first. Not saved: a load simply picks the nearest target again.
+    std::map<FactionId, core::EntityId> blocker_;
 };
 
 } // namespace world
