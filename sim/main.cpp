@@ -27,7 +27,7 @@ std::vector<std::uint64_t> parse_seeds(std::string_view list) {
 }
 
 int usage() {
-    std::cerr << "usage: project-mine-sim [--seeds 1,42,2024] [--minutes N]\n";
+    std::cerr << "usage: project-mine-sim [--seeds 1,42,2024] [--minutes N] [--war-every M]\n";
     return 1;
 }
 
@@ -37,6 +37,7 @@ int main(int argc, char** argv) {
     logging::set_sink([](logging::Level, const std::string&) {}); // the game logs go nowhere: only the summary is printed
     std::vector<std::uint64_t> seeds{1, 42, 2024};
     int minutes = 10;
+    int war_every = 0;
     for (int i = 1; i < argc; i += 2) {
         if (i + 1 >= argc) {
             return usage();
@@ -50,14 +51,15 @@ int main(int argc, char** argv) {
             }
             continue;
         }
-        const auto parsed = name == "--minutes" ? text::parse<int>(value) : std::nullopt;
+        const bool known = name == "--minutes" || name == "--war-every";
+        const auto parsed = known ? text::parse<int>(value) : std::nullopt;
         if (!parsed || *parsed < 1) {
             return usage();
         }
-        minutes = *parsed;
+        (name == "--minutes" ? minutes : war_every) = *parsed;
     }
     for (const std::uint64_t seed : seeds) {
-        std::cout << sim::format_result(sim::run_simulation(seed, minutes)) << std::flush;
+        std::cout << sim::format_result(sim::run_simulation(seed, minutes, war_every)) << std::flush;
     }
     return 0;
 }
