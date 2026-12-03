@@ -8,10 +8,13 @@
 #include "core/registry.hpp"
 #include "event/event_bus.hpp"
 #include "scene/world/core/ai/ai_economy.hpp"
+#include "scene/world/core/ai/ai_military.hpp"
 #include "scene/world/core/ai/ai_system.hpp"
 #include "scene/world/core/ai/site_choice.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/hauler.hpp"
+#include "scene/world/core/components/combat.hpp"
+#include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/power.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/worker.hpp"
@@ -23,6 +26,7 @@
 #include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/entities/worker.hpp"
 #include "scene/world/core/events/building_events.hpp"
+#include "scene/world/core/events/combat_events.hpp"
 #include "scene/world/core/events/military_events.hpp"
 #include "scene/world/core/events/worker_events.hpp"
 #include "scene/world/core/faction.hpp"
@@ -725,4 +729,159 @@ TEST(AiSystem, TheAiRecruitsNoMoreThanItsArmySize) {
 
     // Then
     EXPECT_TRUE(base.recruits.empty());
+}
+
+namespace {
+
+constexpr world::FactionId Enemy{1};
+
+// An AI base with `soldiers` armed soldiers of its own around the headquarters, its attack and
+// move orders recorded. Soldier ids ascend, so the first ones are the home guard.
+struct AttackBase : AiBase {
+    explicit AttackBase(int soldiers) : AiBase({}) {
+        for (int i = 0; i < soldiers; ++i) {
+            const core::EntityId soldier = world::spawn_soldier(registry, "Soldier", {9.5f, 0.5f});
+            world::set_owner(registry, soldier, Rival);
+            registry.get<world::SolidInventory>(soldier)->add(world::items::Weapon, 1);
+            registry.get<world::SolidInventory>(soldier)->add(world::items::Ammo, 10);
+            army.push_back(soldier);
+        }
+    }
+
+    std::vector<core::EntityId> army;
+    std::vector<world::UnitsAttackRequested> attacks;
+    std::vector<world::UnitsMoveRequested> moves;
+    event::ScopedSubscription on_attack = event::subscribe_scoped<world::UnitsAttackRequested>(
+        bus, [this](const world::UnitsAttackRequested& request) { attacks.push_back(request); });
+    event::ScopedSubscription on_move = event::subscribe_scoped<world::UnitsMoveRequested>(
+        bus, [this](const world::UnitsMoveRequested& request) { moves.push_back(request); });
+};
+
+} // namespace
+
+TEST(AiSystem, BelowTheAttackArmySizeTheAiSendsNobody) {
+    // Given: one armed soldier short, and an enemy mine
+    AttackBase base(world::AiAttackArmySize - 1);
+    base.place(world::BuildingType::Mine, {60, 0}, true, Enemy);
+
+    // When
+    base.think();
+
+    // Then
+    EXPECT_TRUE(base.attacks.empty());
+}
+
+TEST(AiSystem, ASoldierWithoutAmmoDoesNotCountTowardsTheAttackArmy) {
+    // Given: the attack army size, one of them out of ammo
+    AttackBase base(world::AiAttackArmySize);
+    base.registry.get<world::SolidInventory>(base.army.back())->remove(world::items::Ammo, 10);
+    base.place(world::BuildingType::Mine, {60, 0}, true, Enemy);
+
+    // When
+    base.think();
+
+    // Then
+    EXPECT_TRUE(base.attacks.empty());
+}
+
+TEST(AiSystem, AReadyArmySendsAllButTheHomeGuardAgainstTheNearestEnemyBuilding) {
+    // Given: a ready army, a nearer and a farther enemy mine
+    AttackBase base(world::AiAttackArmySize);
+    const core::EntityId near = base.place(world::BuildingType::Mine, {60, 0}, true, Enemy);
+    base.place(world::BuildingType::Mine, {100, 0}, true, world::FactionId{3});
+
+    // When
+    base.think();
+
+    // Then: everyone but the first AiHomeGuard soldiers attacks the near one
+    ASSERT_EQ(base.attacks.size(), 1u);
+    EXPECT_EQ(base.attacks[0].target, near);
+    EXPECT_EQ(base.attacks[0].units,
+              std::vector<core::EntityId>(base.army.begin() + world::AiHomeGuard, base.army.end()));
+}
+
+TEST(AiSystem, TheAiDoesNotOrderTheSameAttackAgainWhileItsGroupAlreadyHasIt) {
+    // Given: an attack already ordered (the orders are what the ShootSystem would give)
+    AttackBase base(world::AiAttackArmySize);
+    const core::EntityId target = base.place(world::BuildingType::Mine, {60, 0}, true, Enemy);
+    base.think();
+    for (const core::EntityId soldier : base.attacks.at(0).units) {
+        base.registry.add(soldier, world::AttackOrder{target, std::nullopt});
+    }
+    base.attacks.clear();
+
+    // When
+    base.think();
+
+    // Then
+    EXPECT_TRUE(base.attacks.empty());
+}
+
+TEST(AiSystem, TheAiIgnoresUnfinishedAndOwnBuildingsAsTargets) {
+    // Given: a ready army, an enemy site under construction and a finished building of its own
+    AttackBase base(world::AiAttackArmySize);
+    base.place(world::BuildingType::Mine, {60, 0}, false, Enemy);
+    base.place(world::BuildingType::Mine, {80, 0}, true, Rival);
+
+    // When
+    base.think();
+
+    // Then
+    EXPECT_TRUE(base.attacks.empty());
+}
+
+TEST(AiSystem, WhenTheTargetIsDestroyedTheGroupGoesForTheNextOne) {
+    // Given: an attack on the nearer of two enemy mines
+    AttackBase base(world::AiAttackArmySize);
+    const core::EntityId near = base.place(world::BuildingType::Mine, {60, 0}, true, Enemy);
+    const core::EntityId far = base.place(world::BuildingType::Mine, {100, 0}, true, Enemy);
+    base.think();
+    base.registry.destroy(near);
+    base.attacks.clear();
+
+    // When
+    base.think();
+
+    // Then
+    ASSERT_EQ(base.attacks.size(), 1u);
+    EXPECT_EQ(base.attacks[0].target, far);
+}
+
+TEST(AiSystem, WhenNoTargetIsLeftSoldiersFarFromHomeWalkBackToTheHeadquarters) {
+    // Given: a ready army, one of its soldiers far away and the others at home, no enemy building
+    AttackBase base(world::AiAttackArmySize);
+    const core::EntityId away = base.army.back();
+    base.registry.get<world::Position>(away)->point = {60.5f, 0.5f};
+
+    // When
+    base.think();
+
+    // Then
+    EXPECT_TRUE(base.attacks.empty());
+    ASSERT_EQ(base.moves.size(), 1u);
+    EXPECT_EQ(base.moves[0].units, std::vector<core::EntityId>{away});
+    EXPECT_LT(std::hypot(static_cast<float>(base.moves[0].goal.x), static_cast<float>(base.moves[0].goal.y)),
+              static_cast<float>(world::AiRallyRadius));
+}
+
+TEST(AiSystem, TheAiPrefersTheBuildingThatBlockedItsExpansion) {
+    // Given: an enemy HQ founded before the AI's own claims the iron node the AI wants, and
+    // a nearer enemy mine; the AI has a ready army and wants an iron mine
+    AttackBase base(world::AiAttackArmySize);
+    base.order = {{world::BuildingType::Mine, world::TileType::IronOre}};
+    // Rebuild the AI with that order (the system keeps its own copy)
+    world::AiSystem ai(base.registry, base.bus, base.terrain, base.network, base.order);
+    const world::TileCoord iron = base.nearest_iron();
+    const core::EntityId blocker = base.place(world::BuildingType::Headquarters, {iron.x - 7, iron.y - 7}, true, Enemy);
+    const core::EntityId nearer = base.place(world::BuildingType::Mine, {10, 10}, true, Enemy);
+    base.registry.destroy(base.hq);
+    base.hq = base.place(world::BuildingType::Headquarters, HqTile, true);
+
+    // When
+    ai.update(world::AiThinkInterval);
+
+    // Then
+    ASSERT_EQ(base.attacks.size(), 1u);
+    EXPECT_EQ(base.attacks[0].target, blocker);
+    EXPECT_NE(base.attacks[0].target, nearer);
 }

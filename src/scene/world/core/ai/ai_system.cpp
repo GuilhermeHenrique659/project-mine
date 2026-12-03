@@ -6,6 +6,7 @@
 #include <set>
 
 #include "scene/world/core/ai/ai_economy.hpp"
+#include "scene/world/core/ai/ai_military.hpp"
 #include "scene/world/core/ai/site_choice.hpp"
 #include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/components/building.hpp"
@@ -17,7 +18,11 @@
 #include "scene/world/core/components/power.hpp"
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/construction/construction.hpp"
+#include "scene/world/core/components/combat.hpp"
+#include "scene/world/core/components/path_follower.hpp"
+#include "scene/world/core/components/position.hpp"
 #include "scene/world/core/events/building_events.hpp"
+#include "scene/world/core/events/combat_events.hpp"
 #include "scene/world/core/events/worker_events.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/logistics_report.hpp"
@@ -186,7 +191,7 @@ int stock_of(const core::Registry& registry, FactionId faction, Item item) {
 
 // The centre tile of a building's footprint.
 TileCoord centre_tile(const Building& building) {
-    return {building.tile.x + building.size.width / 2, building.tile.y + building.size.height / 2};
+    return building_centre(building);
 }
 
 } // namespace
@@ -246,6 +251,7 @@ void AiSystem::think(FactionId faction) {
     rebalance(faction, workforce);
     build(faction, headquarters);
     recruit(faction);
+    attack(faction, headquarters);
 }
 
 void AiSystem::staff(FactionId faction, Workforce& workforce) {
@@ -443,6 +449,60 @@ std::optional<TileCoord> AiSystem::best_site(FactionId faction, core::EntityId h
     return std::nullopt;
 }
 
+void AiSystem::note_blocker(FactionId faction, core::EntityId headquarters, const AiBuildStep& step) {
+    // The wanted site of a mine is the nearest node of its ore: when another faction's
+    // territory holds the node's centre, that faction's building is what blocks it.
+    const TileCoord home = centre_tile(*registry_.get<Building>(headquarters));
+    for (const OreNode& node : terrain_.nodes_near(home, static_cast<float>(AiClaimRadius))) {
+        if (node.type != *step.ore) {
+            continue;
+        }
+        const TileCoord centre{static_cast<int>(std::round(node.x)), static_cast<int>(std::round(node.y))};
+        if (const core::EntityId blocker = blocking_building(registry_, faction, centre)) {
+            blocker_[faction] = blocker;
+        }
+        return;
+    }
+}
+
+void AiSystem::attack(FactionId faction, core::EntityId headquarters) {
+    const TileCoord home = centre_tile(*registry_.get<Building>(headquarters));
+    const std::vector<core::EntityId> armed = armed_soldiers(registry_, faction);
+    const std::vector<core::EntityId> group = attack_group(armed);
+    const core::EntityId target =
+        group.empty() ? 0 : choose_target(registry_, faction, home, blocker_[faction]);
+    if (target != 0) {
+        // Only those not already on it: an order given again would restart their walk.
+        std::vector<core::EntityId> sent;
+        for (const core::EntityId soldier : group) {
+            const auto* order = registry_.get<AttackOrder>(soldier);
+            if (order == nullptr || order->target != target) {
+                sent.push_back(soldier);
+            }
+        }
+        if (!sent.empty()) {
+            bus_.publish(UnitsAttackRequested{sent, target});
+        }
+        return;
+    }
+    // No target or no army: whoever stands far from home, idle, walks back to it.
+    std::vector<core::EntityId> returning;
+    for (const core::EntityId soldier : armed) {
+        const auto* position = registry_.get<Position>(soldier);
+        if (position == nullptr || registry_.has<PathFollower>(soldier) || registry_.has<ResupplyOrder>(soldier)) {
+            continue;
+        }
+        const TileCoord at = tile_containing(position->point);
+        const float away = std::hypot(static_cast<float>(at.x - home.x), static_cast<float>(at.y - home.y));
+        if (away > static_cast<float>(AiRallyRadius)) {
+            returning.push_back(soldier);
+        }
+    }
+    if (!returning.empty()) {
+        bus_.publish(UnitsMoveRequested{returning, home});
+    }
+}
+
 void AiSystem::build(FactionId faction, core::EntityId headquarters) {
     if (has_site(registry_, faction)) {
         return;
@@ -490,6 +550,9 @@ void AiSystem::build(FactionId faction, core::EntityId headquarters) {
             return;
         }
         const auto site = best_site(faction, headquarters, chosen);
+        if (chosen.ore) {
+            note_blocker(faction, headquarters, chosen);
+        }
         if (!site) {
             // Nowhere to put it (no such ore nearby): this one later. The next step meanwhile,
             // once something earns: before that, skipping ahead would spend the first mine's ore.
