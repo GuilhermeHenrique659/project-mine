@@ -32,6 +32,7 @@ private:
     void heal(const DevHealRequested& request);
     void set_god_mode(const DevGodModeRequested& request);
     void finish_construction(const DevFinishConstructionRequested& request);
+    void set_ai_personality(const DevAiPersonalityRequested& request);
 
     core::Registry& registry_;
     event::EventBus& bus_;
@@ -42,6 +43,7 @@ private:
     event::ScopedSubscription heal_subscription_;
     event::ScopedSubscription god_mode_subscription_;
     event::ScopedSubscription construction_subscription_;
+    event::ScopedSubscription personality_subscription_;
 };
 
 } // namespace world

@@ -1,3 +1,4 @@
+#include <optional>
 #include <gtest/gtest.h>
 
 #include "scene/world/core/components/building.hpp"
@@ -154,4 +155,19 @@ TEST(Simulation, WarSnapshotSeparatesArmedSoldiersFromThoseOutOfAmmo) {
     ASSERT_EQ(war.size(), 1u);
     EXPECT_EQ(war[0].armed, 1);
     EXPECT_EQ(war[0].out_of_ammo, 1);
+}
+
+TEST(Simulation, TraitOverridesReplaceTheSeededTraitsOfEveryAi) {
+    // Given
+    const std::uint64_t seed = 7;
+
+    // When
+    const sim::SimResult result = sim::run_simulation(seed, 1, 0, 0.9f, std::nullopt);
+    const sim::SimResult seeded = sim::run_simulation(seed, 1);
+
+    // Then
+    for (std::size_t i = 1; i < result.factions.size(); ++i) {
+        EXPECT_FLOAT_EQ(result.factions[i].aggressiveness, 0.9f);
+        EXPECT_FLOAT_EQ(result.factions[i].conservativeness, seeded.factions[i].conservativeness);
+    }
 }

@@ -50,6 +50,7 @@ WorldSerializer make_world_serializer(const EntityFactory& factory) {
     codecs.push_back(std::make_unique<ConstructionSiteCodec>());
     codecs.push_back(std::make_unique<HealthCodec>());
     codecs.push_back(std::make_unique<FuelCodec>());
+    codecs.push_back(std::make_unique<AiCommanderCodec>());
     codecs.push_back(std::make_unique<ProductionMethodCodec>());
     codecs.push_back(std::make_unique<PositionCodec>());
     codecs.push_back(std::make_unique<CharacterCodec>());

@@ -20,7 +20,7 @@ namespace world {
 // The AiWorld must outlive it.
 class AiBrain {
 public:
-    AiBrain(AiWorld& world, std::vector<AiBuildStep> order, AiPersonality personality = {});
+    AiBrain(AiWorld& world, std::vector<AiBuildStep> order);
 
     // One decision of `faction`; `clock` is the seconds played.
     void think(FactionId faction, float clock);
@@ -28,7 +28,6 @@ public:
 private:
     AiWorld& world_;
     std::vector<AiBuildStep> order_;
-    AiPersonality personality_;
     std::map<FactionId, AiMemory> memory_;
 };
 

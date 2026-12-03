@@ -146,11 +146,19 @@ std::vector<WarSnapshot> WarTracker::snapshot(const core::Registry& registry) co
     return result;
 }
 
-SimResult run_simulation(std::uint64_t seed, int minutes, int war_every) {
+SimResult run_simulation(std::uint64_t seed, int minutes, int war_every,
+                         std::optional<float> aggressiveness, std::optional<float> conservativeness) {
     event::EventBus bus;
     IdleKeyboard keyboard;
     const input::InputHandler input{keyboard, input::InputMap::world_defaults()};
     scene::world::WorldModel model(bus, input, game::SaveGame{"Sim", 0, seed});
+
+    if (aggressiveness || conservativeness) {
+        for (const world::AiTraits& traits : model.ai_traits()) {
+            model.dev_ai_personality(traits.faction, aggressiveness.value_or(traits.aggressiveness),
+                                     conservativeness.value_or(traits.conservativeness));
+        }
+    }
 
     SimResult result;
     result.seed = seed;
@@ -175,6 +183,14 @@ SimResult run_simulation(std::uint64_t seed, int minutes, int war_every) {
     }
     result.average_second_ms = seconds > 0 ? total_ms / seconds : 0.0;
     result.factions = snapshot_factions(model.registry());
+    for (const world::AiTraits& traits : model.ai_traits()) {
+        for (FactionSnapshot& snapshot : result.factions) {
+            if (snapshot.faction == traits.faction) {
+                snapshot.aggressiveness = traits.aggressiveness;
+                snapshot.conservativeness = traits.conservativeness;
+            }
+        }
+    }
     return result;
 }
 
@@ -183,9 +199,13 @@ std::string format_result(const SimResult& result) {
                                    result.seed, result.minutes, result.worst_second_ms,
                                    result.average_second_ms);
     for (const FactionSnapshot& f : result.factions) {
-        text += std::format("  faction {}: workers {} soldiers {} buildings {} sites {} power {}/{} kW weapons {} ammo {}\n",
+        text += std::format("  faction {}: workers {} soldiers {} buildings {} sites {} power {}/{} kW weapons {} ammo {}",
                             static_cast<int>(f.faction), f.workers, f.soldiers, f.buildings, f.sites,
                             f.power_produced_kw, f.power_demand_kw, f.weapons, f.ammo);
+        if (f.aggressiveness >= 0.0f) {
+            text += std::format(" a={:.2f} c={:.2f}", f.aggressiveness, f.conservativeness);
+        }
+        text += "\n";
     }
     for (const WarSample& sample : result.war) {
         for (const WarSnapshot& w : sample.factions) {

@@ -69,6 +69,7 @@ public:
         ++site_queries;
         return sites;
     }
+    world::AiPersonality personality(world::FactionId) const override { return {}; }
     bool can_walk_from_home(world::FactionId, world::TileCoord) const override { return true; }
     core::EntityId ore_blocker(world::FactionId, world::TileType) const override { return 0; }
     world::AiSoldierCount soldier_count(world::FactionId) const override { return soldiers; }

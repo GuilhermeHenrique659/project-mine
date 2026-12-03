@@ -5,6 +5,7 @@
 
 #include "core/registry.hpp"
 #include "event/event_bus.hpp"
+#include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/military.hpp"
@@ -257,4 +258,21 @@ TEST(DevSystem, RivalFactionWithoutAiIsAFactionNobodyPlays) {
     // Then
     EXPECT_NE(rival, world::PlayerFaction);
     EXPECT_NE(rival, world::NoFaction);
+}
+
+TEST(DevSystem, AiPersonalityRequestSetsThatFactionsCommanderClampedToTheUnitRange) {
+    // Given
+    Fixture world;
+    const core::EntityId ai = *world.factory.spawn(world.registry, world::AiCommanderArchetype, "AI");
+    world::set_owner(world.registry, ai, world::FactionId{3});
+    const core::EntityId other = *world.factory.spawn(world.registry, world::AiCommanderArchetype, "AI");
+    world::set_owner(world.registry, other, world::FactionId{4});
+
+    // When
+    world.bus.publish(world::DevAiPersonalityRequested{world::FactionId{3}, 1.7f, -0.3f});
+
+    // Then
+    EXPECT_FLOAT_EQ(world.registry.get<world::AiCommander>(ai)->aggressiveness, 1.0f);
+    EXPECT_FLOAT_EQ(world.registry.get<world::AiCommander>(ai)->conservativeness, 0.0f);
+    EXPECT_FLOAT_EQ(world.registry.get<world::AiCommander>(other)->aggressiveness, 0.5f);
 }

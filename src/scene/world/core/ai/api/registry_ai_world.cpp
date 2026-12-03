@@ -57,6 +57,18 @@ std::vector<FactionId> RegistryAiWorld::ai_factions() const {
     return {factions.begin(), factions.end()};
 }
 
+AiPersonality RegistryAiWorld::personality(FactionId faction) const {
+    AiPersonality personality;
+    registry_.each<AiCommander>([&](core::EntityId id, AiCommander& commander) {
+        if (owner_of(registry_, id) != faction) {
+            return;
+        }
+        personality.aggressiveness = commander.aggressiveness;
+        personality.conservativeness = commander.conservativeness;
+    });
+    return personality;
+}
+
 std::optional<TileCoord> RegistryAiWorld::home_of(FactionId faction) const {
     const core::EntityId headquarters = find_headquarters(registry_, faction);
     if (headquarters == 0) {

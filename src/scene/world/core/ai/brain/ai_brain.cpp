@@ -9,8 +9,8 @@
 
 namespace world {
 
-AiBrain::AiBrain(AiWorld& world, std::vector<AiBuildStep> order, AiPersonality personality)
-    : world_(world), order_(std::move(order)), personality_(personality) {}
+AiBrain::AiBrain(AiWorld& world, std::vector<AiBuildStep> order)
+    : world_(world), order_(std::move(order)) {}
 
 void AiBrain::think(FactionId faction, float clock) {
     const std::optional<TileCoord> home = world_.home_of(faction);
@@ -20,7 +20,7 @@ void AiBrain::think(FactionId faction, float clock) {
     AiMemory& memory = memory_[faction];
     explore(world_, faction);
     use_workforce(world_, faction);
-    expand(world_, memory, order_, personality_, faction, clock);
+    expand(world_, memory, order_, world_.personality(faction), faction, clock);
     recruit(world_, faction);
     exterminate(world_, memory, faction, *home);
 }
