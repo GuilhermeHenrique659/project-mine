@@ -190,6 +190,53 @@ int stock_of(const core::Registry& registry, FactionId faction, Item item) {
     return count;
 }
 
+// How much room `item` takes in `faction`'s storages, as a share of the slots AiStockShare
+// gives one good (1 = its whole share); nullopt without storages.
+std::optional<float> stock_fill(const core::Registry& registry, FactionId faction, Item item) {
+    std::size_t slots = 0;
+    std::size_t taken = 0;
+    for (const core::Entity& entity : registry.entities()) {
+        const Building* storage = registry.get<Building>(entity.id);
+        const SolidInventory* inventory = registry.get<SolidInventory>(entity.id);
+        if (storage == nullptr || storage->type != BuildingType::Storage || inventory == nullptr ||
+            owner_of(registry, entity.id) != faction) {
+            continue;
+        }
+        slots += inventory->capacity();
+        for (const auto& slot : inventory->slots()) {
+            taken += slot && slot->item.type == item.type ? 1 : 0;
+        }
+    }
+    const auto share = static_cast<float>(static_cast<int>(static_cast<float>(slots) * AiStockShare));
+    if (share <= 0.0f) {
+        return std::nullopt;
+    }
+    return static_cast<float>(taken) / share;
+}
+
+// The good `building` makes that ends up in the storages: a mine's ore, a factory's output.
+std::optional<Item> product_of(const core::Registry& registry, const Terrain& terrain, core::EntityId building) {
+    const Producer* producer = registry.get<Producer>(building);
+    const Building* placed = registry.get<Building>(building);
+    if (producer == nullptr || placed == nullptr) {
+        return std::nullopt;
+    }
+    if (producer->recipe.inputs.empty()) {
+        return item_from_tile(terrain.tile_at(placed->tile));
+    }
+    return producer->recipe.output;
+}
+
+// The fill (see stock_fill) of what `building` makes, nullopt when it makes no stored good.
+std::optional<float> product_fill(const core::Registry& registry, const Terrain& terrain, FactionId faction,
+                                  core::EntityId building) {
+    const std::optional<Item> product = product_of(registry, terrain, building);
+    if (!product || product->category != ItemCategory::Solid) {
+        return std::nullopt;
+    }
+    return stock_fill(registry, faction, *product);
+}
+
 // The centre tile of a building's footprint.
 TileCoord centre_tile(const Building& building) {
     return building_centre(building);
@@ -261,6 +308,21 @@ void AiSystem::staff(FactionId faction, Workforce& workforce) {
     std::stable_partition(workplaces.begin(), workplaces.end(),
                           [this](const WorkplaceEntry& workplace) { return is_factory(registry_, workplace.id); });
     for (const WorkplaceEntry& workplace : workplaces) {
+        // A factory whose product fills its share of the storages: its workers come back, and
+        // it stays empty until the stock has fallen well below it (mines: see haul()).
+        if (is_factory(registry_, workplace.id)) {
+            if (const auto fill = product_fill(registry_, terrain_, faction, workplace.id)) {
+                if (*fill >= 1.0f) {
+                    if (workplace.assigned > 0) {
+                        bus_.publish(WorkerAssignmentRequested{workplace.id, -workplace.assigned});
+                    }
+                    continue;
+                }
+                if (*fill >= AiStockResumeShare && workplace.assigned == 0) {
+                    continue;
+                }
+            }
+        }
         const int short_by = workplace.needed - workplace.assigned;
         const int sent = std::min(short_by, std::max(workforce.available, 0));
         if (sent > 0) {
@@ -361,6 +423,21 @@ void AiSystem::haul(FactionId faction, bool extra, Workforce& workforce) {
     for (const LogisticEntry& route : routes) {
         if (route.cargo != RouteCargo::Solid || route.length == 0 || (extra && workforce.available <= 0)) {
             continue;
+        }
+        // An ore filling its share of the storages: its haulers come back (leaving room for
+        // the other goods), and stay off until the stock has fallen well below it.
+        if (const auto fill = ai_haul_mode(registry_, route.key.to) == HaulMode::Take
+                                  ? product_fill(registry_, terrain_, faction, route.key.to)
+                                  : std::nullopt) {
+            if (*fill >= 1.0f) {
+                if (!extra && route.haulers > 0) {
+                    bus_.publish(HaulersRequested{route.key, ai_haul_mode(registry_, route.key.to), -route.haulers});
+                }
+                continue;
+            }
+            if (*fill >= AiStockResumeShare && route.haulers == 0) {
+                continue;
+            }
         }
         // A hauler loops its route: a longer one needs more of them to move as much.
         const int per_length = (static_cast<int>(route.length) + AiTilesPerHauler - 1) / AiTilesPerHauler;

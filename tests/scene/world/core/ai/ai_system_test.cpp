@@ -663,6 +663,91 @@ TEST(AiSystem, ARouteWithoutItsHaulersCallsBackTheMinersOfAnOreInSurplus) {
     EXPECT_NE(back, base.assignments.end());
 }
 
+namespace {
+
+// The ore cap of a faction whose only storage is `storage`: its share of the storage's room.
+int ore_cap(AiBase& base, core::EntityId storage) {
+    const auto capacity = static_cast<float>(base.registry.get<world::SolidInventory>(storage)->capacity());
+    return static_cast<int>(capacity * world::AiStockShare) * world::items::IronOre.max_stack;
+}
+
+} // namespace
+
+TEST(AiSystem, AMineWhoseOreFillsItsShareOfTheStoragesGetsNoHaulers) {
+    // Given: its storage already holding its share of iron ore, and an iron mine's route
+    AiBase base;
+    const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
+    base.registry.get<world::SolidInventory>(storage)->add(world::items::IronOre, ore_cap(base, storage));
+    base.network.rebuild(base.registry, base.terrain);
+
+    // When
+    base.think();
+
+    // Then: the room is kept for the other goods (coal for the generators)
+    EXPECT_TRUE(std::none_of(base.haulers.begin(), base.haulers.end(), [&](const auto& request) {
+        return request.route == world::RouteKey{storage, mine} && request.count > 0;
+    }));
+}
+
+TEST(AiSystem, OnceAnOreFillsItsShareOfTheStoragesItsMinesHaulersAreCalledBack) {
+    // Given: three haulers on an iron mine's route, and the storage holding its share of iron ore
+    AiBase base;
+    const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
+    base.registry.get<world::SolidInventory>(storage)->add(world::items::IronOre, ore_cap(base, storage));
+    base.network.rebuild(base.registry, base.terrain);
+    employ(base, 3, world::RouteKey{storage, mine});
+
+    // When
+    base.think();
+
+    // Then: all three come back
+    const auto back = std::find_if(base.haulers.begin(), base.haulers.end(), [&](const auto& request) {
+        return request.route == world::RouteKey{storage, mine} && request.count < 0;
+    });
+    ASSERT_NE(back, base.haulers.end());
+    EXPECT_EQ(back->count, -3);
+}
+
+TEST(AiSystem, AnOreRouteLeftWithoutHaulersStaysSoUntilTheStockFallsWellBelowItsShare) {
+    // Given: an iron mine's route without haulers, the storage just below its share of iron ore
+    AiBase base;
+    const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
+    base.registry.get<world::SolidInventory>(storage)->add(world::items::IronOre, ore_cap(base, storage) - 1);
+    base.network.rebuild(base.registry, base.terrain);
+
+    // When
+    base.think();
+
+    // Then: no hauler goes back on it for one ore used (they would come and go every second)
+    EXPECT_TRUE(std::none_of(base.haulers.begin(), base.haulers.end(), [&](const auto& request) {
+        return request.route == world::RouteKey{storage, mine} && request.count > 0;
+    }));
+}
+
+TEST(AiSystem, AFactoryWhoseProductFillsItsShareOfTheStoragesIsLeftWithoutWorkers) {
+    // Given: a staffed weapon factory, and its storage holding its share of weapons (one per
+    // slot)
+    AiBase base;
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
+    const core::EntityId factory = base.place(world::BuildingType::WeaponFactory, {-12, 4}, true);
+    auto& stock = *base.registry.get<world::SolidInventory>(storage);
+    stock.add(world::items::Weapon, static_cast<int>(static_cast<float>(stock.capacity()) * world::AiStockShare));
+    const int staff = base.registry.get<world::Staffing>(factory)->needed;
+    employ(base, staff, std::nullopt, factory);
+
+    // When
+    base.think();
+
+    // Then: its workers come back, so the weapons stop eating the room of the other goods
+    const auto back = std::find_if(base.assignments.begin(), base.assignments.end(),
+                                   [&](const auto& request) { return request.building == factory; });
+    ASSERT_NE(back, base.assignments.end());
+    EXPECT_EQ(back->count, -staff);
+}
+
 TEST(AiSystem, ACoalGeneratorsRouteGetsItsHaulersBeforeTheOtherRoutes) {
     // Given: its storage with routes to a steelworks (built first) and a coal generator, and
     // only enough workers for one route's haulers
