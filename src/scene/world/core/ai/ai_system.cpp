@@ -76,9 +76,10 @@ bool has_producer(const core::Registry& registry, FactionId faction) {
 }
 
 // Whether `faction`'s generators could not feed its consumers (finished or being built) plus
-// a new `type` and still keep AiPowerMargin of their power free. A fuelled generator only
+// a new `type` and still keep `margin` (a share) of their power free. A fuelled generator only
 // counts while it runs: one without fuel gives nothing.
-bool power_short(const core::Registry& registry, FactionId faction, BuildingType type) {
+bool power_short(const core::Registry& registry, FactionId faction, BuildingType type,
+                 float margin = AiPowerMargin) {
     const Construction* construction = find_construction(type);
     if (construction == nullptr) {
         return false;
@@ -103,7 +104,7 @@ bool power_short(const core::Registry& registry, FactionId faction, BuildingType
             demand += drain->demand_kw;
         }
     }
-    return demand > supply * (1.0f - AiPowerMargin);
+    return demand > supply * (1.0f - margin);
 }
 
 // Whether `destination` is a fuelled generator: its route carries the base's power.
@@ -533,7 +534,17 @@ void AiSystem::build(FactionId faction, core::EntityId headquarters) {
             if (generator_starving(registry_, faction)) {
                 return;
             }
-            chosen = {BuildingType::CoalGenerator, std::nullopt};
+            const bool generator_affordable =
+                ai_payer(registry_, faction, find_construction(BuildingType::CoalGenerator)->cost) != 0;
+            if (!generator_affordable && power_short(registry_, faction, step.type, 0.0f)) {
+                // Neither a generator nor the power for it: saving up.
+                return;
+            }
+            // Without the means for a generator (its steel comes from the steelworks) a
+            // building that still fits the supply goes ahead, eating into the margin.
+            if (generator_affordable) {
+                chosen = {BuildingType::CoalGenerator, std::nullopt};
+            }
         } else if (workers_short(registry_, faction, step.type) &&
                    ai_payer(registry_, faction, find_construction(BuildingType::House)->cost) != 0) {
             // Without the means for a house the step goes ahead understaffed: it still works,
