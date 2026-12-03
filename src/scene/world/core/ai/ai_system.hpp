@@ -2,14 +2,15 @@
 
 #include <cstddef>
 #include <map>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
 
 #include "core/registry.hpp"
 #include "event/event_bus.hpp"
+#include "scene/world/core/ai/api/ai_world.hpp"
 #include "scene/world/core/ai/site_choice.hpp"
-#include "scene/world/core/ai/threat_map.hpp"
 #include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/components/owner.hpp"
 #include "scene/world/core/construction/building_type.hpp"
@@ -75,11 +76,6 @@ struct AiBuildStep {
     std::optional<TileType> ore = std::nullopt;
 };
 
-// How an AI hauls on a logistic route to `destination`: Take from what only makes goods (a
-// mine), Both for what makes goods from inputs (a factory), Put to what only receives (a
-// supply, a fuelled generator).
-HaulMode ai_haul_mode(const core::Registry& registry, core::EntityId destination);
-
 // The order an AI builds its base in: an iron mine, a storage, then coal, copper and more
 // iron mines, then the chain that arms soldiers: steelworks, electronic, tool, weapon and
 // ammo factories and a barracks, with a second steelworks, three more iron mines and two more
@@ -98,7 +94,7 @@ const std::vector<AiBuildStep>& ai_build_order();
 //   it, between AiHaulersPerRoute and AiMaxHaulersPerRoute), from the workers staffing left
 //   idle beyond the builder reserve: every route its minimum before staffing, the extras
 //   after
-//   (HaulersRequested, in ai_haul_mode()), so its mines' ore reaches its storages and the
+//   (HaulersRequested, in AiWorld::haul_mode()), so its mines' ore reaches its storages and the
 //   factories, generators and barracks get what they use;
 // - while none of its buildings is under construction, asks for the first undone step of
 //   its build order (ai_build_order() unless given another) that it can pay for (ai_payer())
@@ -128,10 +124,14 @@ const std::vector<AiBuildStep>& ai_build_order();
 //   territory (the building that refused its mine's ore first), again after each target falls;
 //   without a target or army, soldiers far from home walk back (UnitsMoveRequested).
 // Everything passed must outlive it.
+class RegistryAiWorld;
+
 class AiSystem : public System {
 public:
     AiSystem(core::Registry& registry, event::EventBus& bus, const Terrain& terrain,
              const RouteNetwork& network, std::vector<AiBuildStep> order = ai_build_order());
+
+    ~AiSystem() override;
 
     void update(float delta_time) override;
 
@@ -154,24 +154,20 @@ private:
     void recruit(FactionId faction);
     // Haulers for its routes: their minimum, or (extra) as many as their length asks for.
     void haul(FactionId faction, bool extra, Workforce& workforce);
-    void build(FactionId faction, core::EntityId headquarters);
+    void build(FactionId faction);
     // Remembers the enemy building whose territory holds the centre of the nearest node of the step's ore, if one does.
-    void note_blocker(FactionId faction, core::EntityId headquarters, const AiBuildStep& step);
+    void note_blocker(FactionId faction, TileType ore);
     // Sends the attack group (armed soldiers but the home guard) against the target the army
     // may take, or walks soldiers far from home back to the headquarters.
-    void attack(FactionId faction, core::EntityId headquarters);
+    void attack(FactionId faction, TileCoord home);
     // The best-scoring (site_score) of the candidate sites for `step` that its workers can
     // walk to; the ones they cannot are remembered as cut off.
-    std::optional<TileCoord> best_site(FactionId faction, core::EntityId headquarters,
-                                       const AiBuildStep& step);
+    std::optional<TileCoord> best_site(FactionId faction, const AiBuildStep& step);
 
-    core::Registry& registry_;
-    event::EventBus& bus_;
-    const Terrain& terrain_;
-    const RouteNetwork& network_;
+    // The only way the decisions touch the world (see api/ai_world.hpp).
+    std::unique_ptr<RegistryAiWorld> world_;
     std::vector<AiBuildStep> order_;
     float since_thought_ = 0.0f;
-    ThreatMap threats_;
     AiPersonality personality_;
     float clock_ = 0.0f; // seconds played
     // When each faction may look again for a site for a build-order step (by index).
