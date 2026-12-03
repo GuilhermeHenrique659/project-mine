@@ -60,6 +60,13 @@ if(TEST_SOURCES)
     target_include_directories(project-mine-tests PRIVATE ${CMAKE_SOURCE_DIR}/tests)
     target_link_libraries(project-mine-tests PRIVATE ${GTEST_MAIN_LIB} ${GTEST_LIB})
     add_test(NAME project-mine-tests COMMAND project-mine-tests)
+
+    # project-mine-e2e: whole games played headless for a long time (minutes per run).
+    # Not registered with ctest: run it by hand (docs/testing.md).
+    file(GLOB_RECURSE E2E_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/e2e/*.cpp)
+    add_executable(project-mine-e2e ${E2E_SOURCES} ${GAME_SOURCES_NO_MAIN})
+    setup_target(project-mine-e2e)
+    target_link_libraries(project-mine-e2e PRIVATE ${GTEST_MAIN_LIB} ${GTEST_LIB})
 endif()
 
 # --- Simulacao headless ------------------------------------------------------
