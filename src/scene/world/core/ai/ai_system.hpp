@@ -52,6 +52,13 @@ inline constexpr int AiArmySize = 12;
 // jobs lack workers.
 inline constexpr int AiOreSurplus = 500;
 
+// The share of its storages' slots an AI lets one good fill: at it the haulers of that ore's
+// mines, or the workers of the factory making it, are called back, so every good keeps room
+// (coal for the generators). They go back only once the good has fallen below
+// AiStockResumeShare of its share, so they do not come and go.
+inline constexpr float AiStockShare = 0.25f;
+inline constexpr float AiStockResumeShare = 0.8f;
+
 // How many haulers an AI keeps on each of its logistic routes, at least; a long route gets
 // one per AiTilesPerHauler tiles of it, up to AiMaxHaulersPerRoute.
 inline constexpr int AiTilesPerHauler = 12;
