@@ -28,6 +28,10 @@ std::optional<TileCoord> nearest_site(const core::Registry& registry, const Terr
 bool can_walk_to(const core::Registry& registry, const Terrain& terrain, core::EntityId from,
                  TileCoord to);
 
+// Whether `entity` is one the AI of `faction` pays from: its commander or one of its finished
+// buildings (ai_payer, AiWorld::lacking_cost).
+bool ai_pays_from(const core::Registry& registry, FactionId faction, core::EntityId entity);
+
 // Who pays `cost` for the AI of `faction`: its commander when it holds the whole cost, else
 // the first finished building of the faction whose SolidInventory does (a mine full of ore,
 // a storage), 0 when none. An AI has no body to carry ore by hand, so it pays from where

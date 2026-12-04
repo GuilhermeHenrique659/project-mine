@@ -65,6 +65,14 @@ bool can_walk_to(const core::Registry& registry, const Terrain& terrain, core::E
     return find_path(start->tile, to, is_blocked).has_value();
 }
 
+bool ai_pays_from(const core::Registry& registry, FactionId faction, core::EntityId entity) {
+    if (owner_of(registry, entity) != faction) {
+        return false;
+    }
+    return registry.has<AiCommander>(entity) ||
+           (registry.has<Building>(entity) && !registry.has<ConstructionSite>(entity));
+}
+
 core::EntityId ai_payer(const core::Registry& registry, FactionId faction,
                         const std::vector<ItemStack>& cost) {
     for (const core::Entity& entity : registry.entities()) {

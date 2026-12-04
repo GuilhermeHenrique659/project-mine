@@ -131,9 +131,7 @@ std::optional<Item> RegistryAiWorld::lacking_cost(FactionId faction, BuildingTyp
         int held = 0;
         for (const core::Entity& entity : registry_.entities()) {
             const SolidInventory* inventory = registry_.get<SolidInventory>(entity.id);
-            const bool pays = registry_.has<AiCommander>(entity.id) ||
-                              (registry_.has<Building>(entity.id) && !registry_.has<ConstructionSite>(entity.id));
-            if (inventory != nullptr && pays && owner_of(registry_, entity.id) == faction) {
+            if (inventory != nullptr && ai_pays_from(registry_, faction, entity.id)) {
                 held += inventory->count(stack.item);
             }
         }
