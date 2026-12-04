@@ -386,6 +386,7 @@ TEST(AiPlanner, SavesUpWhenTheCostIsHeldInTotalButNoSingleInventoryPaysIt) {
     // Given: no payer and no lacking item
     test::FakeAiWorld fake = producer_fake();
     fake.lacking_by_type.clear();
+    fake.gathered = 0;
     AiBrain brain(fake, {});
 
     // When
@@ -393,6 +394,22 @@ TEST(AiPlanner, SavesUpWhenTheCostIsHeldInTotalButNoSingleInventoryPaysIt) {
 
     // Then
     EXPECT_TRUE(fake.sent_of<Build>().empty());
+}
+
+TEST(AiPlanner, BuildsWithTheGatheredPayerWhenTheCostIsHeldInTotalButByNoSingleInventory) {
+    // Given: no payer, no lacking item, and the world can gather the cost into one
+    test::FakeAiWorld fake = producer_fake();
+    fake.lacking_by_type.clear();
+    fake.gathered = 77;
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    const auto builds = fake.sent_of<Build>();
+    ASSERT_EQ(builds.size(), 1u);
+    EXPECT_EQ(builds[0].payer, 77u);
 }
 
 TEST(AiPlanner, SavesUpWhenTheProducerChainIsLongerThanTheDepth) {
@@ -507,6 +524,24 @@ TEST(AiPlanner, BuildsACoalMineWhenPowerIsShortAndAGeneratorStarvesForLowCoal) {
     const auto builds = fake.sent_of<Build>();
     ASSERT_EQ(builds.size(), 1u);
     EXPECT_EQ(builds[0].type, BuildingType::Mine);
+}
+
+TEST(AiPlanner, BuildsTheNextNeedWhenTheCoalMineForAStarvingGeneratorHasNoSite) {
+    // Given: a power deficit tops the needs, a generator starves for coal, no site for a mine
+    test::FakeAiWorld fake = planning_fake();
+    fake.deficit = true;
+    fake.starving = true;
+    fake.ore_stock = 0;
+    fake.sites_by_type[BuildingType::Mine] = {};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then: a lower need goes ahead instead of the planner stalling
+    const auto builds = fake.sent_of<Build>();
+    ASSERT_EQ(builds.size(), 1u);
+    EXPECT_NE(builds[0].type, BuildingType::Mine);
 }
 
 TEST(AiPlanner, WaitsForTheHaulersWhenAGeneratorStarvesWithCoalInStock) {

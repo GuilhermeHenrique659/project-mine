@@ -142,6 +142,14 @@ std::optional<Item> RegistryAiWorld::lacking_cost(FactionId faction, BuildingTyp
     return std::nullopt;
 }
 
+core::EntityId RegistryAiWorld::gather_cost(FactionId faction, BuildingType type) {
+    const Construction* construction = find_construction(type);
+    if (construction == nullptr) {
+        return 0;
+    }
+    return ai_gather_cost(registry_, faction, construction->cost);
+}
+
 namespace {
 
 struct PowerBalance {

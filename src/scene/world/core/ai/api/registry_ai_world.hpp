@@ -35,6 +35,7 @@ public:
     bool generator_starving(FactionId faction) const override;
     bool workers_short(FactionId faction, BuildingType type) const override;
     std::optional<Item> lacking_cost(FactionId faction, BuildingType type) const override;
+    core::EntityId gather_cost(FactionId faction, BuildingType type) override;
     int stock_of(FactionId faction, Item item) const override;
     std::optional<float> product_fill(FactionId faction, core::EntityId building) const override;
 

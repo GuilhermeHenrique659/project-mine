@@ -1,6 +1,8 @@
 #include "scene/world/core/ai/ai_economy.hpp"
 
+#include <algorithm>
 #include <cstdlib>
+#include <utility>
 
 #include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/components/building.hpp"
@@ -89,6 +91,56 @@ core::EntityId ai_payer(const core::Registry& registry, FactionId faction,
         }
     }
     return 0;
+}
+
+core::EntityId ai_gather_cost(core::Registry& registry, FactionId faction,
+                              const std::vector<ItemStack>& cost) {
+    core::EntityId commander = 0;
+    for (const core::Entity& entity : registry.entities()) {
+        if (registry.has<AiCommander>(entity.id) && owner_of(registry, entity.id) == faction &&
+            registry.has<SolidInventory>(entity.id)) {
+            commander = entity.id;
+            break;
+        }
+    }
+    if (commander == 0) {
+        return 0;
+    }
+    std::vector<core::EntityId> sources;
+    for (const core::Entity& entity : registry.entities()) {
+        if (entity.id != commander && registry.has<SolidInventory>(entity.id) &&
+            ai_pays_from(registry, faction, entity.id)) {
+            sources.push_back(entity.id);
+        }
+    }
+    // Plan on a copy of the commander's inventory first: nothing moves unless all of it fits.
+    SolidInventory planned = *registry.get<SolidInventory>(commander);
+    std::vector<std::pair<core::EntityId, ItemStack>> moves;
+    for (const ItemStack& stack : cost) {
+        int missing = stack.count - planned.count(stack.item);
+        for (const core::EntityId source : sources) {
+            if (missing <= 0) {
+                break;
+            }
+            const int take = std::min(missing, registry.get<SolidInventory>(source)->count(stack.item));
+            if (take <= 0) {
+                continue;
+            }
+            if (planned.add(stack.item, take) != 0) {
+                return 0;
+            }
+            moves.push_back({source, ItemStack{stack.item, take}});
+            missing -= take;
+        }
+        if (missing > 0) {
+            return 0;
+        }
+    }
+    SolidInventory* target = registry.get<SolidInventory>(commander);
+    for (const auto& [source, stack] : moves) {
+        transfer_items(*registry.get<SolidInventory>(source), *target, stack.item, stack.count);
+    }
+    return commander;
 }
 
 } // namespace world

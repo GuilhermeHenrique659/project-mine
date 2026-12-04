@@ -65,6 +65,13 @@ void plan(AiWorld& world, AiMemory& memory, const AiPersonality& personality, co
         core::EntityId payer = world.payer_for(faction, step.type);
         for (int depth = 0; payer == 0; ++depth) {
             const std::optional<Item> lacking = depth < AiProducerDepth ? world.lacking_cost(faction, step.type) : std::nullopt;
+            if (!lacking) {
+                // Held in total (or no way to trace it): gather it into the commander, else save up.
+                payer = world.gather_cost(faction, step.type);
+                if (payer != 0) {
+                    break;
+                }
+            }
             const std::optional<AiBuildStep> producer = lacking ? ai_producer_of(*lacking) : std::nullopt;
             if (!producer || !world.is_buildable(producer->type)) {
                 // Saving up for it: a lower need never jumps ahead.
@@ -81,17 +88,15 @@ void plan(AiWorld& world, AiMemory& memory, const AiPersonality& personality, co
             }
             payer = world.payer_for(faction, step.type);
         }
-        const bool is_need = step.type == need.type && step.ore == need.ore;
         const auto site = best_site(world, memory, site_personality, faction, step);
         if (step.ore) {
             note_blocker(world, memory, faction, *step.ore);
         }
         if (!site) {
+            // Retried later; meanwhile the next need goes ahead, whether this was the need or
+            // the producer it was traced to (else a coal mine with no site stalls the planner).
             memory.need_retry_at[{step.type, step.ore}] = clock + AiSiteRetryInterval;
-            if (is_need) {
-                continue;
-            }
-            return;
+            continue;
         }
         world.send(Build{step.type, *site, payer});
         return;
