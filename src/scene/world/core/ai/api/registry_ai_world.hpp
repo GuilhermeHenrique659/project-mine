@@ -75,6 +75,7 @@ private:
     std::optional<float> stock_fill(FactionId faction, Item item) const;
     std::optional<Item> product_of(core::EntityId building) const;
     bool has_walkway(TileCoord origin, TileSize size) const;
+    std::vector<TileCoord> outpost_sites(FactionId faction, const Construction& construction) const;
 
     core::Registry& registry_;
     event::EventBus& bus_;

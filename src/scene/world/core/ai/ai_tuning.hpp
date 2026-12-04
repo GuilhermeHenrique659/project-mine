@@ -97,8 +97,9 @@ inline constexpr float AiInputWeight = 35.0f;
 inline constexpr float AiChainLinkWeight = 40.0f;
 // A barracks to raise the army cap.
 inline constexpr float AiMilitaryWeight = 30.0f;
-// A supply outpost near the front.
-inline constexpr float AiSupplyWeight = 20.0f;
+// A supply outpost near the front, once there is an army: above Input and ChainLink, whose
+// needs never end, or the outpost would never come (sims 2026-12-04).
+inline constexpr float AiSupplyWeight = 45.0f;
 // A storage when the storages fill up.
 inline constexpr float AiStorageWeight = 20.0f;
 
@@ -108,5 +109,10 @@ inline constexpr int AiLowStock = 200;
 inline constexpr float AiStorageFullShare = 0.8f;
 // Tiles from the attack target to the nearest own supply point beyond which an outpost is needed.
 inline constexpr int AiOutpostDistance = 40;
+// Tiles around the front searched for ground to put an outpost on: far enough to reach own
+// territory from an enemy base (a headquarters claims 50), bounded because the search scans every tile.
+inline constexpr int AiOutpostSearchRadius = 80;
+// Tiles an outpost must bring the supply closer to the front, so the AI does not pile them up.
+inline constexpr int AiOutpostMinGain = AiOutpostDistance / 2;
 
 } // namespace world

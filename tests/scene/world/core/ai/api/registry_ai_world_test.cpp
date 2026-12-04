@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 #include "core/registry.hpp"
+#include "scene/world/core/ai/ai_tuning.hpp"
+#include "scene/world/core/territory.hpp"
 #include "event/event_bus.hpp"
 #include "scene/world/core/ai/api/registry_ai_world.hpp"
 #include "scene/world/core/components/ai_commander.hpp"
@@ -129,6 +133,62 @@ TEST(RegistryAiWorld, SupplyDistanceIsToTheNearestFinishedSupplyOfTheFaction) {
 
     // Then
     EXPECT_EQ(distance, 10);
+}
+
+namespace {
+
+// The owner's headquarters at home and an enemy headquarters far east: the front.
+world::TileCoord place_front(Base& base) {
+    base.place(world::BuildingType::Headquarters, {0, 0});
+    const core::EntityId enemy = base.place(world::BuildingType::Headquarters, {100, 0});
+    world::set_owner(base.registry, enemy, world::FactionId{4});
+    return *base.view.building_tile(enemy);
+}
+
+double away(world::TileCoord a, world::TileCoord b) {
+    return std::hypot(static_cast<double>(a.x - b.x), static_cast<double>(a.y - b.y));
+}
+
+} // namespace
+
+TEST(RegistryAiWorld, OutpostSiteIsTheOwnGroundNearestTheEnemyTargetNotHome) {
+    // Given: an enemy headquarters far from home
+    Base base;
+    const world::TileCoord front = place_front(base);
+    const world::TileCoord home = *base.view.home_of(Owner);
+
+    // When
+    const auto sites = base.view.candidate_sites(Owner, world::BuildingType::StorageOutpost, std::nullopt, {}, {});
+
+    // Then: the site is outside the enemy's territory, much nearer the front than home is
+    ASSERT_FALSE(sites.empty());
+    EXPECT_NE(world::claimant_at(base.registry, sites.front()), world::FactionId{4});
+    EXPECT_LT(away(sites.front(), front), away(home, front) - world::AiOutpostMinGain);
+}
+
+TEST(RegistryAiWorld, NoOutpostSiteWhenAnOwnSupplyAlreadyStandsNearTheFront) {
+    // Given: an outpost at the edge of own ground, so no site gains the minimum distance
+    Base base;
+    place_front(base);
+    base.place(world::BuildingType::StorageOutpost, {40, 0});
+
+    // When
+    const auto sites = base.view.candidate_sites(Owner, world::BuildingType::StorageOutpost, std::nullopt, {}, {});
+
+    // Then
+    EXPECT_TRUE(sites.empty());
+}
+
+TEST(RegistryAiWorld, NoOutpostSiteWithoutAnAttackTarget) {
+    // Given: only the owner's headquarters
+    Base base;
+    base.place(world::BuildingType::Headquarters, {0, 0});
+
+    // When
+    const auto sites = base.view.candidate_sites(Owner, world::BuildingType::StorageOutpost, std::nullopt, {}, {});
+
+    // Then
+    EXPECT_TRUE(sites.empty());
 }
 
 TEST(RegistryAiWorld, BuildingTileIsTheCentreOfABuildingAndNoneOnceItIsGone) {
