@@ -122,6 +122,60 @@ core::EntityId RegistryAiWorld::payer_for(FactionId faction, BuildingType type) 
     return ai_payer(registry_, faction, construction->cost);
 }
 
+std::optional<Item> RegistryAiWorld::lacking_cost(FactionId faction, BuildingType type) const {
+    const Construction* construction = find_construction(type);
+    if (construction == nullptr) {
+        return std::nullopt;
+    }
+    for (const ItemStack& stack : construction->cost) {
+        int held = 0;
+        for (const core::Entity& entity : registry_.entities()) {
+            const SolidInventory* inventory = registry_.get<SolidInventory>(entity.id);
+            const bool pays = registry_.has<AiCommander>(entity.id) ||
+                              (registry_.has<Building>(entity.id) && !registry_.has<ConstructionSite>(entity.id));
+            if (inventory != nullptr && pays && owner_of(registry_, entity.id) == faction) {
+                held += inventory->count(stack.item);
+            }
+        }
+        if (held < stack.count) {
+            return stack.item;
+        }
+    }
+    return std::nullopt;
+}
+
+namespace {
+
+struct PowerBalance {
+    float supply_kw = 0.0f;
+    float demand_kw = 0.0f;          // every consumer, a site included: its power is reserved
+    float finished_demand_kw = 0.0f; // only the finished ones
+};
+
+// What a faction's generators give and its consumers draw. A fuelled generator only counts
+// while it runs: one without fuel gives nothing.
+PowerBalance power_balance(const core::Registry& registry, FactionId faction) {
+    PowerBalance balance;
+    for (const core::Entity& entity : registry.entities()) {
+        if (owner_of(registry, entity.id) != faction) {
+            continue;
+        }
+        const auto* generator = registry.get<Generator>(entity.id);
+        const bool gives = generator != nullptr && !registry.has<ConstructionSite>(entity.id) &&
+                           (!generator->spec.input || generator->running);
+        if (gives) {
+            balance.supply_kw += generator->spec.power_kw;
+        }
+        if (const auto* drain = registry.get<PowerConsumer>(entity.id)) {
+            balance.demand_kw += drain->demand_kw;
+            balance.finished_demand_kw += registry.has<ConstructionSite>(entity.id) ? 0.0f : drain->demand_kw;
+        }
+    }
+    return balance;
+}
+
+} // namespace
+
 bool RegistryAiWorld::power_short(FactionId faction, BuildingType type, float margin) const {
     const Construction* construction = find_construction(type);
     if (construction == nullptr) {
@@ -131,24 +185,13 @@ bool RegistryAiWorld::power_short(FactionId faction, BuildingType type, float ma
     if (consumer == nullptr || consumer->demand_kw <= 0.0f) {
         return false;
     }
-    float supply = 0.0f;
-    float demand = consumer->demand_kw;
-    for (const core::Entity& entity : registry_.entities()) {
-        if (owner_of(registry_, entity.id) != faction) {
-            continue;
-        }
-        const auto* generator = registry_.get<Generator>(entity.id);
-        // A fuelled generator only counts while it runs: one without fuel gives nothing.
-        const bool gives = generator != nullptr && !registry_.has<ConstructionSite>(entity.id) &&
-                           (!generator->spec.input || generator->running);
-        if (gives) {
-            supply += generator->spec.power_kw;
-        }
-        if (const auto* drain = registry_.get<PowerConsumer>(entity.id)) {
-            demand += drain->demand_kw;
-        }
-    }
-    return demand > supply * (1.0f - margin);
+    const PowerBalance balance = power_balance(registry_, faction);
+    return balance.demand_kw + consumer->demand_kw > balance.supply_kw * (1.0f - margin);
+}
+
+bool RegistryAiWorld::power_deficit(FactionId faction) const {
+    const PowerBalance balance = power_balance(registry_, faction);
+    return balance.finished_demand_kw > balance.supply_kw;
 }
 
 bool RegistryAiWorld::generator_starving(FactionId faction) const {

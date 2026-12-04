@@ -15,12 +15,12 @@ namespace world {
 // (explore, expand, exploit, exterminate; one file each), seeing and changing the world only
 // through an AiWorld (so it is tested against a fake) and remembering per faction in an
 // AiMemory. Each decision, in order: the haulers' minimum, staffing, extra haulers and
-// rebalancing (exploit), the next build step (expand), recruiting (exploit), the attack
+// rebalancing (exploit), the next building (expand: opening, then planner), recruiting (exploit), the attack
 // (exterminate). A faction without a finished headquarters does nothing.
 // The AiWorld must outlive it.
 class AiBrain {
 public:
-    AiBrain(AiWorld& world, std::vector<AiBuildStep> order);
+    AiBrain(AiWorld& world, std::vector<AiBuildStep> opening);
 
     // One decision of `faction`; `clock` is the seconds played.
     void think(FactionId faction, float clock);
@@ -30,7 +30,7 @@ private:
     int mines_of(FactionId faction) const;
 
     AiWorld& world_;
-    std::vector<AiBuildStep> order_;
+    std::vector<AiBuildStep> opening_;
     std::map<FactionId, AiMemory> memory_;
 };
 

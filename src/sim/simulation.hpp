@@ -9,6 +9,7 @@
 
 #include "core/registry.hpp"
 #include "scene/world/core/components/owner.hpp"
+#include "scene/world/core/construction/building_type.hpp"
 
 namespace sim {
 
@@ -24,6 +25,11 @@ struct FactionSnapshot {
     int power_demand_kw = 0;
     int weapons = 0;
     int ammo = 0;
+    // Finished buildings by type, and the stock of the intermediates (steel, electronics, tools).
+    std::map<world::BuildingType, int> built;
+    int steel = 0;
+    int electronics = 0;
+    int tools = 0;
     // The AI's character, 0..1; negative for a faction no AI plays.
     float aggressiveness = -1.0f;
     float conservativeness = -1.0f;

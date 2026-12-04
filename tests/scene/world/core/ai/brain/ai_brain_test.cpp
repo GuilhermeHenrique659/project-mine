@@ -42,8 +42,10 @@ TEST(AiBrain, SkipsABuildStepAlreadyBuilt) {
     // When
     brain.think(Faction, 0.0f);
 
-    // Then
-    EXPECT_TRUE(fake.sent_of<Build>().empty());
+    // Then: the opening's storage is not built again (the planner may build others)
+    for (const Build& build : fake.sent_of<Build>()) {
+        EXPECT_NE(build.type, BuildingType::Storage);
+    }
 }
 
 TEST(AiBrain, DoesNothingWithoutAHeadquarters) {
@@ -244,7 +246,6 @@ TEST(AiPriorities, TheNeutralPersonalityKeepsTheTuningNumbers) {
     EXPECT_EQ(priorities.army_per_barracks, AiArmySize);
     EXPECT_FLOAT_EQ(priorities.power_margin, AiPowerMargin);
     EXPECT_FLOAT_EQ(priorities.danger_aversion, neutral.danger_aversion);
-    EXPECT_FALSE(priorities.early_barracks);
 }
 
 TEST(AiPriorities, AnAggressiveAiAttacksWithFewerAndKeepsASmallerGuard) {
@@ -261,7 +262,6 @@ TEST(AiPriorities, AnAggressiveAiAttacksWithFewerAndKeepsASmallerGuard) {
     EXPECT_LT(bold.home_guard, careful.home_guard);
     EXPECT_GE(bold.home_guard, 1);
     EXPECT_LT(bold.home_guard, bold.attack_army);
-    EXPECT_TRUE(bold.early_barracks);
 }
 
 TEST(AiBrain, TheArmyCapGrowsWithTheBarracks) {
@@ -280,23 +280,6 @@ TEST(AiBrain, TheArmyCapGrowsWithTheBarracks) {
     // Then
     EXPECT_EQ(with_one, 0u);
     EXPECT_EQ(fake.sent_of<Recruit>().size(), 2u);
-}
-
-TEST(AiBrain, AnAggressiveAiBuildsTheBarracksBeforeTheWeaponFactory) {
-    // Given
-    const std::vector<AiBuildStep> order{{BuildingType::WeaponFactory, std::nullopt},
-                                         {BuildingType::AmmoFactory, std::nullopt},
-                                         {BuildingType::Barracks, std::nullopt}};
-
-    // When
-    const auto early = personal_build_order(order, ai_priorities(personality_of(1.0f, 0.5f)));
-    const auto neutral = personal_build_order(order, ai_priorities(AiPersonality{}));
-
-    // Then
-    EXPECT_EQ(early[0].type, BuildingType::Barracks);
-    EXPECT_EQ(early[1].type, BuildingType::WeaponFactory);
-    EXPECT_EQ(early[2].type, BuildingType::AmmoFactory);
-    EXPECT_EQ(neutral[0].type, BuildingType::WeaponFactory);
 }
 
 TEST(AiBrain, AConservativeAiKeepsABiggerPowerMargin) {
@@ -320,4 +303,223 @@ TEST(AiBrain, AConservativeAiKeepsABiggerPowerMargin) {
     const auto builds = fake.sent_of<Build>();
     ASSERT_EQ(builds.size(), 1u);
     EXPECT_EQ(builds[0].type, BuildingType::CoalGenerator);
+}
+
+// A faction past its (empty) opening that lacks Housing (workers below jobs) and more.
+test::FakeAiWorld planning_fake() {
+    test::FakeAiWorld fake;
+    fake.workforce_value = {10, 14};
+    fake.sites = {TileCoord{5, 5}};
+    return fake;
+}
+
+TEST(AiPlanner, BuildsTheTopNeedAfterTheOpening) {
+    // Given: jobs exceed workers, and a chain link is affordable too
+    test::FakeAiWorld fake = planning_fake();
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    const auto builds = fake.sent_of<Build>();
+    ASSERT_EQ(builds.size(), 1u);
+    EXPECT_EQ(builds[0].type, BuildingType::House);
+}
+
+TEST(AiPlanner, SavesUpForAnUnaffordableTopNeedInsteadOfBuildingALowerOne) {
+    // Given: the house cannot be paid for, anything else can
+    test::FakeAiWorld fake = planning_fake();
+    fake.payer_by_type[BuildingType::House] = 0;
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_TRUE(fake.sent_of<Build>().empty());
+}
+
+// The top need is a weapon factory (the first missing link of the chain), its payer is lacking.
+test::FakeAiWorld producer_fake() {
+    test::FakeAiWorld fake = planning_fake();
+    fake.workforce_value = {10, 10};
+    fake.payer_by_type[BuildingType::WeaponFactory] = 0;
+    fake.built_by_type[BuildingType::Steelworks] = 1;
+    fake.built_by_type[BuildingType::ElectronicFactory] = 1;
+    fake.built_by_type[BuildingType::ToolFactory] = 1;
+    fake.lacking_by_type[BuildingType::WeaponFactory] = items::Steel;
+    return fake;
+}
+
+TEST(AiPlanner, BuildsTheProducerOfTheGoodAnUnaffordableNeedLacks) {
+    // Given: the weapon factory lacks steel, a steelworks can be paid for
+    test::FakeAiWorld fake = producer_fake();
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    const auto builds = fake.sent_of<Build>();
+    ASSERT_EQ(builds.size(), 1u);
+    EXPECT_EQ(builds[0].type, BuildingType::Steelworks);
+}
+
+TEST(AiPlanner, FollowsTheLackingCostOfTheProducerDownToAMine) {
+    // Given: the steelworks lacks iron ore too
+    test::FakeAiWorld fake = producer_fake();
+    fake.payer_by_type[BuildingType::Steelworks] = 0;
+    fake.lacking_by_type[BuildingType::Steelworks] = items::IronOre;
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    const auto builds = fake.sent_of<Build>();
+    ASSERT_EQ(builds.size(), 1u);
+    EXPECT_EQ(builds[0].type, BuildingType::Mine);
+}
+
+TEST(AiPlanner, SavesUpWhenTheCostIsHeldInTotalButNoSingleInventoryPaysIt) {
+    // Given: no payer and no lacking item
+    test::FakeAiWorld fake = producer_fake();
+    fake.lacking_by_type.clear();
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_TRUE(fake.sent_of<Build>().empty());
+}
+
+TEST(AiPlanner, SavesUpWhenTheProducerChainIsLongerThanTheDepth) {
+    // Given: every building lacks a good that only another building makes, in a cycle
+    test::FakeAiWorld fake = producer_fake();
+    fake.payer_by_type[BuildingType::Steelworks] = 0;
+    fake.payer_by_type[BuildingType::ToolFactory] = 0;
+    fake.payer_by_type[BuildingType::ElectronicFactory] = 0;
+    fake.lacking_by_type[BuildingType::Steelworks] = items::Tool;
+    fake.lacking_by_type[BuildingType::ToolFactory] = items::Electronics;
+    fake.lacking_by_type[BuildingType::ElectronicFactory] = items::Steel;
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_TRUE(fake.sent_of<Build>().empty());
+}
+
+TEST(AiPlanner, RetriesANeedWithoutASiteLaterAndBuildsTheNextMeanwhile) {
+    // Given: no site for a house, a site for everything else
+    test::FakeAiWorld fake = planning_fake();
+    fake.sites_by_type[BuildingType::House] = {};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+    const auto first = fake.sent_of<Build>();
+    const int queries = fake.site_queries;
+    fake.sent.clear();
+    brain.think(Faction, 1.0f);
+    const int queries_on_cooldown = fake.site_queries;
+    fake.sent.clear();
+    fake.sites_by_type[BuildingType::House] = {TileCoord{7, 7}};
+    brain.think(Faction, AiSiteRetryInterval + 1.0f);
+
+    // Then: the lower need goes ahead, the house is not searched on cooldown, then it is built
+    ASSERT_FALSE(first.empty());
+    EXPECT_NE(first[0].type, BuildingType::House);
+    EXPECT_EQ(queries_on_cooldown - queries, 1);
+    const auto later = fake.sent_of<Build>();
+    ASSERT_EQ(later.size(), 1u);
+    EXPECT_EQ(later[0].type, BuildingType::House);
+}
+
+TEST(AiPlanner, KeepsBuildingEveryThinkWithNoEnd) {
+    // Given
+    test::FakeAiWorld fake = planning_fake();
+    AiBrain brain(fake, {});
+
+    // When: many thinks, each time the last building is done
+    for (int think = 0; think < 20; ++think) {
+        brain.think(Faction, static_cast<float>(think));
+    }
+
+    // Then
+    EXPECT_EQ(fake.sent_of<Build>().size(), 20u);
+}
+
+TEST(AiPlanner, WaitsWhileAConstructionSiteStands) {
+    // Given
+    test::FakeAiWorld fake = planning_fake();
+    fake.construction_site = true;
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_TRUE(fake.sent_of<Build>().empty());
+}
+
+TEST(AiPlanner, DoesNotStartBeforeTheOpeningIsDone) {
+    // Given: the opening's storage is undone, no site for it
+    test::FakeAiWorld fake = planning_fake();
+    fake.sites_by_type[BuildingType::Storage] = {};
+    AiBrain brain(fake, OneStorage);
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_TRUE(fake.sent_of<Build>().empty());
+}
+
+TEST(AiPlanner, SavesUpWhenTheProducerOfTheLackingGoodCouldNotBePowered) {
+    // Given: the weapon factory lacks steel, a steelworks can be paid for but its power is short
+    test::FakeAiWorld fake = producer_fake();
+    fake.unpowered = {BuildingType::Steelworks};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_TRUE(fake.sent_of<Build>().empty());
+}
+
+TEST(AiPlanner, BuildsACoalMineWhenPowerIsShortAndAGeneratorStarvesForLowCoal) {
+    // Given: a power deficit tops the needs, a generator waits for coal and coal runs low
+    test::FakeAiWorld fake = planning_fake();
+    fake.deficit = true;
+    fake.starving = true;
+    fake.ore_stock = 0;
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    const auto builds = fake.sent_of<Build>();
+    ASSERT_EQ(builds.size(), 1u);
+    EXPECT_EQ(builds[0].type, BuildingType::Mine);
+}
+
+TEST(AiPlanner, WaitsForTheHaulersWhenAGeneratorStarvesWithCoalInStock) {
+    // Given: a power deficit tops the needs, a generator waits for coal, but coal is in stock
+    test::FakeAiWorld fake = planning_fake();
+    fake.deficit = true;
+    fake.starving = true;
+    fake.stock[world::ItemType::Coal] = world::AiLowStock;
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_TRUE(fake.sent_of<Build>().empty());
 }

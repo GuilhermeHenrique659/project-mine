@@ -17,8 +17,6 @@ struct AiPriorities {
     float power_margin = 0.0f;
     // How much each point of enemy strength near a site cuts its appeal.
     float danger_aversion = 0.0f;
-    // Whether the first barracks comes before the weapon factory.
-    bool early_barracks = false;
 };
 
 AiPriorities ai_priorities(const AiPersonality& personality);

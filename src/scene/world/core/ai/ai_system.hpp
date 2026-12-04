@@ -21,7 +21,7 @@ class RegistryAiWorld;
 class AiSystem : public System {
 public:
     AiSystem(core::Registry& registry, event::EventBus& bus, const Terrain& terrain,
-             const RouteNetwork& network, std::vector<AiBuildStep> order = ai_build_order());
+             const RouteNetwork& network, std::vector<AiBuildStep> opening = ai_opening());
 
     ~AiSystem() override;
 

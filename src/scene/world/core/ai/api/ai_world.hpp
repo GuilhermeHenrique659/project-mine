@@ -65,9 +65,16 @@ public:
     virtual bool is_buildable(BuildingType type) const = 0;
     // Who pays for a building of `type` (see ai_payer()), 0 when none or the type is unknown.
     virtual core::EntityId payer_for(FactionId faction, BuildingType type) const = 0;
+    // The first item of the cost of a building of `type` that the faction holds less of than the
+    // cost asks, counting the inventories that may pay (see ai_payer()) together; none when it
+    // holds every item in total (the cost may just be split across inventories) or the type is unknown.
+    virtual std::optional<Item> lacking_cost(FactionId faction, BuildingType type) const = 0;
     // Whether the faction's generators could not feed its consumers plus a new `type` and keep
     // `margin` (a share) of their power free.
     virtual bool power_short(FactionId faction, BuildingType type, float margin) const = 0;
+    // Whether the power its finished consumers draw already exceeds what its finished generators
+    // give (a fuelled one counts only while it runs).
+    virtual bool power_deficit(FactionId faction) const = 0;
     // Whether a finished fuelled generator of the faction still waits for its fuel.
     virtual bool generator_starving(FactionId faction) const = 0;
     // Whether the faction's workers could not fill every job plus a new `type`'s staffing.
