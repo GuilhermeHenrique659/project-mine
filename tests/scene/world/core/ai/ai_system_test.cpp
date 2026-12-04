@@ -186,10 +186,13 @@ TEST(AiSystem, TheAiStaffsItsOwnFinishedWorkplacesButNoOneElses) {
     // When
     base.think();
 
-    // Then
-    ASSERT_EQ(base.assignments.size(), 1u);
-    EXPECT_EQ(base.assignments[0].building, own);
-    EXPECT_EQ(base.assignments[0].count, base.registry.get<world::Staffing>(own)->needed);
+    // Then: the minimum crew, then the rest, all to its own mine
+    int total = 0;
+    for (const auto& assignment : base.assignments) {
+        EXPECT_EQ(assignment.building, own);
+        total += assignment.count;
+    }
+    EXPECT_EQ(total, base.registry.get<world::Staffing>(own)->needed);
 }
 
 TEST(AiSystem, TheAiPutsTakeHaulersOnEachOfItsLogisticRoutes) {
@@ -374,9 +377,12 @@ TEST(AiSystem, TheAiKeepsSomeIdleWorkersToBuildWith) {
     base.think();
 
     // Then: 10 stay idle for construction
-    ASSERT_EQ(base.assignments.size(), 1u);
-    EXPECT_EQ(base.assignments[0].building, mine);
-    EXPECT_EQ(base.assignments[0].count, 15 - world::AiBuilderReserve);
+    int total = 0;
+    for (const auto& assignment : base.assignments) {
+        EXPECT_EQ(assignment.building, mine);
+        total += assignment.count;
+    }
+    EXPECT_EQ(total, 15 - world::AiBuilderReserve);
 }
 
 TEST(AiSystem, ABuildingItsPowerCouldNotFeedIsPrecededByACoalGenerator) {
@@ -588,11 +594,12 @@ TEST(AiSystem, FactoriesAreStaffedBeforeMines) {
     // When
     base.think();
 
-    // Then
-    ASSERT_EQ(base.assignments.size(), 1u);
-    EXPECT_EQ(base.assignments[0].building, steelworks);
-    EXPECT_EQ(base.assignments[0].count, 50);
-    (void)mine;
+    // Then: the mine's minimum crew, then the steelworks gets all the rest, the mine nothing more
+    ASSERT_EQ(base.assignments.size(), 2u);
+    EXPECT_EQ(base.assignments[0].building, mine);
+    EXPECT_EQ(base.assignments[0].count, world::AiMineMinimumCrew);
+    EXPECT_EQ(base.assignments[1].building, steelworks);
+    EXPECT_EQ(base.assignments[1].count, 50 - world::AiMineMinimumCrew);
 }
 
 TEST(AiSystem, ShortOfWorkersTheAiCallsBackExtraHaulers) {

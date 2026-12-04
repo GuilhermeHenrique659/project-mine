@@ -159,6 +159,44 @@ TEST(AiBrain, AFactoryIsStaffedBeforeTheMines) {
     EXPECT_EQ(assigned[0].workplace, 20u);
 }
 
+TEST(AiBrain, AMineGetsItsMinimumCrewBeforeAFactoryIsStaffed) {
+    // Given: few idle workers, a factory and a mine of an ore the storages lack
+    test::FakeAiWorld fake;
+    fake.idle = AiBuilderReserve + AiMineMinimumCrew;
+    fake.factories = {20};
+    fake.mine_ores.emplace(21, items::IronOre);
+    fake.workplace_list = {workplace(20, 0, 10), workplace(21, 0, 10)};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    const auto assigned = fake.sent_of<AssignWorkers>();
+    ASSERT_EQ(assigned.size(), 1u);
+    EXPECT_EQ(assigned[0].workplace, 21u);
+    EXPECT_EQ(assigned[0].count, AiMineMinimumCrew);
+}
+
+TEST(AiBrain, AMineWithSurplusOreGetsNoMinimumCrew) {
+    // Given: the same, but the storages already hold plenty of the ore
+    test::FakeAiWorld fake;
+    fake.idle = AiBuilderReserve + AiMineMinimumCrew;
+    fake.factories = {20};
+    fake.ore_stock = AiOreSurplus;
+    fake.mine_ores.emplace(21, items::IronOre);
+    fake.workplace_list = {workplace(20, 0, 10), workplace(21, 0, 10)};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    const auto assigned = fake.sent_of<AssignWorkers>();
+    ASSERT_EQ(assigned.size(), 1u);
+    EXPECT_EQ(assigned[0].workplace, 20u);
+}
+
 TEST(AiBrain, AttackOrdersOnlySoldiersNotAlreadyOnTheTarget) {
     // Given: a full attack group, one soldier already ordered on the target
     test::FakeAiWorld fake;

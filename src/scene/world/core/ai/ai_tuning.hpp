@@ -36,6 +36,10 @@ inline constexpr int AiArmySize = 12;
 // jobs lack workers.
 inline constexpr int AiOreSurplus = 500;
 
+// The workers a mine gets before any factory is staffed (a full mine needs 10): enough to
+// keep ore coming in while the idle workers are few.
+inline constexpr int AiMineMinimumCrew = 3;
+
 // The share of its storages' slots an AI lets one good fill: at it the haulers of that ore's
 // mines, or the workers of the factory making it, are called back, so every good keeps room
 // (coal for the generators). They go back only once the good has fallen below
