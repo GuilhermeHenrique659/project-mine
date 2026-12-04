@@ -39,4 +39,11 @@ bool ai_pays_from(const core::Registry& registry, FactionId faction, core::Entit
 core::EntityId ai_payer(const core::Registry& registry, FactionId faction,
                         const std::vector<ItemStack>& cost);
 
+// Gathers a cost spread over several inventories into the commander's: when the commander and
+// the faction's other pays-from inventories (ai_pays_from) together hold the whole cost, moves
+// just what the commander lacks out of those buildings into it and returns the commander;
+// otherwise 0 and nothing moves (not enough in total, no commander, or no room for it).
+core::EntityId ai_gather_cost(core::Registry& registry, FactionId faction,
+                              const std::vector<ItemStack>& cost);
+
 } // namespace world

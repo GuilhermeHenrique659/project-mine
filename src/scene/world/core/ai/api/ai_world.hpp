@@ -71,6 +71,9 @@ public:
     // cost asks, counting the inventories that may pay (see ai_payer()) together; none when it
     // holds every item in total (the cost may just be split across inventories) or the type is unknown.
     virtual std::optional<Item> lacking_cost(FactionId faction, BuildingType type) const = 0;
+    // Gathers the cost of a building of `type`, spread over the faction's inventories, into its
+    // commander's (see ai_gather_cost()) and returns the commander as the payer; 0 when it cannot.
+    virtual core::EntityId gather_cost(FactionId faction, BuildingType type) = 0;
     // Whether the faction's generators could not feed its consumers plus a new `type` and keep
     // `margin` (a share) of their power free.
     virtual bool power_short(FactionId faction, BuildingType type, float margin) const = 0;

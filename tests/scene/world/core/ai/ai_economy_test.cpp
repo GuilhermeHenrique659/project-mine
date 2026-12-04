@@ -154,3 +154,69 @@ TEST(AiPayer, NobodyPaysWhenNoInventoryOfTheFactionHoldsTheWholeCost) {
     // Then
     EXPECT_EQ(payer, 0u);
 }
+
+TEST(AiGatherCost, MovesWhatIsMissingFromSeveralBuildingsIntoTheCommander) {
+    // Given: 60 in the commander, 30 + 30 in two mines: 120 in total for a 100 cost
+    Base base;
+    const core::EntityId commander = base.holder(Rival, 60, true);
+    const core::EntityId first = base.holder(Rival, 30);
+    const core::EntityId second = base.holder(Rival, 30);
+
+    // When
+    const core::EntityId payer = world::ai_gather_cost(base.registry, Rival, base.mine().cost);
+
+    // Then: just the missing 40 moved, the commander pays
+    EXPECT_EQ(payer, commander);
+    EXPECT_EQ(base.registry.get<world::SolidInventory>(commander)->count(world::items::IronOre), 100);
+    const int left = base.registry.get<world::SolidInventory>(first)->count(world::items::IronOre) +
+                     base.registry.get<world::SolidInventory>(second)->count(world::items::IronOre);
+    EXPECT_EQ(left, 20);
+}
+
+TEST(AiGatherCost, MovesNothingWhenTheTotalFallsShort) {
+    // Given: 99 in total
+    Base base;
+    const core::EntityId commander = base.holder(Rival, 50, true);
+    const core::EntityId building = base.holder(Rival, 49);
+
+    // When
+    const core::EntityId payer = world::ai_gather_cost(base.registry, Rival, base.mine().cost);
+
+    // Then
+    EXPECT_EQ(payer, 0u);
+    EXPECT_EQ(base.registry.get<world::SolidInventory>(commander)->count(world::items::IronOre), 50);
+    EXPECT_EQ(base.registry.get<world::SolidInventory>(building)->count(world::items::IronOre), 49);
+}
+
+TEST(AiGatherCost, MovesNothingWhenTheCommanderHasNoRoom) {
+    // Given: the total is held, but the commander's only slot is taken by coal
+    Base base;
+    const core::EntityId commander = base.registry.create("Commander");
+    base.registry.add(commander, world::SolidInventory{1});
+    base.registry.get<world::SolidInventory>(commander)->add(world::items::Coal, 1);
+    base.registry.add(commander, world::AiCommander{});
+    world::set_owner(base.registry, commander, Rival);
+    const core::EntityId first = base.holder(Rival, 50);
+    const core::EntityId second = base.holder(Rival, 50);
+
+    // When
+    const core::EntityId payer = world::ai_gather_cost(base.registry, Rival, base.mine().cost);
+
+    // Then
+    EXPECT_EQ(payer, 0u);
+    EXPECT_EQ(base.registry.get<world::SolidInventory>(first)->count(world::items::IronOre), 50);
+    EXPECT_EQ(base.registry.get<world::SolidInventory>(second)->count(world::items::IronOre), 50);
+}
+
+TEST(AiGatherCost, NobodyGathersWithoutACommander) {
+    // Given
+    Base base;
+    base.holder(Rival, 60);
+    base.holder(Rival, 60);
+
+    // When
+    const core::EntityId payer = world::ai_gather_cost(base.registry, Rival, base.mine().cost);
+
+    // Then
+    EXPECT_EQ(payer, 0u);
+}

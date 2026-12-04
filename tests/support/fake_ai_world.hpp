@@ -74,6 +74,9 @@ public:
         const auto found = lacking_by_type.find(type);
         return found == lacking_by_type.end() ? std::nullopt : std::optional<world::Item>(found->second);
     }
+    // What gather_cost returns (the payer once the cost is gathered; 0 = it cannot be).
+    core::EntityId gathered = 0;
+    core::EntityId gather_cost(world::FactionId, world::BuildingType) override { return gathered; }
     // The types the faction could not power even with no margin kept (power_short).
     std::vector<world::BuildingType> unpowered;
     bool power_short(world::FactionId, world::BuildingType type, float margin) const override {
