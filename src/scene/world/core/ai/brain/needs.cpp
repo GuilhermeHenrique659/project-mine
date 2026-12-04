@@ -139,9 +139,10 @@ std::vector<AiNeedScore> ai_needs(const AiWorld& world, FactionId faction, const
         collector.add(AiNeed::Military, BuildingType::Barracks, AiMilitaryWeight);
     }
 
-    // No supply point near the front (or none at all): an outpost.
+    // An army with no supply point near the front (or none at all): an outpost.
     const core::EntityId target = world.attack_target(faction, 0);
-    const std::optional<TileCoord> front = target == 0 ? std::nullopt : world.building_tile(target);
+    const bool has_army = world.soldier_count(faction).total > 0;
+    const std::optional<TileCoord> front = target == 0 || !has_army ? std::nullopt : world.building_tile(target);
     if (front) {
         const std::optional<int> reach = world.supply_distance(faction, *front);
         if (!reach || *reach > AiOutpostDistance) {

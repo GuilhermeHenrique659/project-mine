@@ -379,11 +379,36 @@ bool RegistryAiWorld::has_walkway(TileCoord origin, TileSize size) const {
     return true;
 }
 
+// The free spot nearest the faction's front (its attack target) that brings supply at least
+// AiOutpostMinGain tiles closer to it; none without a target or a worthwhile spot.
+std::vector<TileCoord> RegistryAiWorld::outpost_sites(FactionId faction, const Construction& construction) const {
+    const std::optional<TileCoord> front = building_tile(attack_target(faction, 0));
+    if (!front) {
+        return {};
+    }
+    const SiteFilter accept = [&](TileCoord tile) { return has_walkway(tile, construction.size); };
+    const std::optional<TileCoord> site =
+        nearest_site(registry_, terrain_, construction, faction, *front, AiOutpostSearchRadius, accept);
+    if (!site) {
+        return {};
+    }
+    const std::optional<int> reach = supply_distance(faction, *front);
+    const auto gap = static_cast<int>(
+        std::lround(std::hypot(static_cast<float>(site->x - front->x), static_cast<float>(site->y - front->y))));
+    if (reach && gap > *reach - AiOutpostMinGain) {
+        return {};
+    }
+    return {*site};
+}
+
 std::vector<TileCoord> RegistryAiWorld::candidate_sites(FactionId faction, BuildingType type,
                                                         std::optional<TileType> ore,
                                                         const std::vector<TileCoord>& cut_off,
                                                         const AiPersonality& personality) const {
     const Construction& construction = *find_construction(type);
+    if (type == BuildingType::StorageOutpost) {
+        return outpost_sites(faction, construction);
+    }
     const TileCoord home = *home_of(faction);
     // A cut-off ore node is left out whole; near home only the very tile.
     const float cut_off_radius = ore ? static_cast<float>(AiUnreachableRadius) : 1.0f;

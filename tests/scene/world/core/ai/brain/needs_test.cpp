@@ -159,22 +159,31 @@ TEST(AiNeeds, ASaturatedArmyWithWeaponsAndAmmoAsksForABarracks) {
     EXPECT_TRUE(needs_of(fake).empty());
 }
 
-TEST(AiNeeds, AFarAttackTargetAsksForAnOutpostButANearOneDoesNot) {
+TEST(AiNeeds, AnArmyWithAFarAttackTargetAsksForAnOutpostAheadOfTheEconomy) {
     // Given
     test::FakeAiWorld fake = satisfied();
     fake.target = 9;
     fake.building_tiles[9] = {100, 100};
     fake.supply_distance_value = world::AiOutpostDistance + 1;
+    fake.soldiers.total = 1;
+    fake.stock[ItemType::IronOre] = 0;
 
     // When
-    const std::optional<AiNeedScore> far = find_need(needs_of(fake), AiNeed::Supply);
+    const std::vector<AiNeedScore> needs = needs_of(fake);
 
     // Then
+    const std::optional<AiNeedScore> far = find_need(needs, AiNeed::Supply);
     ASSERT_TRUE(far.has_value());
     EXPECT_EQ(far->type, BuildingType::StorageOutpost);
+    const std::optional<AiNeedScore> input = find_need(needs, AiNeed::Input);
+    ASSERT_TRUE(input.has_value());
+    EXPECT_GT(far->score, input->score);
 
-    // And
+    // And: a near target, or no army to supply, asks for none
     fake.supply_distance_value = world::AiOutpostDistance;
+    EXPECT_FALSE(find_need(needs_of(fake), AiNeed::Supply).has_value());
+    fake.supply_distance_value = world::AiOutpostDistance + 1;
+    fake.soldiers.total = 0;
     EXPECT_FALSE(find_need(needs_of(fake), AiNeed::Supply).has_value());
 }
 
@@ -231,8 +240,11 @@ TEST(AiNeeds, AHouseOutranksAnyWorkplaceEvenForTheMostAggressiveAI) {
     const std::vector<AiNeedScore> needs = needs_of(fake, personality);
 
     // Then
+    // (the outpost takes no workers, so it may come before the house)
+    const auto first_workplace = std::find_if(needs.begin(), needs.end(),
+                                              [](const AiNeedScore& n) { return n.need != AiNeed::Supply; });
     ASSERT_GE(needs.size(), 4u);
-    EXPECT_EQ(needs[0].need, AiNeed::Housing);
+    EXPECT_EQ(first_workplace->need, AiNeed::Housing);
     EXPECT_TRUE(find_need(needs, AiNeed::Military).has_value());
 }
 
