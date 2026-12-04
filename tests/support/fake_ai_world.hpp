@@ -47,19 +47,32 @@ public:
     void send(const world::AiCommand& command) override { sent.push_back(command); }
     std::vector<world::FactionId> ai_factions() const override { return {world::FactionId{2}}; }
     std::optional<world::TileCoord> home_of(world::FactionId) const override { return home; }
-    int built_count(world::FactionId, world::BuildingType, std::optional<world::TileType>) const override {
-        return built;
+    // How many of a type exist (built_count); a type not listed counts `built`.
+    std::map<world::BuildingType, int> built_by_type;
+    int built_count(world::FactionId, world::BuildingType type, std::optional<world::TileType>) const override {
+        const auto found = built_by_type.find(type);
+        return found == built_by_type.end() ? built : found->second;
     }
     bool has_construction_site(world::FactionId) const override { return construction_site; }
     bool has_producer(world::FactionId) const override { return producer; }
-    bool is_buildable(world::BuildingType) const override { return true; }
+    // The types the catalogue lacks (is_buildable() is false for them).
+    std::vector<world::BuildingType> unbuildable;
+    bool is_buildable(world::BuildingType type) const override {
+        return std::find(unbuildable.begin(), unbuildable.end(), type) == unbuildable.end();
+    }
     core::EntityId payer_for(world::FactionId, world::BuildingType) const override { return payer; }
     bool power_short(world::FactionId, world::BuildingType, float margin) const override {
         return margin > power_free;
     }
     bool generator_starving(world::FactionId) const override { return false; }
     bool workers_short(world::FactionId, world::BuildingType) const override { return false; }
+    // The stock of a good (stock_of); a good not listed falls back to ore_stock / ammo_stock.
+    std::map<world::ItemType, int> stock;
     int stock_of(world::FactionId, world::Item item) const override {
+        const auto found = stock.find(item.type);
+        if (found != stock.end()) {
+            return found->second;
+        }
         return item.type == world::ItemType::Ammo ? ammo_stock : ore_stock;
     }
     // The stock of any other good (the mines' ore).
@@ -69,6 +82,23 @@ public:
     // The ammo the faction's storages hold.
     int ammo_stock = 0;
     std::optional<float> product_fill(world::FactionId, core::EntityId) const override { return std::nullopt; }
+    world::AiWorkforce workforce_value{};
+    world::AiWorkforce workforce(world::FactionId) const override { return workforce_value; }
+    std::optional<float> storage_fill_value;
+    std::optional<float> storage_fill(world::FactionId) const override { return storage_fill_value; }
+    // The centre tile of every building (building_tile); a building not listed is gone.
+    std::map<core::EntityId, world::TileCoord> building_tiles;
+    std::optional<world::TileCoord> building_tile(core::EntityId building) const override {
+        const auto found = building_tiles.find(building);
+        if (found == building_tiles.end()) {
+            return std::nullopt;
+        }
+        return found->second;
+    }
+    std::optional<int> supply_distance_value;
+    std::optional<int> supply_distance(world::FactionId, world::TileCoord) const override {
+        return supply_distance_value;
+    }
     int idle_workers(world::FactionId) const override { return idle; }
     std::vector<world::WorkplaceEntry> workplace_list;
     std::vector<world::WorkplaceEntry> workplaces(world::FactionId) const override { return workplace_list; }

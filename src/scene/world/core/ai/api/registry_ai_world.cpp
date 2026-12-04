@@ -171,23 +171,27 @@ bool RegistryAiWorld::workers_short(FactionId faction, BuildingType type) const 
     if (staffing == nullptr || staffing->needed <= 0) {
         return false;
     }
-    int workers = 0;
-    int jobs = AiBuilderReserve + staffing->needed;
+    const AiWorkforce force = workforce(faction);
+    return AiBuilderReserve + staffing->needed + force.jobs > force.workers;
+}
+
+AiWorkforce RegistryAiWorld::workforce(FactionId faction) const {
+    AiWorkforce force;
     for (const core::Entity& entity : registry_.entities()) {
         if (owner_of(registry_, entity.id) != faction) {
             continue;
         }
-        workers += registry_.has<Worker>(entity.id) ? 1 : 0;
-        jobs += registry_.has<Hauler>(entity.id) ? 1 : 0;
+        force.workers += registry_.has<Worker>(entity.id) ? 1 : 0;
+        force.jobs += registry_.has<Hauler>(entity.id) ? 1 : 0;
         if (const auto* needs = registry_.get<Staffing>(entity.id)) {
-            jobs += needs->needed;
+            force.jobs += needs->needed;
         }
         const auto* housing = registry_.get<Housing>(entity.id);
         if (housing != nullptr && registry_.has<ConstructionSite>(entity.id)) {
-            workers += housing->workers;
+            force.workers += housing->workers;
         }
     }
-    return jobs > workers;
+    return force;
 }
 
 int RegistryAiWorld::stock_of(FactionId faction, Item item) const {
@@ -203,9 +207,8 @@ int RegistryAiWorld::stock_of(FactionId faction, Item item) const {
     return count;
 }
 
-std::optional<float> RegistryAiWorld::stock_fill(FactionId faction, Item item) const {
-    std::size_t slots = 0;
-    std::size_t taken = 0;
+RegistryAiWorld::SlotCount RegistryAiWorld::storage_slots(FactionId faction, std::optional<Item> item) const {
+    SlotCount count;
     for (const core::Entity& entity : registry_.entities()) {
         const Building* storage = registry_.get<Building>(entity.id);
         const SolidInventory* inventory = registry_.get<SolidInventory>(entity.id);
@@ -213,16 +216,51 @@ std::optional<float> RegistryAiWorld::stock_fill(FactionId faction, Item item) c
             owner_of(registry_, entity.id) != faction) {
             continue;
         }
-        slots += inventory->capacity();
+        count.slots += inventory->capacity();
         for (const auto& slot : inventory->slots()) {
-            taken += slot && slot->item.type == item.type ? 1 : 0;
+            count.taken += slot && (!item || slot->item.type == item->type) ? 1 : 0;
         }
     }
-    const auto share = static_cast<float>(static_cast<int>(static_cast<float>(slots) * AiStockShare));
+    return count;
+}
+
+std::optional<float> RegistryAiWorld::stock_fill(FactionId faction, Item item) const {
+    const SlotCount count = storage_slots(faction, item);
+    const auto share = static_cast<float>(static_cast<int>(static_cast<float>(count.slots) * AiStockShare));
     if (share <= 0.0f) {
         return std::nullopt;
     }
-    return static_cast<float>(taken) / share;
+    return static_cast<float>(count.taken) / share;
+}
+
+std::optional<float> RegistryAiWorld::storage_fill(FactionId faction) const {
+    const SlotCount count = storage_slots(faction, std::nullopt);
+    if (count.slots == 0) {
+        return std::nullopt;
+    }
+    return static_cast<float>(count.taken) / static_cast<float>(count.slots);
+}
+
+std::optional<TileCoord> RegistryAiWorld::building_tile(core::EntityId building) const {
+    const Building* placed = registry_.get<Building>(building);
+    if (placed == nullptr) {
+        return std::nullopt;
+    }
+    return building_centre(*placed);
+}
+
+std::optional<int> RegistryAiWorld::supply_distance(FactionId faction, TileCoord tile) const {
+    std::optional<int> nearest;
+    registry_.each<Supply, Building>([&](core::EntityId id, Supply&, Building& supply) {
+        if (owner_of(registry_, id) != faction || registry_.has<ConstructionSite>(id)) {
+            return;
+        }
+        const TileCoord centre = building_centre(supply);
+        const auto away = static_cast<int>(
+            std::lround(std::hypot(static_cast<float>(tile.x - centre.x), static_cast<float>(tile.y - centre.y))));
+        nearest = nearest ? std::min(*nearest, away) : away;
+    });
+    return nearest;
 }
 
 // The good `building` makes that ends up in the storages: a mine's ore, a factory's output.
