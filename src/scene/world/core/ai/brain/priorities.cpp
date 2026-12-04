@@ -21,7 +21,6 @@ AiPriorities ai_priorities(const AiPersonality& personality) {
         std::lround(AiArmySize * (1.0f + AiArmyAggressionSwing * aggression)));
     priorities.power_margin = AiPowerMargin + AiPowerMarginCautionSwing * caution;
     priorities.danger_aversion = AiNeutralDangerAversion * (1.0f + 2.0f * caution);
-    priorities.early_barracks = personality.aggressiveness >= AiEarlyBarracksAggressiveness;
     return priorities;
 }
 

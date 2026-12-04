@@ -6,6 +6,7 @@
 #include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/ai/ai_military.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/power.hpp"
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/construction/construction.hpp"
@@ -83,6 +84,20 @@ TEST(RegistryAiWorld, WorkforceCountsWorkersAgainstTheStaffingOfItsBuildings) {
     EXPECT_EQ(force.jobs, 2 * needed);
 }
 
+TEST(RegistryAiWorld, LackingCostIsTheFirstCostItemHeldLessThanAskedInTotal) {
+    // Given: two storages that together hold the steel of a weapon factory but none of its tools
+    Base base;
+    const core::EntityId first = base.place(world::BuildingType::Storage, {10, 10});
+    const core::EntityId second = base.place(world::BuildingType::Storage, {20, 10});
+    base.registry.get<world::SolidInventory>(first)->add(world::items::Steel, 100);
+    base.registry.get<world::SolidInventory>(second)->add(world::items::Steel, 100);
+
+    // When / Then: tools are what is short
+    EXPECT_EQ(base.view.lacking_cost(Owner, world::BuildingType::WeaponFactory), world::items::Tool);
+    base.registry.get<world::SolidInventory>(first)->add(world::items::Tool, 100);
+    EXPECT_FALSE(base.view.lacking_cost(Owner, world::BuildingType::WeaponFactory).has_value());
+}
+
 TEST(RegistryAiWorld, StorageFillIsTheShareOfSlotsTakenByAnyItem) {
     // Given: a storage with two of its slots taken, by different items
     Base base;
@@ -125,4 +140,19 @@ TEST(RegistryAiWorld, BuildingTileIsTheCentreOfABuildingAndNoneOnceItIsGone) {
     // When / Then
     EXPECT_EQ(base.view.building_tile(outpost), centre);
     EXPECT_FALSE(base.view.building_tile(999999).has_value());
+}
+
+TEST(RegistryAiWorld, PowerDeficitIsTrueOnlyWhileTheFinishedConsumersDrawMoreThanTheRunningSupply) {
+    // Given: a coal generator that is finished but without fuel, and a steelworks
+    Base base;
+    const core::EntityId generator = base.place(world::BuildingType::CoalGenerator, {10, 10});
+    base.place(world::BuildingType::Steelworks, {20, 10});
+    base.registry.get<world::Generator>(generator)->running = false;
+
+    // When / Then: nothing runs, so the steelworks' draw is a deficit
+    EXPECT_TRUE(base.view.power_deficit(Owner));
+
+    // When / Then: once the generator runs, its supply covers the draw
+    base.registry.get<world::Generator>(generator)->running = true;
+    EXPECT_FALSE(base.view.power_deficit(Owner));
 }

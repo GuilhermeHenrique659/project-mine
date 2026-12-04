@@ -47,12 +47,19 @@ std::vector<FactionSnapshot> snapshot_factions(const core::Registry& registry) {
         snapshot.faction = faction;
         snapshot.workers += registry.has<world::Worker>(entity.id) ? 1 : 0;
         snapshot.soldiers += registry.has<world::Soldier>(entity.id) ? 1 : 0;
-        if (registry.has<world::Building>(entity.id)) {
-            (registry.has<world::ConstructionSite>(entity.id) ? snapshot.sites : snapshot.buildings) += 1;
+        if (const auto* building = registry.get<world::Building>(entity.id)) {
+            const bool site = registry.has<world::ConstructionSite>(entity.id);
+            (site ? snapshot.sites : snapshot.buildings) += 1;
+            if (!site) {
+                snapshot.built[building->type] += 1;
+            }
         }
         if (const auto* inventory = registry.get<world::SolidInventory>(entity.id)) {
             snapshot.weapons += inventory->count(world::items::Weapon);
             snapshot.ammo += inventory->count(world::items::Ammo);
+            snapshot.steel += inventory->count(world::items::Steel);
+            snapshot.electronics += inventory->count(world::items::Electronics);
+            snapshot.tools += inventory->count(world::items::Tool);
         }
     }
 
@@ -204,6 +211,14 @@ std::string format_result(const SimResult& result) {
                             f.power_produced_kw, f.power_demand_kw, f.weapons, f.ammo);
         if (f.aggressiveness >= 0.0f) {
             text += std::format(" a={:.2f} c={:.2f}", f.aggressiveness, f.conservativeness);
+        }
+        text += "\n";
+        if (f.aggressiveness < 0.0f) {
+            continue;
+        }
+        text += std::format("    steel {} electronics {} tools {} |", f.steel, f.electronics, f.tools);
+        for (const auto& [type, count] : f.built) {
+            text += std::format(" {} {}", world::building_type_key(type), count);
         }
         text += "\n";
     }

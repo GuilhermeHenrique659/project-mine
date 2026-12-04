@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "scene/world/core/ai/api/ai_world.hpp"
+#include "scene/world/core/ai/brain/build_order.hpp"
 #include "scene/world/core/ai/brain/priorities.hpp"
 
 namespace world {
@@ -19,6 +20,10 @@ struct AiNeedScore {
     std::optional<TileType> ore;
     float score = 0.0f;
 };
+
+// The building that makes `item` for the planner: a mine on the ore of a raw ore, the Steelworks,
+// ElectronicFactory or ToolFactory of steel, electronics or tools; none for any other item.
+std::optional<AiBuildStep> ai_producer_of(Item item);
 
 // Every building the faction lacks, highest score first (ties keep the order of AiNeed): only
 // positive scores, only types the catalogue builds. A need's base weight (AiTuning) is scaled by

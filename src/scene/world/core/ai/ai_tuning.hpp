@@ -20,6 +20,10 @@ inline constexpr float AiSiteRetryInterval = 30.0f;
 // (one bad spot near home must not block the base around it).
 inline constexpr int AiUnreachableRadius = 16;
 
+// How many levels of producers the planner follows when the building it wants costs a good the
+// faction lacks (a weapon factory wants steel: a steelworks; that wants iron ore: a mine).
+inline constexpr int AiProducerDepth = 3;
+
 // How many sites an AI tries per decision before giving up on a step for a while.
 inline constexpr int AiSiteAttempts = 4;
 
@@ -71,8 +75,6 @@ inline constexpr float AiArmyAggressionSwing = 0.5f;
 inline constexpr float AiPowerMarginCautionSwing = 0.2f;
 // The danger aversion of a site choice at the neutral personality (AiPersonality's default).
 inline constexpr float AiNeutralDangerAversion = 1.0f;
-// From this aggressiveness an AI builds its first barracks before its weapon factory.
-inline constexpr float AiEarlyBarracksAggressiveness = 0.7f;
 
 // A mine's worth of reach: its site search's distance_scale grows by 1/AiMinesPerReach per mine.
 inline constexpr int AiMinesPerReach = 10;
@@ -81,12 +83,18 @@ inline constexpr int AiMinesPerReach = 10;
 // personality weights (x 0.5..1.5). Housing is the highest of all, and half of it still beats
 // the largest weighted workplace need (1.5 x 35), so a house always comes before a new workplace.
 inline constexpr float AiHousingWeight = 100.0f;
-// Power outranks the workplaces, so they are not built on a dim grid.
-inline constexpr float AiPowerWeight = 40.0f;
+// Power outranks the workplaces even at the lowest personality weight (0.5 x 80 > 35), so
+// they are not built on a dim grid.
+inline constexpr float AiPowerWeight = 80.0f;
+// A faction whose consumers already draw more than its generators give: it outranks housing at
+// any personality (0.5 x 400 > 1.5 x 100), since unpowered workplaces produce nothing and houses
+// only draw more.
+inline constexpr float AiPowerDeficitWeight = 400.0f;
 // A mine or intermediate factory whose good runs low.
 inline constexpr float AiInputWeight = 35.0f;
-// The next link of a production chain.
-inline constexpr float AiChainLinkWeight = 30.0f;
+// The next link of a production chain: above an input, as ore stock runs low all the time
+// and more mines would otherwise always come first.
+inline constexpr float AiChainLinkWeight = 40.0f;
 // A barracks to raise the army cap.
 inline constexpr float AiMilitaryWeight = 30.0f;
 // A supply outpost near the front.

@@ -90,6 +90,20 @@ private:
 
 } // namespace
 
+std::optional<AiBuildStep> ai_producer_of(Item item) {
+    for (const OreMine& mine : OreMines) {
+        if (mine.item == item) {
+            return AiBuildStep{BuildingType::Mine, mine.ore};
+        }
+    }
+    for (const Intermediate& made : Intermediates) {
+        if (made.item == item) {
+            return AiBuildStep{made.factory, std::nullopt};
+        }
+    }
+    return std::nullopt;
+}
+
 std::vector<AiNeedScore> ai_needs(const AiWorld& world, FactionId faction, const AiPersonality& personality,
                                   const AiPriorities& priorities) {
     NeedCollector collector(world, faction, personality);
@@ -98,7 +112,9 @@ std::vector<AiNeedScore> ai_needs(const AiWorld& world, FactionId faction, const
     if (force.jobs > force.workers) {
         collector.add(AiNeed::Housing, BuildingType::House, AiHousingWeight);
     }
-    if (world.power_short(faction, BuildingType::WeaponFactory, priorities.power_margin)) {
+    if (world.power_deficit(faction)) {
+        collector.add(AiNeed::Power, BuildingType::CoalGenerator, AiPowerDeficitWeight);
+    } else if (world.power_short(faction, BuildingType::WeaponFactory, priorities.power_margin)) {
         collector.add(AiNeed::Power, BuildingType::CoalGenerator, AiPowerWeight);
     }
     for (const OreMine& mine : OreMines) {

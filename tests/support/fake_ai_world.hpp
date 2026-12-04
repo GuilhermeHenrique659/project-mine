@@ -22,6 +22,8 @@ public:
     bool producer = true;
     core::EntityId payer = 1;
     std::vector<world::TileCoord> sites;
+    // The sites of a type (candidate_sites); a type not listed falls back to `sites`.
+    std::map<world::BuildingType, std::vector<world::TileCoord>> sites_by_type;
     int idle = 0;
     world::AiSoldierCount soldiers{};
     std::vector<world::AiRecruiter> barracks;
@@ -60,11 +62,32 @@ public:
     bool is_buildable(world::BuildingType type) const override {
         return std::find(unbuildable.begin(), unbuildable.end(), type) == unbuildable.end();
     }
-    core::EntityId payer_for(world::FactionId, world::BuildingType) const override { return payer; }
-    bool power_short(world::FactionId, world::BuildingType, float margin) const override {
+    // The payer of a type (payer_for); a type not listed falls back to `payer`.
+    std::map<world::BuildingType, core::EntityId> payer_by_type;
+    core::EntityId payer_for(world::FactionId, world::BuildingType type) const override {
+        const auto found = payer_by_type.find(type);
+        return found == payer_by_type.end() ? payer : found->second;
+    }
+    // The first lacking cost item of a type (lacking_cost); a type not listed lacks nothing.
+    std::map<world::BuildingType, world::Item> lacking_by_type;
+    std::optional<world::Item> lacking_cost(world::FactionId, world::BuildingType type) const override {
+        const auto found = lacking_by_type.find(type);
+        return found == lacking_by_type.end() ? std::nullopt : std::optional<world::Item>(found->second);
+    }
+    // The types the faction could not power even with no margin kept (power_short).
+    std::vector<world::BuildingType> unpowered;
+    bool power_short(world::FactionId, world::BuildingType type, float margin) const override {
+        if (margin <= 0.0f && std::find(unpowered.begin(), unpowered.end(), type) != unpowered.end()) {
+            return true;
+        }
         return margin > power_free;
     }
-    bool generator_starving(world::FactionId) const override { return false; }
+    // Whether the demand exceeds the running supply (power_deficit).
+    bool deficit = false;
+    bool power_deficit(world::FactionId) const override { return deficit; }
+    // Whether a fuelled generator waits for its fuel (generator_starving).
+    bool starving = false;
+    bool generator_starving(world::FactionId) const override { return starving; }
     bool workers_short(world::FactionId, world::BuildingType) const override { return false; }
     // The stock of a good (stock_of); a good not listed falls back to ore_stock / ammo_stock.
     std::map<world::ItemType, int> stock;
@@ -117,12 +140,13 @@ public:
         }
         return found->second;
     }
-    std::vector<world::TileCoord> candidate_sites(world::FactionId, world::BuildingType,
+    std::vector<world::TileCoord> candidate_sites(world::FactionId, world::BuildingType type,
                                                   std::optional<world::TileType>,
                                                   const std::vector<world::TileCoord>&,
                                                   const world::AiPersonality&) const override {
         ++site_queries;
-        return sites;
+        const auto found = sites_by_type.find(type);
+        return found == sites_by_type.end() ? sites : found->second;
     }
     world::AiPersonality personality(world::FactionId) const override { return personality_value; }
     bool can_walk_from_home(world::FactionId, world::TileCoord) const override { return true; }

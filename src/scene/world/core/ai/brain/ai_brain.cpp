@@ -23,8 +23,8 @@ AiPersonality site_personality(AiPersonality personality, const AiPriorities& pr
 
 } // namespace
 
-AiBrain::AiBrain(AiWorld& world, std::vector<AiBuildStep> order)
-    : world_(world), order_(std::move(order)) {}
+AiBrain::AiBrain(AiWorld& world, std::vector<AiBuildStep> opening)
+    : world_(world), opening_(std::move(opening)) {}
 
 int AiBrain::mines_of(FactionId faction) const {
     int mines = 0;
@@ -44,8 +44,8 @@ void AiBrain::think(FactionId faction, float clock) {
     use_workforce(world_, faction);
     const AiPersonality personality = world_.personality(faction);
     const AiPriorities priorities = ai_priorities(personality);
-    expand(world_, memory, personal_build_order(order_, priorities), site_personality(personality, priorities, mines_of(faction)),
-           priorities.power_margin, faction, clock);
+    expand(world_, memory, opening_, personality, priorities, site_personality(personality, priorities, mines_of(faction)),
+           faction, clock);
     recruit(world_, faction, priorities.army_per_barracks);
     exterminate(world_, memory, priorities, faction, *home);
 }

@@ -65,7 +65,7 @@ struct AiBase {
         bus, [this](const world::HaulersRequested& request) { haulers.push_back(request); });
 
     // Like a real base, with its headquarters' workers unless told how many.
-    explicit AiBase(std::vector<world::AiBuildStep> build_order = world::ai_build_order(),
+    explicit AiBase(std::vector<world::AiBuildStep> build_order = world::ai_opening(),
                     int workers = world::HeadquartersWorkers)
         : order(std::move(build_order)) {
         world::track_buildings(registry);
@@ -370,7 +370,7 @@ struct ChainBase : AiBase {
 
 TEST(AiSystem, TheAiKeepsSomeIdleWorkersToBuildWith) {
     // Given: its mine needs 10 workers, it has 15 idle
-    AiBase base(world::ai_build_order(), 15);
+    AiBase base(world::ai_opening(), 15);
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
 
     // When
@@ -524,7 +524,7 @@ TEST(AiSystem, ALongerLogisticRouteGetsMoreHaulers) {
 
 TEST(AiSystem, HaulersAreOnlyTakenFromIdleWorkersBeyondTheBuilderReserve) {
     // Given: a long route that would want several haulers, and 1 idle worker beyond the reserve
-    AiBase base(world::ai_build_order(), world::AiBuilderReserve + 1);
+    AiBase base(world::ai_opening(), world::AiBuilderReserve + 1);
     const world::TileCoord iron = base.nearest_iron();
     const core::EntityId mine = base.place(world::BuildingType::Mine, iron, true);
     base.registry.remove<world::Staffing>(mine); // only the haulers want workers here
@@ -544,7 +544,7 @@ TEST(AiSystem, HaulersAreOnlyTakenFromIdleWorkersBeyondTheBuilderReserve) {
 
 TEST(AiSystem, EveryRouteGetsItsMinimumHaulersBeforeWorkplacesAreStaffed) {
     // Given: a mine needing workers and its route to the storage, with only two workers to spare
-    AiBase base(world::ai_build_order(), world::AiBuilderReserve + world::AiHaulersPerRoute);
+    AiBase base(world::ai_opening(), world::AiBuilderReserve + world::AiHaulersPerRoute);
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
     const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
     base.network.rebuild(base.registry, base.terrain);

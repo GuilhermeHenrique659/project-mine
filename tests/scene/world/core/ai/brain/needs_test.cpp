@@ -1,3 +1,4 @@
+#include <optional>
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -32,9 +33,10 @@ std::vector<AiNeedScore> needs_of(const test::FakeAiWorld& fake, const world::Ai
     return world::ai_needs(fake, Faction, personality, world::ai_priorities(personality));
 }
 
-const AiNeedScore* find_need(const std::vector<AiNeedScore>& needs, AiNeed need) {
+std::optional<AiNeedScore> find_need(const std::vector<AiNeedScore>& needs, AiNeed need) {
     const auto found = std::find_if(needs.begin(), needs.end(), [&](const AiNeedScore& n) { return n.need == need; });
-    return found == needs.end() ? nullptr : &*found;
+    if (found == needs.end()) { return std::nullopt; }
+    return *found;
 }
 
 } // namespace
@@ -104,11 +106,11 @@ TEST(AiNeeds, ALowIntermediateAsksForAnotherFactoryOnlyOnceOneStands) {
     const std::vector<AiNeedScore> needs = needs_of(fake);
 
     // Then: the steelworks is an input need, the missing tool factory a chain link instead
-    const AiNeedScore* steel = find_need(needs, AiNeed::Input);
-    ASSERT_NE(steel, nullptr);
+    const std::optional<AiNeedScore> steel = find_need(needs, AiNeed::Input);
+    ASSERT_TRUE(steel.has_value());
     EXPECT_EQ(steel->type, BuildingType::Steelworks);
-    const AiNeedScore* tools = find_need(needs, AiNeed::ChainLink);
-    ASSERT_NE(tools, nullptr);
+    const std::optional<AiNeedScore> tools = find_need(needs, AiNeed::ChainLink);
+    ASSERT_TRUE(tools.has_value());
     EXPECT_EQ(tools->type, BuildingType::ToolFactory);
     EXPECT_EQ(needs.size(), 2u);
 }
@@ -165,15 +167,15 @@ TEST(AiNeeds, AFarAttackTargetAsksForAnOutpostButANearOneDoesNot) {
     fake.supply_distance_value = world::AiOutpostDistance + 1;
 
     // When
-    const AiNeedScore* far = find_need(needs_of(fake), AiNeed::Supply);
+    const std::optional<AiNeedScore> far = find_need(needs_of(fake), AiNeed::Supply);
 
     // Then
-    ASSERT_NE(far, nullptr);
+    ASSERT_TRUE(far.has_value());
     EXPECT_EQ(far->type, BuildingType::StorageOutpost);
 
     // And
     fake.supply_distance_value = world::AiOutpostDistance;
-    EXPECT_EQ(find_need(needs_of(fake), AiNeed::Supply), nullptr);
+    EXPECT_FALSE(find_need(needs_of(fake), AiNeed::Supply).has_value());
 }
 
 TEST(AiNeeds, StoragesFillingUpAskForAnotherStorage) {
@@ -231,7 +233,7 @@ TEST(AiNeeds, AHouseOutranksAnyWorkplaceEvenForTheMostAggressiveAI) {
     // Then
     ASSERT_GE(needs.size(), 4u);
     EXPECT_EQ(needs[0].need, AiNeed::Housing);
-    EXPECT_NE(find_need(needs, AiNeed::Military), nullptr);
+    EXPECT_TRUE(find_need(needs, AiNeed::Military).has_value());
 }
 
 TEST(AiNeeds, AggressivenessRaisesTheMilitaryNeed) {
@@ -244,12 +246,12 @@ TEST(AiNeeds, AggressivenessRaisesTheMilitaryNeed) {
     fake.soldiers.total = 1000;
 
     // When
-    const AiNeedScore* low = find_need(needs_of(fake, peaceful), AiNeed::Military);
-    const AiNeedScore* high = find_need(needs_of(fake, warlike), AiNeed::Military);
+    const std::optional<AiNeedScore> low = find_need(needs_of(fake, peaceful), AiNeed::Military);
+    const std::optional<AiNeedScore> high = find_need(needs_of(fake, warlike), AiNeed::Military);
 
     // Then
-    ASSERT_NE(low, nullptr);
-    ASSERT_NE(high, nullptr);
+    ASSERT_TRUE(low.has_value());
+    ASSERT_TRUE(high.has_value());
     EXPECT_GT(high->score, low->score);
 }
 
@@ -263,5 +265,23 @@ TEST(AiNeeds, ATypeTheCatalogueDoesNotBuildIsLeftOut) {
     const std::vector<AiNeedScore> needs = needs_of(fake);
 
     // Then
-    EXPECT_EQ(find_need(needs, AiNeed::ChainLink), nullptr);
+    EXPECT_FALSE(find_need(needs, AiNeed::ChainLink).has_value());
+}
+
+TEST(AiNeeds, APowerDeficitOutranksHousingEvenForTheLeastCautiousAIWithTheMostHousingPressure) {
+    // Given: jobs far beyond the workers and the consumers beyond the generators
+    test::FakeAiWorld fake = satisfied();
+    fake.workforce_value = {10, 100};
+    fake.deficit = true;
+    world::AiPersonality personality;
+    personality.conservativeness = 0.0f;
+
+    // When
+    const std::vector<AiNeedScore> needs = needs_of(fake, personality);
+
+    // Then
+    ASSERT_GE(needs.size(), 2u);
+    EXPECT_EQ(needs[0].need, AiNeed::Power);
+    EXPECT_EQ(needs[0].type, BuildingType::CoalGenerator);
+    EXPECT_TRUE(find_need(needs, AiNeed::Housing).has_value());
 }
