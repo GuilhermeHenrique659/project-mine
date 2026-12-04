@@ -60,8 +60,12 @@ public:
     bool generator_starving(world::FactionId) const override { return false; }
     bool workers_short(world::FactionId, world::BuildingType) const override { return false; }
     int stock_of(world::FactionId, world::Item item) const override {
-        return item.type == world::ItemType::Ammo ? ammo_stock : 0;
+        return item.type == world::ItemType::Ammo ? ammo_stock : ore_stock;
     }
+    // The stock of any other good (the mines' ore).
+    int ore_stock = 0;
+    // The ore each mine digs (mine_ore); a workplace not listed is not a mine.
+    std::map<core::EntityId, world::Item> mine_ores;
     // The ammo the faction's storages hold.
     int ammo_stock = 0;
     std::optional<float> product_fill(world::FactionId, core::EntityId) const override { return std::nullopt; }
@@ -76,7 +80,13 @@ public:
     }
     world::HaulMode haul_mode(core::EntityId) const override { return world::HaulMode::Take; }
     bool feeds_generator(core::EntityId) const override { return false; }
-    std::optional<world::Item> mine_ore(core::EntityId) const override { return std::nullopt; }
+    std::optional<world::Item> mine_ore(core::EntityId building) const override {
+        const auto found = mine_ores.find(building);
+        if (found == mine_ores.end()) {
+            return std::nullopt;
+        }
+        return found->second;
+    }
     std::vector<world::TileCoord> candidate_sites(world::FactionId, world::BuildingType,
                                                   std::optional<world::TileType>,
                                                   const std::vector<world::TileCoord>&,
