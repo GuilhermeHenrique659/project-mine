@@ -56,7 +56,9 @@ std::vector<FactionSnapshot> snapshot_factions(const core::Registry& registry) {
         }
         if (const auto* inventory = registry.get<world::SolidInventory>(entity.id)) {
             snapshot.weapons += inventory->count(world::items::Weapon);
-            snapshot.ammo += inventory->count(world::items::Ammo);
+            const int ammo = inventory->count(world::items::Ammo);
+            snapshot.ammo += ammo;
+            snapshot.ammo_stock += registry.has<world::Building>(entity.id) ? ammo : 0;
             snapshot.steel += inventory->count(world::items::Steel);
             snapshot.electronics += inventory->count(world::items::Electronics);
             snapshot.tools += inventory->count(world::items::Tool);
@@ -206,9 +208,9 @@ std::string format_result(const SimResult& result) {
                                    result.seed, result.minutes, result.worst_second_ms,
                                    result.average_second_ms);
     for (const FactionSnapshot& f : result.factions) {
-        text += std::format("  faction {}: workers {} soldiers {} buildings {} sites {} power {}/{} kW weapons {} ammo {}",
+        text += std::format("  faction {}: workers {} soldiers {} buildings {} sites {} power {}/{} kW weapons {} ammo {} (stock {} carried {})",
                             static_cast<int>(f.faction), f.workers, f.soldiers, f.buildings, f.sites,
-                            f.power_produced_kw, f.power_demand_kw, f.weapons, f.ammo);
+                            f.power_produced_kw, f.power_demand_kw, f.weapons, f.ammo, f.ammo_stock, f.ammo - f.ammo_stock);
         if (f.aggressiveness >= 0.0f) {
             text += std::format(" a={:.2f} c={:.2f}", f.aggressiveness, f.conservativeness);
         }

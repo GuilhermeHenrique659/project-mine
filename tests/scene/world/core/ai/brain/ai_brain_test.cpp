@@ -523,3 +523,76 @@ TEST(AiPlanner, WaitsForTheHaulersWhenAGeneratorStarvesWithCoalInStock) {
     // Then
     EXPECT_TRUE(fake.sent_of<Build>().empty());
 }
+
+TEST(AiBrain, DoesNotRecruitWhileTheAmmoOnlyCoversTheDrySoldiers) {
+    // Given: a barracks with a weapon, one armed soldier dry, ammo for that soldier only
+    test::FakeAiWorld fake;
+    fake.soldiers = {1, 0, 1};
+    fake.barracks = {{10, 5, 0}};
+    fake.ammo_stock = items::Ammo.max_stack;
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_TRUE(fake.sent_of<Recruit>().empty());
+
+    // And: ammo for the dry soldier and the recruit
+    fake.ammo_stock = 2 * items::Ammo.max_stack;
+    brain.think(Faction, 1.0f);
+    EXPECT_EQ(fake.sent_of<Recruit>().size(), 1u);
+}
+
+namespace {
+
+LogisticEntry supply_route(core::EntityId from, core::EntityId to, BuildingType to_type) {
+    LogisticEntry route;
+    route.key = {from, to};
+    route.length = 4;
+    route.to_type = to_type;
+    return route;
+}
+
+int haulers_requested(const test::FakeAiWorld& fake, core::EntityId to) {
+    int total = 0;
+    for (const RequestHaulers& request : fake.sent_of<RequestHaulers>()) {
+        total += request.route.to == to ? request.count : 0;
+    }
+    return total;
+}
+
+} // namespace
+
+TEST(AiBrain, DrySoldiersWithAmmoInStockGetTheSupplyRoutesTheMaximumHaulers) {
+    // Given: a short route to a barracks and one to a factory, workers to spare
+    test::FakeAiWorld fake;
+    fake.idle = AiBuilderReserve + 40;
+    fake.route_list = {supply_route(1, 20, BuildingType::AmmoFactory), supply_route(1, 10, BuildingType::Barracks)};
+    fake.soldiers = {5, 0, 2};
+    fake.ammo_stock = 50;
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_EQ(haulers_requested(fake, 10), AiMaxHaulersPerRoute);
+    EXPECT_LT(haulers_requested(fake, 20), AiMaxHaulersPerRoute);
+}
+
+TEST(AiBrain, WithoutDrySoldiersTheSupplyRouteKeepsItsLengthBasedHaulers) {
+    // Given
+    test::FakeAiWorld fake;
+    fake.idle = AiBuilderReserve + 40;
+    fake.route_list = {supply_route(1, 10, BuildingType::Barracks)};
+    fake.soldiers = {5, 0, 0};
+    fake.ammo_stock = 50;
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_LT(haulers_requested(fake, 10), AiMaxHaulersPerRoute);
+}
