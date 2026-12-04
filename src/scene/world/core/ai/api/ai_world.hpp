@@ -29,6 +29,13 @@ struct AiSoldierCount {
     int unarmed = 0;
 };
 
+// The faction's people against its jobs: workers are its Worker entities; jobs are the staffing
+// of all its buildings plus its haulers (the builder reserve is not counted).
+struct AiWorkforce {
+    int workers = 0;
+    int jobs = 0;
+};
+
 // All an AI sees of the world and everything it can do in it: the one door between its
 // decisions and the registry, the bus, the terrain and the route network, so a decision can be
 // tested against a fake. Queries return plain data (ids, counts, tiles), never registry
@@ -70,6 +77,16 @@ public:
     // How much room what `building` makes takes in the faction's storages, as a share of what
     // one good may fill (1 = all of it); none when it makes no stored good or without storages.
     virtual std::optional<float> product_fill(FactionId faction, core::EntityId building) const = 0;
+
+    // The faction's workers against its jobs.
+    virtual AiWorkforce workforce(FactionId faction) const = 0;
+    // The share of all slots of the faction's storages that hold anything; none without storages.
+    virtual std::optional<float> storage_fill(FactionId faction) const = 0;
+    // The centre tile of a building; none when it is gone.
+    virtual std::optional<TileCoord> building_tile(core::EntityId building) const = 0;
+    // Tiles from `tile` to the faction's nearest finished supply point (a building with
+    // Supply); none when it has none.
+    virtual std::optional<int> supply_distance(FactionId faction, TileCoord tile) const = 0;
 
     // -- Workers and routes --
     // The faction's idle workers.

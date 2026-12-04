@@ -41,7 +41,7 @@ Steps (each through the implementer, sims before/after, `finish-feature` into `e
 
 - f0. [x] Recruiting gated by ammo: barracks + storages hold a full stack per soldier armed (`feature/ai-ammo-supply`). A "starved factory releases its workers" rule was tried there and dropped: it made the economy oscillate (seed 2024 went from about 60 weapons per AI to 0).
 - f1. [x] Mine minimum crew in `staff()`.
-- f2. [ ] `AiWorld` queries the planner needs (jobs vs workers, stock and throughput per item, chain links built, storage fill, front position) and `brain/needs.*` scoring with personality weights. Pure, fully tested against the fake world.
+- f2. [x] (no per-item throughput query: `stock_of` is enough for now) `AiWorld` queries the planner needs (jobs vs workers, stock and throughput per item, chain links built, storage fill, front position) and `brain/needs.*` scoring with personality weights. Pure, fully tested against the fake world.
 - f3. [ ] Replace the fixed build order with opening + planner in `expand()`, with no ending, and saving up for the top need. Remove `personal_build_order` and `early_barracks`.
 - f4. [ ] Frontline outposts (step 4 below): when the attack target is farther than `AiOutpostDistance` from every own supply, build a Storage Outpost on own ground nearest the target. Put-haul routes from the storages carry Weapon/Ammo (and Fuel from a Liquid Storage) to it. Dry attackers already restock at the nearest Supply (the `ResupplySystem` serves any `Supply`, outposts included) and then resume their attack order.
 - f5. [ ] Ammo to the barracks: check why storages hold 1000+ ammo while soldiers stay dry (haulers on the Supply routes), and fix it.

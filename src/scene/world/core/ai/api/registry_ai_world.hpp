@@ -36,6 +36,11 @@ public:
     int stock_of(FactionId faction, Item item) const override;
     std::optional<float> product_fill(FactionId faction, core::EntityId building) const override;
 
+    AiWorkforce workforce(FactionId faction) const override;
+    std::optional<float> storage_fill(FactionId faction) const override;
+    std::optional<TileCoord> building_tile(core::EntityId building) const override;
+    std::optional<int> supply_distance(FactionId faction, TileCoord tile) const override;
+
     int idle_workers(FactionId faction) const override;
     std::vector<WorkplaceEntry> workplaces(FactionId faction) const override;
     std::vector<LogisticEntry> routes(FactionId faction) const override;
@@ -59,6 +64,12 @@ public:
                                                    const std::vector<core::EntityId>& soldiers) const override;
 
 private:
+    // Slots of the faction's storages: how many there are and how many hold `item` (any item when none).
+    struct SlotCount {
+        std::size_t slots = 0;
+        std::size_t taken = 0;
+    };
+    SlotCount storage_slots(FactionId faction, std::optional<Item> item) const;
     std::optional<float> stock_fill(FactionId faction, Item item) const;
     std::optional<Item> product_of(core::EntityId building) const;
     bool has_walkway(TileCoord origin, TileSize size) const;

@@ -77,4 +77,28 @@ inline constexpr float AiEarlyBarracksAggressiveness = 0.7f;
 // A mine's worth of reach: its site search's distance_scale grows by 1/AiMinesPerReach per mine.
 inline constexpr int AiMinesPerReach = 10;
 
+// The dynamic build planner's needs (brain/needs.hpp): the base score of each need, before the
+// personality weights (x 0.5..1.5). Housing is the highest of all, and half of it still beats
+// the largest weighted workplace need (1.5 x 35), so a house always comes before a new workplace.
+inline constexpr float AiHousingWeight = 100.0f;
+// Power outranks the workplaces, so they are not built on a dim grid.
+inline constexpr float AiPowerWeight = 40.0f;
+// A mine or intermediate factory whose good runs low.
+inline constexpr float AiInputWeight = 35.0f;
+// The next link of a production chain.
+inline constexpr float AiChainLinkWeight = 30.0f;
+// A barracks to raise the army cap.
+inline constexpr float AiMilitaryWeight = 30.0f;
+// A supply outpost near the front.
+inline constexpr float AiSupplyWeight = 20.0f;
+// A storage when the storages fill up.
+inline constexpr float AiStorageWeight = 20.0f;
+
+// A good below this much in the storages counts as running low (a stack holds 100).
+inline constexpr int AiLowStock = 200;
+// From this share of its slots taken, the storages are full enough to ask for another.
+inline constexpr float AiStorageFullShare = 0.8f;
+// Tiles from the attack target to the nearest own supply point beyond which an outpost is needed.
+inline constexpr int AiOutpostDistance = 40;
+
 } // namespace world
