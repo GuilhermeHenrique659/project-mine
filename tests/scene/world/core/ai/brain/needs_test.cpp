@@ -297,3 +297,25 @@ TEST(AiNeeds, APowerDeficitOutranksHousingEvenForTheLeastCautiousAIWithTheMostHo
     EXPECT_EQ(needs[0].type, BuildingType::CoalGenerator);
     EXPECT_TRUE(find_need(needs, AiNeed::Housing).has_value());
 }
+
+TEST(AiNeeds, DrySoldiersWithLowAmmoAskForAnotherAmmoFactory) {
+    // Given: soldiers dry, an Ammo Factory standing, the ammo stock low
+    test::FakeAiWorld fake = satisfied();
+    fake.soldiers.dry = 3;
+    fake.stock[ItemType::Ammo] = world::AiLowStock - 1;
+
+    // When
+    const std::vector<AiNeedScore> needs = needs_of(fake);
+
+    // Then
+    ASSERT_EQ(needs.size(), 1u);
+    EXPECT_EQ(needs[0].need, AiNeed::Input);
+    EXPECT_EQ(needs[0].type, BuildingType::AmmoFactory);
+
+    // And: with no dry soldier, or with the stock high, it asks for nothing
+    fake.soldiers.dry = 0;
+    EXPECT_TRUE(needs_of(fake).empty());
+    fake.soldiers.dry = 3;
+    fake.stock[ItemType::Ammo] = world::AiLowStock;
+    EXPECT_TRUE(needs_of(fake).empty());
+}

@@ -483,7 +483,9 @@ AiSoldierCount RegistryAiWorld::soldier_count(FactionId faction) const {
         }
         ++count.total;
         const auto* carried = registry_.get<SolidInventory>(id);
-        count.unarmed += carried == nullptr || carried->count(items::Weapon) == 0 ? 1 : 0;
+        const bool armed = carried != nullptr && carried->count(items::Weapon) > 0;
+        count.unarmed += armed ? 0 : 1;
+        count.dry += armed && carried->count(items::Ammo) == 0 ? 1 : 0;
     });
     return count;
 }

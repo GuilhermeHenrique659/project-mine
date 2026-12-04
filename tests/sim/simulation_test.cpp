@@ -171,3 +171,25 @@ TEST(Simulation, TraitOverridesReplaceTheSeededTraitsOfEveryAi) {
         EXPECT_FLOAT_EQ(result.factions[i].conservativeness, seeded.factions[i].conservativeness);
     }
 }
+
+TEST(Simulation, SnapshotSplitsAmmoHeldInBuildingsFromAmmoCarriedByUnits) {
+    // Given: a barracks holding 7 ammo and a soldier carrying 3
+    core::Registry registry;
+    const core::EntityId barracks = add_unit(registry, Enemy);
+    registry.add(barracks, world::Building{});
+    world::SolidInventory stock(4);
+    stock.add(world::items::Ammo, 7);
+    registry.add(barracks, std::move(stock));
+    const core::EntityId soldier = add_unit(registry, Enemy);
+    world::SolidInventory carried(4);
+    carried.add(world::items::Ammo, 3);
+    registry.add(soldier, std::move(carried));
+
+    // When
+    const auto snapshots = sim::snapshot_factions(registry);
+
+    // Then
+    ASSERT_EQ(snapshots.size(), 1u);
+    EXPECT_EQ(snapshots[0].ammo, 10);
+    EXPECT_EQ(snapshots[0].ammo_stock, 7);
+}

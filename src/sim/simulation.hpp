@@ -24,7 +24,8 @@ struct FactionSnapshot {
     int power_produced_kw = 0;
     int power_demand_kw = 0;
     int weapons = 0;
-    int ammo = 0;
+    int ammo = 0;       // everything the faction's inventories hold
+    int ammo_stock = 0; // the part of it held in buildings (the rest is carried by units)
     // Finished buildings by type, and the stock of the intermediates (steel, electronics, tools).
     std::map<world::BuildingType, int> built;
     int steel = 0;

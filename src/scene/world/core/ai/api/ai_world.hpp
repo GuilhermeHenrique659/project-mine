@@ -23,10 +23,12 @@ struct AiRecruiter {
     int ammo = 0;
 };
 
-// How many soldiers a faction has, and how many of them carry no weapon.
+// How many soldiers a faction has, how many of them carry no weapon, and how many hold a
+// weapon but no ammo (dry).
 struct AiSoldierCount {
     int total = 0;
     int unarmed = 0;
+    int dry = 0;
 };
 
 // The faction's people against its jobs: workers are its Worker entities; jobs are the staffing

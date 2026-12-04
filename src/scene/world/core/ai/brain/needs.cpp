@@ -129,6 +129,11 @@ std::vector<AiNeedScore> ai_needs(const AiWorld& world, FactionId faction, const
             collector.add(AiNeed::Input, made.factory, AiInputWeight);
         }
     }
+    // Soldiers dry while the ammo stock runs low: the one Ammo Factory is not enough.
+    if (world.soldier_count(faction).dry > 0 && world.stock_of(faction, items::Ammo) < AiLowStock &&
+        world.built_count(faction, BuildingType::AmmoFactory, std::nullopt) > 0) {
+        collector.add(AiNeed::Input, BuildingType::AmmoFactory, AiInputWeight);
+    }
     collector.add_first_missing(ArmsChain);
     collector.add_first_missing(FuelChain);
 

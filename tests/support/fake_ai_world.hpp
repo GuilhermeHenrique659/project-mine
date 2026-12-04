@@ -125,7 +125,8 @@ public:
     int idle_workers(world::FactionId) const override { return idle; }
     std::vector<world::WorkplaceEntry> workplace_list;
     std::vector<world::WorkplaceEntry> workplaces(world::FactionId) const override { return workplace_list; }
-    std::vector<world::LogisticEntry> routes(world::FactionId) const override { return {}; }
+    std::vector<world::LogisticEntry> route_list;
+    std::vector<world::LogisticEntry> routes(world::FactionId) const override { return route_list; }
     // The factories (is_factory).
     std::vector<core::EntityId> factories;
     bool is_factory(core::EntityId building) const override {
