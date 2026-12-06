@@ -19,6 +19,12 @@ file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/*.cpp
 # forem usados, adicione aqui:
 #   tmxlite
 #   enet ws2_32   (e copie lib/libenet-7.dll para junto do exe)
+if(NOT WIN32)
+    include(FetchContent)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git GIT_TAG 5.5 GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(raylib)
+endif()
 file(RELATIVE_PATH LIB_DIR_REL ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/lib)
 function(setup_target target)
     target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR}/src)
@@ -30,10 +36,15 @@ function(setup_target target)
     endif()
     # O caminho do projeto tem acento ("Área") e o ld do MinGW nao abre caminhos
     # absolutos com acento; por isso lib/ entra como -L relativo a pasta de build.
-    target_link_options(${target} PRIVATE -L${LIB_DIR_REL})
-    target_link_libraries(${target} PRIVATE raylib opengl32 gdi32 winmm)
-    # Exe independente das DLLs do MSYS2
-    target_link_options(${target} PRIVATE -static)
+    if(WIN32)
+        target_link_options(${target} PRIVATE -L${LIB_DIR_REL})
+        target_link_libraries(${target} PRIVATE raylib opengl32 gdi32 winmm)
+        # Exe independente das DLLs do MSYS2
+        target_link_options(${target} PRIVATE -static)
+    else()
+        # Linux/WSL: raylib compilado a partir do fonte (lib/ so tem binarios MinGW)
+        target_link_libraries(${target} PRIVATE raylib)
+    endif()
 endfunction()
 
 # --- Jogo -------------------------------------------------------------------
