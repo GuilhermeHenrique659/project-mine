@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <string>
 #include <unordered_set>
 
 #include "scene/world/core/components/building.hpp"

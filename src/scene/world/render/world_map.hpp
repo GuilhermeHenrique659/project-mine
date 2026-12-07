@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <optional>
+#include <utility>
 
 #include "core/registry.hpp"
 #include "scene/world/core/components/owner.hpp"
