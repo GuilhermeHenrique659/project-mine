@@ -5,8 +5,8 @@
 
 namespace world {
 
-// 4X phase 1, explore: finding out what lies beyond the base. Nothing yet: the AI sees the
-// whole map until fog of war exists.
+// 4X phase 1, explore: finding out what lies beyond the base. Nothing yet: the fog of war
+// (FogOfWar) tracks what each AI faction has seen, but the AI does not read it yet.
 void explore(AiWorld& world, FactionId faction);
 
 } // namespace world

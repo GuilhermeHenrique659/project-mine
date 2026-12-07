@@ -1,0 +1,157 @@
+#include "scene/world/core/fog/fog_of_war.hpp"
+
+#include <unordered_set>
+
+#include "scene/world/core/components/position.hpp"
+#include "scene/world/core/faction.hpp"
+
+namespace world {
+
+namespace {
+
+int floor_div(int value, int divisor) {
+    const int quotient = value / divisor;
+    return (value % divisor != 0 && value < 0) ? quotient - 1 : quotient;
+}
+
+std::uint64_t key_of(ChunkCoord chunk) {
+    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(chunk.x)) << 32) |
+           static_cast<std::uint32_t>(chunk.y);
+}
+
+ChunkCoord chunk_from_key(std::uint64_t key) {
+    return {static_cast<int>(static_cast<std::uint32_t>(key >> 32)),
+            static_cast<int>(static_cast<std::uint32_t>(key))};
+}
+
+// Calls `visit` with the key of every chunk the footprint overlaps.
+template <typename Visit>
+void for_each_chunk(const Building& building, Visit visit) {
+    const ChunkCoord first = chunk_of(building.tile);
+    const ChunkCoord last = chunk_of({building.tile.x + building.size.width - 1,
+                                      building.tile.y + building.size.height - 1});
+    for (int y = first.y; y <= last.y; ++y) {
+        for (int x = first.x; x <= last.x; ++x) {
+            visit(key_of({x, y}));
+        }
+    }
+}
+
+} // namespace
+
+ChunkCoord chunk_of(TileCoord tile) {
+    return {floor_div(tile.x, ChunkSize), floor_div(tile.y, ChunkSize)};
+}
+
+void FogOfWar::update(const core::Registry& registry) {
+    std::unordered_map<FactionId, std::unordered_set<std::uint64_t>> seen_now;
+    std::unordered_map<std::uint64_t, std::vector<SeenBuilding>> buildings;
+
+    for (const core::Entity& entity : registry.entities()) {
+        const FactionId owner = owner_of(registry, entity.id);
+        if (const auto* building = registry.get<Building>(entity.id)) {
+            const SeenBuilding seen{entity.id, building->type, building->tile, building->size,
+                                    owner, registry.has<ConstructionSite>(entity.id)};
+            for_each_chunk(*building, [&](std::uint64_t key) {
+                buildings[key].push_back(seen);
+                if (owner != NoFaction) {
+                    seen_now[owner].insert(key);
+                }
+            });
+            continue;
+        }
+        const auto* position = registry.get<Position>(entity.id);
+        if (position == nullptr || owner == NoFaction) {
+            continue;
+        }
+        seen_now[owner].insert(key_of(chunk_of(tile_containing(position->point))));
+    }
+
+    for (auto& [faction, chunks] : factions_) {
+        const auto visible = seen_now.find(faction);
+        for (auto& [key, memory] : chunks) {
+            const bool still_seen = visible != seen_now.end() && visible->second.contains(key);
+            if (!memory.visible || still_seen) {
+                continue;
+            }
+            // Left behind: remember the chunk as it is now.
+            memory.visible = false;
+            const auto here = buildings.find(key);
+            memory.buildings = here == buildings.end() ? std::vector<SeenBuilding>{} : here->second;
+        }
+    }
+    for (const auto& [faction, keys] : seen_now) {
+        Chunks& chunks = factions_[faction];
+        for (const std::uint64_t key : keys) {
+            ChunkMemory& memory = chunks[key];
+            memory.visible = true;
+            memory.buildings.clear();
+        }
+    }
+}
+
+ChunkVisibility FogOfWar::visibility(FactionId faction, ChunkCoord chunk) const {
+    const auto chunks = factions_.find(faction);
+    if (chunks == factions_.end()) {
+        return ChunkVisibility::Unknown;
+    }
+    const auto memory = chunks->second.find(key_of(chunk));
+    if (memory == chunks->second.end()) {
+        return ChunkVisibility::Unknown;
+    }
+    return memory->second.visible ? ChunkVisibility::Visible : ChunkVisibility::Explored;
+}
+
+bool FogOfWar::sees(const core::Registry& registry, FactionId faction, core::EntityId id) const {
+    if (const auto* building = registry.get<Building>(id)) {
+        bool seen = false;
+        for_each_chunk(*building, [&](std::uint64_t key) {
+            seen = seen || visibility(faction, chunk_from_key(key)) == ChunkVisibility::Visible;
+        });
+        return seen;
+    }
+    const auto* position = registry.get<Position>(id);
+    if (position == nullptr) {
+        return false;
+    }
+    return visibility_at(faction, tile_containing(position->point)) == ChunkVisibility::Visible;
+}
+
+const std::vector<SeenBuilding>& FogOfWar::remembered(FactionId faction, ChunkCoord chunk) const {
+    static const std::vector<SeenBuilding> none;
+    const auto chunks = factions_.find(faction);
+    if (chunks == factions_.end()) {
+        return none;
+    }
+    const auto memory = chunks->second.find(key_of(chunk));
+    if (memory == chunks->second.end() || memory->second.visible) {
+        return none;
+    }
+    return memory->second.buildings;
+}
+
+std::vector<FactionId> FogOfWar::factions() const {
+    std::vector<FactionId> factions;
+    for (const auto& [faction, chunks] : factions_) {
+        factions.push_back(faction);
+    }
+    return factions;
+}
+
+std::vector<ChunkCoord> FogOfWar::known_chunks(FactionId faction) const {
+    std::vector<ChunkCoord> known;
+    const auto chunks = factions_.find(faction);
+    if (chunks == factions_.end()) {
+        return known;
+    }
+    for (const auto& [key, memory] : chunks->second) {
+        known.push_back(chunk_from_key(key));
+    }
+    return known;
+}
+
+void FogOfWar::mark_explored(FactionId faction, ChunkCoord chunk) {
+    factions_[faction].try_emplace(key_of(chunk));
+}
+
+} // namespace world

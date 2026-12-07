@@ -78,6 +78,9 @@ void EntityRenderer::draw(ui::Canvas& canvas, ui::Size screen) const {
         if (!style.visible(registry_, entity.id)) {
             continue;
         }
+        if (fog_ != nullptr && !fog_->sees(registry_, viewer_, entity.id)) {
+            continue;
+        }
         const ::world::ScreenPoint center = projection.world_to_screen(position->point);
         EntityLook look = style.look(registry_, entity.id, context);
         const ui::Rect body = look.sprite ? look.sprite->dest({center.x, center.y}, context.scale)

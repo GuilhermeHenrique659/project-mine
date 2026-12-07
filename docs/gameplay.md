@@ -7,6 +7,7 @@
 
 ## World
 
+- **Fog of war**: the map is split in 16x16-tile chunks, each unknown (black), explored (dimmed, remembered buildings) or visible (live) for every faction; see [gameplay-fog.md](gameplay-fog.md).
 - **Pause (Esc)**: shows a menu with the save's name and creation date, a Save button (writes the save again, keeping the previous file as `<name>.sav_old`) and a Main Menu button.
 - **Units** (workers): collide with water and buildings like the player, except the buildings their route links (they go into those to work, build or unload); they keep to the right of a route so opposite traffic passes, nudge each other sideways instead of blocking, and one stuck for 2 s walks through until it is a tile further.
 - **Player**: drawn as a cube labelled with its name and state (`Idle` / `Moving`); walks with WASD (diagonals are not faster, stops on release); cannot walk over water or buildings and slides along them; the camera follows it so it stays at the screen centre. The mouse wheel zooms (except while a building's inventory panel is open: there it scrolls a big inventory, like a storage's, four rows at a time; and while the player menu is open, where it scrolls the Logistics page). A `CharacterStateChanged` event is published when it starts or stops moving. **Space** dodges: a dash of 3 tiles in 0.25 s the way it walks (standing still: towards the aim, else the way it faces), stopped by water and buildings like a walk; it rolls forward along the dash and nothing can hit it during it; the next dodge is possible as soon as it ends (no cooldown). Not inside a vehicle.
@@ -49,4 +50,4 @@
 
 ## What a save holds
 
-Name, creation time, world seed and the persistent entities: the Player (position restored; state always saved as `Idle`; inventory) and buildings (type, tile, construction progress, inventory), each with the faction it belongs to (a save from before factions loads as entirely the player's), and the AI commanders (their faction and treasury).
+See [persistence.md](persistence.md#what-a-save-holds).

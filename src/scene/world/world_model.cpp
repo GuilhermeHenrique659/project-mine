@@ -1,5 +1,8 @@
 #include "scene/world/world_model.hpp"
 
+#include "scene/world/core/fog/fog_save.hpp"
+#include "scene/world/core/systems/fog_system.hpp"
+
 #include <algorithm>
 #include <iterator>
 #include <cmath>
@@ -71,6 +74,11 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
       factory_(::world::make_entity_factory()),
       serializer_(::world::make_world_serializer(factory_)) {
     ::world::track_buildings(registry_);
+    // The fog records are not entities: take them out before restoring the rest.
+    ::world::restore_fog(fog_, save_.entities);
+    std::erase_if(save_.entities, [](const game::EntityRecord& record) {
+        return record.archetype == ::world::FogArchetype;
+    });
     serializer_.restore(registry_, save_.entities);
     save_.entities.clear();
     player_ = ::world::find_player(registry_);
@@ -152,6 +160,8 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     systems_.push_back(
         std::make_unique<::world::UnitProductionSystem>(registry_, terrain_, factory_));
     systems_.push_back(std::make_unique<::world::PipeFlowSystem>(registry_, bus_));
+    // Last: what each faction sees once everything has moved, been built or destroyed.
+    systems_.push_back(std::make_unique<::world::FogSystem>(registry_, fog_));
     // The first frame is already centred on the player.
     if (const auto* position = registry_.get<::world::Position>(player_)) {
         camera_.center = position->point;
@@ -166,6 +176,9 @@ core::EntityId WorldModel::player_shooter() const {
 game::SaveGame WorldModel::save_game() const {
     game::SaveGame save = save_;
     save.entities = serializer_.snapshot(registry_);
+    for (game::EntityRecord& record : ::world::fog_records(fog_)) {
+        save.entities.push_back(std::move(record));
+    }
     return save;
 }
 
