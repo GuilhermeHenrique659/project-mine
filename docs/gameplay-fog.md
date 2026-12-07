@@ -10,4 +10,6 @@ The map is split in chunks of 16x16 tiles, each in one of three states for every
 
 Units and buildings of other factions are drawn only on visible chunks. Every faction, the AI ones included, has its own fog; the screen shows the player's. The AI plays by its fog too: it attacks only what it has seen, and while it knows no enemy it sends a soldier to scout ([ai-fog.md](ai-fog.md)).
 
+The map (M) shows the same fog for the whole known world at once: black, dimmed with remembered buildings, or live.
+
 A save keeps the chunks each faction has seen; after loading they are explored, without the remembered buildings until seen again.

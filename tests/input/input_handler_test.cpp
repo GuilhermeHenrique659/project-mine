@@ -237,7 +237,7 @@ TEST(InputHandler, WorldDefaultsMoveWithWasdKeepArrowsForTheMenuAndBindTheWorldA
         {Key::Escape, Action::Pause},      {Key::Tab, Action::ToggleInventory},
         {Key::B, Action::ToggleBuildMenu}, {Key::F, Action::ToggleVehicle},
         {Key::Q, Action::EquipShotgun},    {Key::E, Action::EquipHandgun},
-        {Key::F3, Action::ToggleDevTools}};
+        {Key::F3, Action::ToggleDevTools}, {Key::M, Action::ToggleMap}};
 
     for (const auto& [key, action] : expected) {
         // When

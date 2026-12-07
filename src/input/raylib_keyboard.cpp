@@ -28,6 +28,7 @@ int to_raylib(Key key) {
         case Key::Q: return KEY_Q;
         case Key::E: return KEY_E;
         case Key::F3: return KEY_F3;
+        case Key::M: return KEY_M;
     }
     return KEY_NULL;
 }
