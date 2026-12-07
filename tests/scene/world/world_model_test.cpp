@@ -1500,6 +1500,51 @@ TEST(WorldModel, CancelClosesTheDevToolsBeforePausing) {
     EXPECT_FALSE(model.is_paused());
 }
 
+TEST(WorldModel, ToggleMapOpensThenClosesTheMap) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.toggle_map();
+    const bool opened = model.is_map_open();
+
+    // When
+    model.toggle_map();
+
+    // Then
+    EXPECT_TRUE(opened);
+    EXPECT_FALSE(model.is_map_open());
+}
+
+TEST(WorldModel, TheMapDoesNotOpenWhilePaused) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.toggle_pause();
+
+    // When
+    model.toggle_map();
+
+    // Then
+    EXPECT_FALSE(model.is_map_open());
+}
+
+TEST(WorldModel, CancelClosesTheMapBeforePausing) {
+    // Given
+    event::EventBus bus;
+    FakeInput input;
+    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.toggle_map();
+
+    // When
+    model.cancel();
+
+    // Then
+    EXPECT_FALSE(model.is_map_open());
+    EXPECT_FALSE(model.is_paused());
+}
+
 TEST(WorldModel, DoubleTimeScaleMovesThePlayerTwiceAsFar) {
     // Given
     event::EventBus bus;

@@ -24,6 +24,7 @@
 #include "scene/world/render/terrain_renderer.hpp"
 #include "scene/world/render/territory_renderer.hpp"
 #include "scene/world/render/building_panel.hpp"
+#include "scene/world/render/world_map.hpp"
 #include "scene/world/render/world_menu.hpp"
 #include "scene/world/world_model.hpp"
 #include "scene/world/world_view.hpp"
@@ -79,6 +80,7 @@ public:
         input_->handler.on(input::Action::EquipHandgun,
                            [&model] { model.equip(::world::PlayerWeapon::Handgun); });
         input_->handler.on(input::Action::ToggleDevTools, [&model] { model.toggle_dev_tools(); });
+        input_->handler.on(input::Action::ToggleMap, [&model] { model.toggle_map(); });
     }
 
     // The mouse is not handled here: the menu renderer reads it itself.
@@ -135,6 +137,12 @@ std::unique_ptr<scene::Scene> make_world_scene(game::Game& game, game::SaveGame 
     renderers.push_back(std::make_unique<PlayerMenu>(*model, pointer));
     // The developer tools (F3), over every panel but the pause menu.
     renderers.push_back(std::make_unique<DevPanel>(*model, pointer));
+    // The world map (M) covers the screen, below the pause menu only.
+    const WorldModel& map_model = *model;
+    renderers.push_back(std::make_unique<WorldMap>(
+        model->registry(), model->terrain(), model->fog(), model->faction(),
+        [&map_model] { return map_model.is_map_open(); },
+        [&map_model] { return map_model.player_id(); }));
     renderers.push_back(std::move(menu));
 
     auto view = std::make_unique<WorldView>(std::move(renderers), pointer);

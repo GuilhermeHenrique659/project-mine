@@ -199,6 +199,9 @@ public:
     void toggle_dev_tools();
     bool is_dev_tools_open() const { return dev_tools_open_; }
     void close_dev_tools() { dev_tools_open_ = false; }
+    // The world map (M), over the world while playing. Does not open while paused.
+    void toggle_map();
+    bool is_map_open() const { return map_open_; }
     // How fast the simulation runs: each update() advances delta_time * scale (1 = normal).
     // A scale that is not positive is ignored.
     void set_time_scale(float scale);
@@ -295,6 +298,7 @@ private:
     bool player_menu_open_ = false;
     bool build_bar_open_ = false;
     bool dev_tools_open_ = false;
+    bool map_open_ = false;
     float time_scale_ = 1.0f;
     // The last set_god_mode() not yet applied by a tick.
     std::optional<bool> god_mode_requested_;

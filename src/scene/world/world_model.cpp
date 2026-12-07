@@ -219,8 +219,9 @@ void WorldModel::run_tick() {
 
 void WorldModel::zoom_camera(float steps) {
     // While a transfer or the player menu is open the wheel scrolls its panel instead; the
-    // dev tools panel is modal.
-    if (paused_ || transfer_target() != 0 || player_menu_open_ || dev_tools_open_) {
+    // dev tools panel and the map are modal.
+    if (paused_ || transfer_target() != 0 || player_menu_open_ || dev_tools_open_ ||
+        map_open_) {
         return;
     }
     camera_.zoom_by(steps);
@@ -514,6 +515,13 @@ void WorldModel::toggle_dev_tools() {
     dev_tools_open_ = !dev_tools_open_;
 }
 
+void WorldModel::toggle_map() {
+    if (paused_) {
+        return;
+    }
+    map_open_ = !map_open_;
+}
+
 void WorldModel::set_time_scale(float scale) {
     if (scale <= 0.0f) {
         return;
@@ -566,6 +574,10 @@ void WorldModel::cancel() {
     }
     if (player_menu_open_) {
         close_player_menu();
+        return;
+    }
+    if (map_open_) {
+        map_open_ = false;
         return;
     }
     if (dev_tools_open_) {
