@@ -115,4 +115,10 @@ inline constexpr int AiOutpostSearchRadius = 80;
 // Tiles an outpost must bring the supply closer to the front, so the AI does not pile them up.
 inline constexpr int AiOutpostMinGain = AiOutpostDistance / 2;
 
+// Seconds a scout gets to reveal the chunk it was sent to; past it the chunk is taken as out of
+// reach (water, a wall of buildings) and the scout goes for the next one.
+inline constexpr float AiScoutTimeout = 90.0f;
+// How far (in rings of chunks around home) a scout looks for unknown ground.
+inline constexpr int AiScoutRings = 40;
+
 } // namespace world

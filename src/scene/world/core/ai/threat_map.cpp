@@ -21,8 +21,9 @@ float cell_centre(int cell) {
 
 } // namespace
 
-void ThreatMap::rebuild(const core::Registry& registry) {
+void ThreatMap::rebuild(const core::Registry& registry, const FogOfWar* fog) {
     cells_.clear();
+    fog_ = fog;
     for (const core::Entity& entity : registry.entities()) {
         const Position* position = registry.get<Position>(entity.id);
         const Health* health = registry.get<Health>(entity.id);
@@ -50,6 +51,10 @@ float ThreatMap::danger_for(FactionId faction, TileCoord tile, int radius) const
             const auto found = cells_.find({cx + dx, cy + dy});
             if (found == cells_.end() ||
                 std::hypot(cell_centre(cx + dx) - x, cell_centre(cy + dy) - y) > static_cast<float>(radius)) {
+                continue;
+            }
+            if (fog_ != nullptr &&
+                fog_->visibility(faction, {cx + dx, cy + dy}) != ChunkVisibility::Visible) {
                 continue;
             }
             for (const auto& [owner, strength] : found->second) {

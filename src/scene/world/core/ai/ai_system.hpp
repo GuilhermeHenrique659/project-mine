@@ -6,6 +6,7 @@
 #include "core/registry.hpp"
 #include "event/event_bus.hpp"
 #include "scene/world/core/ai/brain/build_order.hpp"
+#include "scene/world/core/fog/fog_of_war.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
 #include "scene/world/core/system.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
@@ -21,7 +22,8 @@ class RegistryAiWorld;
 class AiSystem : public System {
 public:
     AiSystem(core::Registry& registry, event::EventBus& bus, const Terrain& terrain,
-             const RouteNetwork& network, std::vector<AiBuildStep> opening = ai_opening());
+             const RouteNetwork& network, std::vector<AiBuildStep> opening = ai_opening(),
+             const FogOfWar* fog = nullptr);
 
     ~AiSystem() override;
 

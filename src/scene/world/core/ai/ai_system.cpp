@@ -7,8 +7,9 @@
 namespace world {
 
 AiSystem::AiSystem(core::Registry& registry, event::EventBus& bus, const Terrain& terrain,
-                   const RouteNetwork& network, std::vector<AiBuildStep> opening)
-    : world_(std::make_unique<RegistryAiWorld>(registry, bus, terrain, network)),
+                   const RouteNetwork& network, std::vector<AiBuildStep> opening,
+                   const FogOfWar* fog)
+    : world_(std::make_unique<RegistryAiWorld>(registry, bus, terrain, network, fog)),
       brain_(std::make_unique<AiBrain>(*world_, std::move(opening))) {}
 
 AiSystem::~AiSystem() = default;

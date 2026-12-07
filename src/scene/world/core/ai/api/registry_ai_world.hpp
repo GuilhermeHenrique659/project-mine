@@ -3,6 +3,7 @@
 #include "event/event_bus.hpp"
 #include "scene/world/core/ai/api/ai_world.hpp"
 #include "scene/world/core/ai/threat_map.hpp"
+#include "scene/world/core/fog/fog_of_war.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
 
@@ -13,8 +14,10 @@ namespace world {
 // Everything passed must outlive it.
 class RegistryAiWorld : public AiWorld {
 public:
+    // With a fog, what the AI learns of other factions goes through it (targets, blockers,
+    // threats); without one it sees the whole map and has nothing to explore.
     RegistryAiWorld(core::Registry& registry, event::EventBus& bus, const Terrain& terrain,
-                    const RouteNetwork& network);
+                    const RouteNetwork& network, const FogOfWar* fog = nullptr);
 
     // Rebuilds what is cached between queries (the threat map): once per decision tick.
     void refresh();
@@ -58,6 +61,10 @@ public:
     bool can_walk_from_home(FactionId faction, TileCoord tile) const override;
     core::EntityId ore_blocker(FactionId faction, TileType ore) const override;
 
+    bool explored(FactionId faction, TileCoord tile) const override;
+    std::optional<TileCoord> unexplored_tile(FactionId faction, TileCoord from,
+                                             const std::vector<TileCoord>& skip) const override;
+
     AiSoldierCount soldier_count(FactionId faction) const override;
     std::vector<AiRecruiter> recruiters(FactionId faction) const override;
     std::vector<core::EntityId> armed_soldiers(FactionId faction) const override;
@@ -82,6 +89,7 @@ private:
     event::EventBus& bus_;
     const Terrain& terrain_;
     const RouteNetwork& network_;
+    const FogOfWar* fog_; // not owned; null = no fog
     ThreatMap threats_;
 };
 

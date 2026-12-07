@@ -1,5 +1,7 @@
 #include "scene/world/core/fog/fog_of_war.hpp"
 
+#include <algorithm>
+#include <cstdlib>
 #include <unordered_set>
 
 #include "scene/world/core/components/position.hpp"
@@ -115,6 +117,62 @@ bool FogOfWar::sees(const core::Registry& registry, FactionId faction, core::Ent
         return false;
     }
     return visibility_at(faction, tile_containing(position->point)) == ChunkVisibility::Visible;
+}
+
+bool FogOfWar::knows(const core::Registry& registry, FactionId faction, core::EntityId id) const {
+    if (sees(registry, faction, id)) {
+        return true;
+    }
+    const auto* building = registry.get<Building>(id);
+    if (building == nullptr) {
+        return false;
+    }
+    bool remembered_here = false;
+    for_each_chunk(*building, [&](std::uint64_t key) {
+        for (const SeenBuilding& seen : remembered(faction, chunk_from_key(key))) {
+            remembered_here = remembered_here || seen.id == id;
+        }
+    });
+    return remembered_here;
+}
+
+std::optional<TileCoord> FogOfWar::nearest_unknown(FactionId faction, TileCoord from,
+                                                   const std::vector<TileCoord>& skip,
+                                                   int max_rings) const {
+    std::unordered_set<std::uint64_t> skipped;
+    for (const TileCoord tile : skip) {
+        skipped.insert(key_of(chunk_of(tile)));
+    }
+    const ChunkCoord start = chunk_of(from);
+    constexpr int Half = ChunkSize / 2;
+    for (int ring = 0; ring <= max_rings; ++ring) {
+        // The nearest unknown chunk of this ring, by the distance of its centre.
+        std::optional<TileCoord> best;
+        long long best_distance = 0;
+        for (int dy = -ring; dy <= ring; ++dy) {
+            for (int dx = -ring; dx <= ring; ++dx) {
+                if (std::max(std::abs(dx), std::abs(dy)) != ring) {
+                    continue;
+                }
+                const ChunkCoord chunk{start.x + dx, start.y + dy};
+                if (skipped.contains(key_of(chunk)) ||
+                    visibility(faction, chunk) != ChunkVisibility::Unknown) {
+                    continue;
+                }
+                const TileCoord centre{chunk.x * ChunkSize + Half, chunk.y * ChunkSize + Half};
+                const long long away = 1LL * (centre.x - from.x) * (centre.x - from.x) +
+                                       1LL * (centre.y - from.y) * (centre.y - from.y);
+                if (!best || away < best_distance) {
+                    best = centre;
+                    best_distance = away;
+                }
+            }
+        }
+        if (best) {
+            return best;
+        }
+    }
+    return std::nullopt;
 }
 
 const std::vector<SeenBuilding>& FogOfWar::remembered(FactionId faction, ChunkCoord chunk) const {

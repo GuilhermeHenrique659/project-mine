@@ -122,9 +122,11 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     // Workers spawn with the headquarters and take free construction sites, then follow
     // the route to them.
     systems_.push_back(std::make_unique<::world::WorkerSystem>(registry_, bus_, factory_, terrain_));
-    // The AI decides on this tick's routes and workers; its requests are applied at once by
+    // The AI decides on this tick's routes and workers, knowing of the other factions only
+    // what its fog of war shows; its requests are applied at once by
     // their systems' subscribers, like the player's queued ones.
-    systems_.push_back(std::make_unique<::world::AiSystem>(registry_, bus_, terrain_, routes_));
+    systems_.push_back(std::make_unique<::world::AiSystem>(registry_, bus_, terrain_, routes_,
+                                                             ::world::ai_opening(), &fog_));
     systems_.push_back(std::make_unique<::world::RecruitSystem>(registry_, bus_, factory_, terrain_));
     // The developer tools (F3) only react to their requests, published before the systems run.
     systems_.push_back(std::make_unique<::world::DevSystem>(registry_, bus_, factory_, terrain_));

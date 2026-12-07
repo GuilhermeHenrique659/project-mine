@@ -179,3 +179,50 @@ TEST(FogOfWar, AFactionSeesOnlyEntitiesOnItsVisibleChunks) {
     EXPECT_FALSE(fog.sees(registry, world::PlayerFaction, far));
     EXPECT_TRUE(fog.sees(registry, world::PlayerFaction, building));
 }
+
+TEST(FogOfWar, AFactionKnowsTheBuildingsItSeesOrRemembersOnly) {
+    // Given: the scout saw a rival building at the origin and left; another rival building
+    // stands where it never went
+    core::Registry registry;
+    const core::EntityId scout = unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
+    const core::EntityId seen = building_at(registry, Rival, {4, 4});
+    const core::EntityId never = building_at(registry, Rival, {100, 100});
+    world::FogOfWar fog;
+    fog.update(registry);
+    registry.get<world::Position>(scout)->point = {40.0f, 1.0f};
+
+    // When
+    fog.update(registry);
+
+    // Then
+    EXPECT_TRUE(fog.knows(registry, world::PlayerFaction, seen));
+    EXPECT_TRUE(fog.knows(registry, world::PlayerFaction, scout));
+    EXPECT_FALSE(fog.knows(registry, world::PlayerFaction, never));
+}
+
+TEST(FogOfWar, TheNearestUnknownChunkIsTheClosestRingNotSkipped) {
+    // Given: the player has seen the chunks (0, 0) and (1, 0)
+    core::Registry registry;
+    unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
+    unit_at(registry, world::PlayerFaction, {20.0f, 1.0f});
+    world::FogOfWar fog;
+    fog.update(registry);
+    // Every chunk of the first ring around (0, 0) but (-1, -1) is skipped
+    std::vector<world::TileCoord> skip;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            if (!(x == -1 && y == -1)) {
+                skip.push_back({x * world::ChunkSize, y * world::ChunkSize});
+            }
+        }
+    }
+
+    // When
+    const auto nearest = fog.nearest_unknown(world::PlayerFaction, {8, 8}, skip, 4);
+    const auto none = fog.nearest_unknown(world::PlayerFaction, {8, 8}, {}, 0);
+
+    // Then: the centre of chunk (-1, -1); nothing within 0 rings, the start chunk is known
+    ASSERT_TRUE(nearest.has_value());
+    EXPECT_EQ(*nearest, (world::TileCoord{-world::ChunkSize / 2, -world::ChunkSize / 2}));
+    EXPECT_FALSE(none.has_value());
+}
