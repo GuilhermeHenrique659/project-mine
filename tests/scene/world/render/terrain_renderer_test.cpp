@@ -189,3 +189,38 @@ TEST(TerrainRenderer, ATileDrawnWithItsSpriteSkipsItsPlainColour) {
     EXPECT_FALSE(canvas.textures.empty());
     EXPECT_TRUE(canvas.triangles.empty());
 }
+
+TEST(TerrainRenderer, GrassSpritesFaceBothWaysAndOtherTilesAreNeverMirrored) {
+    // Given: every terrain texture loads
+    auto& textures = graphics::TextureManager::instance();
+    textures.reset();
+    textures.set_loader(std::make_unique<FakeTextureLoader>());
+    const graphics::GameSprites sprites = every_tile_sprite();
+    const world::Terrain terrain(2024);
+    const world::Camera camera;
+    const scene::world::TerrainRenderer renderer(terrain, camera, sprites);
+    FakeCanvas canvas;
+    const world::IsoProjection projection = camera.projection(Screen.width, Screen.height);
+
+    // When
+    renderer.draw(canvas, Screen);
+
+    // Then: grass is drawn both mirrored and not; nothing else is mirrored
+    int mirrored_grass = 0;
+    int plain_grass = 0;
+    int mirrored_other = 0;
+    for (const DrawnTexture& drawn : canvas.textures) {
+        const world::ScreenPoint centre{drawn.dest.x + drawn.dest.width / 2.0f,
+                                        drawn.dest.y + drawn.dest.height / 2.0f};
+        const bool grass = terrain.tile_at(projection.tile_at(centre)) == world::TileType::Grass;
+        if (grass) {
+            (drawn.options.flip_x ? mirrored_grass : plain_grass) += 1;
+        } else if (drawn.options.flip_x) {
+            ++mirrored_other;
+        }
+    }
+    textures.reset();
+    EXPECT_GT(mirrored_grass, 0);
+    EXPECT_GT(plain_grass, 0);
+    EXPECT_EQ(mirrored_other, 0);
+}
