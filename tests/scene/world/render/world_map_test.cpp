@@ -60,7 +60,7 @@ TEST(MapLayout, FitsTheKnownChunksAndAMarginOnScreen) {
     // Given: the player has seen chunk (0, 0) and chunk (3, 0)
     core::Registry registry;
     const core::EntityId scout = unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     registry.get<world::Position>(scout)->point = {3 * 16.0f + 1.0f, 1.0f};
     fog.update(registry);
@@ -82,7 +82,7 @@ TEST(MapLayout, FitsTheKnownChunksAndAMarginOnScreen) {
 
 TEST(MapLayout, AViewerThatKnowsNothingHasNoMap) {
     // Given
-    const world::FogOfWar fog;
+    const world::FogOfWar fog{0};
 
     // When
     const auto layout = scene::world::MapLayout::fit(fog, world::PlayerFaction, Screen);
@@ -95,7 +95,7 @@ TEST(WorldMap, AnUnseenChunkInsideTheMapIsBlack) {
     // Given: the player has seen chunk (0, 0) only; (-1, 0) is in the margin
     core::Registry registry;
     unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     const world::Terrain terrain(1);
     const auto map = open_map(registry, terrain, fog);
@@ -118,7 +118,7 @@ TEST(WorldMap, AnExploredChunkIsDarkerThanWhenItWasVisible) {
     // Given: the player stands on chunk (0, 0)
     core::Registry registry;
     const core::EntityId scout = unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     const world::Terrain terrain(1);
     const auto map = open_map(registry, terrain, fog);
@@ -150,7 +150,7 @@ TEST(WorldMap, ShowsARememberedBuildingButNotAUnitOnAnExploredChunk) {
     registry.add(storage, world::Position{{5.0f, 5.0f}});
     world::set_owner(registry, storage, Rival);
     unit_at(registry, Rival, {10.5f, 10.5f});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     registry.get<world::Position>(scout)->point = {-15.0f, 1.0f};
     fog.update(registry);
@@ -173,7 +173,7 @@ TEST(WorldMap, ShowsAUnitOnAVisibleChunk) {
     core::Registry registry;
     unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
     unit_at(registry, Rival, {10.5f, 10.5f});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     const world::Terrain terrain(1);
     const auto map = open_map(registry, terrain, fog);

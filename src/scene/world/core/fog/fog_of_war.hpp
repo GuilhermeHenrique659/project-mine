@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "core/registry.hpp"
@@ -15,6 +16,12 @@ namespace world {
 // Side of a fog chunk, in tiles: the map is split in ChunkSize x ChunkSize squares and each
 // faction sees, remembers or ignores a whole chunk at once.
 inline constexpr int ChunkSize = 16;
+
+// How far (in chunks, every direction) a unit or a building sees around its own chunk. A
+// 1920x1080 screen at the default zoom reaches about 3 chunks from its centre, so 6 chunks
+// span two camera views, and one more is a buffer: walking into a new chunk reveals ground
+// well beyond the screen edge, never under the player's eyes.
+inline constexpr int SightChunks = 7;
 
 struct ChunkCoord {
     int x = 0;
@@ -44,10 +51,13 @@ struct SeenBuilding {
 };
 
 // The fog of war of every faction. update() recomputes from the registry which chunks each
-// faction sees now; a chunk it stops seeing becomes Explored and keeps a snapshot of the
+// faction sees now (those within the sight radius of its units and buildings); a chunk it stops seeing becomes Explored and keeps a snapshot of the
 // buildings on it at that moment. Raylib-free.
 class FogOfWar {
 public:
+    // `sight_chunks`: how many chunks around its own each unit and building sees.
+    explicit FogOfWar(int sight_chunks = SightChunks) : sight_chunks_(sight_chunks) {}
+
     void update(const core::Registry& registry);
 
     ChunkVisibility visibility(FactionId faction, ChunkCoord chunk) const;
@@ -88,6 +98,11 @@ private:
     };
     using Chunks = std::unordered_map<std::uint64_t, ChunkMemory>;
 
+    // Adds to `seen` every chunk within the sight radius of the block first..last.
+    void see_around(std::unordered_set<std::uint64_t>& seen, ChunkCoord first,
+                    ChunkCoord last) const;
+
+    int sight_chunks_;
     std::unordered_map<FactionId, Chunks> factions_;
 };
 

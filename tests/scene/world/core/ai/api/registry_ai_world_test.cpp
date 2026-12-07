@@ -225,7 +225,7 @@ TEST(RegistryAiWorld, WithAFogOnlyBuildingsTheFactionKnowsOfAreAttackTargets) {
     base.place(world::BuildingType::Headquarters, {0, 0});
     const core::EntityId storage = base.place(world::BuildingType::Storage, {60, 0});
     world::set_owner(base.registry, storage, world::PlayerFaction);
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(base.registry);
     const world::RegistryAiWorld fogged(base.registry, base.bus, base.terrain, base.network, &fog);
     const core::EntityId unseen = fogged.attack_target(Owner, 0);
