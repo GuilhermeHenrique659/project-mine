@@ -37,7 +37,7 @@ Design: the brain picks each next building from what the faction lacks, weighted
 - **Staffing fix**: each mine gets a minimum crew before the factories (`AiMineMinimumCrew`), then the factories, then the rest of the mines, so steel always flows.
 - **Never ends**: after the opening, the planner runs every think. Nothing is ever "done".
 
-Steps (each through the implementer, sims before/after, `finish-feature` into `epic/ai-refactor`):
+Steps (sims before/after, `finish-feature` into `epic/ai-refactor`):
 
 - f0. [x] Recruiting gated by ammo: barracks + storages hold a full stack per soldier armed (`feature/ai-ammo-supply`). A "starved factory releases its workers" rule was tried there and dropped: it made the economy oscillate (seed 2024 went from about 60 weapons per AI to 0).
 - f1. [x] Mine minimum crew in `staff()`.
@@ -57,4 +57,4 @@ Steps (each through the implementer, sims before/after, `finish-feature` into `e
 5. [ ] **Vehicles**: add the Engine Factory and Vehicle Factory to the build order, produce Battle Tanks (and later Mobile Artillery), crew them with soldiers, load their ammo, and send them with the infantry waves.
 6. [ ] **Conquest objective**: the AI chooses an enemy faction to eliminate (nearest/weakest), takes its outskirts and then its headquarters, and builds outposts on the captured ground to expand. Once that enemy is gone, it picks the next one.
 
-Each step: settle the design, then hand the test-first implementation to the `implementer` agent, run the full suite and the e2e suite, finish with `finish-feature`, and suggest `/clear`.
+Each step: settle the design, implement it test-first, run the full suite and the e2e suite, finish with `finish-feature`, and suggest `/clear`.
