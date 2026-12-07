@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include "scene/world/core/isometric.hpp"
 #include "graphics/sprite.hpp"
@@ -12,6 +13,21 @@ namespace scene::world {
 namespace {
 
 ui::Point to_point(::world::ScreenPoint point) { return {point.x, point.y}; }
+
+// Grass is mirrored on half of the tiles (a hash of the tile, independent of the variant
+// pick) so its blades do not all lean the same way. Other tiles keep their orientation:
+// ore and water sheets have shading or edges that must not flip.
+bool mirrored(::world::TileType type, ::world::TileCoord tile) {
+    if (type != ::world::TileType::Grass) {
+        return false;
+    }
+    std::uint32_t h = static_cast<std::uint32_t>(tile.x) * 2654435761u ^
+                      static_cast<std::uint32_t>(tile.y) * 40503u;
+    h ^= h >> 16;
+    h *= 0x7feb352du;
+    h ^= h >> 15;
+    return (h & 1u) != 0;
+}
 
 } // namespace
 
@@ -41,10 +57,12 @@ void TerrainRenderer::draw(ui::Canvas& canvas, ui::Size screen) const {
 
             // The sprite covers the whole diamond: the colour is only for tiles without one.
             if (const auto frame = sprites_.tile(type, tile, seconds)) {
+                ui::TextureDraw options;
+                options.flip_x = mirrored(type, tile);
                 const ui::Rect dest{diamond.left.x, diamond.top.y,
                                     diamond.right.x - diamond.left.x,
                                     diamond.bottom.y - diamond.top.y};
-                if (graphics::draw_frame(canvas, *frame, dest)) {
+                if (graphics::draw_frame(canvas, *frame, dest, options)) {
                     continue;
                 }
             }
