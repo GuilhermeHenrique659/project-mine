@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 
+#include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/components/builder.hpp"
 #include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/building.hpp"
@@ -497,6 +498,33 @@ void FuelCodec::read(core::Registry& registry, core::EntityId id, const Fields& 
     fuel->tank.remove(items::Fuel, fuel->amount());
     fuel->tank.add(items::Fuel, std::max(0, *saved));
     fuel->burned = 0.0f;
+}
+
+void AiCommanderCodec::write(const core::Registry& registry, core::EntityId id, Fields& fields) const {
+    const AiCommander* commander = registry.get<AiCommander>(id);
+    if (commander == nullptr) {
+        return;
+    }
+    fields["aggressiveness"] = text::format(commander->aggressiveness);
+    fields["conservativeness"] = text::format(commander->conservativeness);
+}
+
+void AiCommanderCodec::read(core::Registry& registry, core::EntityId id, const Fields& fields) const {
+    AiCommander* commander = registry.get<AiCommander>(id);
+    if (commander == nullptr) {
+        return;
+    }
+    const auto read_trait = [&](const char* key, float& trait) {
+        const auto saved_text = fields.find(key);
+        if (saved_text == fields.end()) {
+            return;
+        }
+        if (const auto saved = text::parse<float>(saved_text->second)) {
+            trait = std::clamp(*saved, 0.0f, 1.0f);
+        }
+    };
+    read_trait("aggressiveness", commander->aggressiveness);
+    read_trait("conservativeness", commander->conservativeness);
 }
 
 void ProductionMethodCodec::write(const core::Registry& registry, core::EntityId id,

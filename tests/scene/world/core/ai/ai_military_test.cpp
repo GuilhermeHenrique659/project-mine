@@ -76,8 +76,8 @@ TEST(AiMilitary, TheAttackGroupIsEveryoneButTheHomeGuardOnceTheArmyIsBigEnough) 
     std::vector<core::EntityId> short_of_one(ready.begin(), ready.end() - 1);
 
     // When
-    const auto group = world::attack_group(ready);
-    const auto none = world::attack_group(short_of_one);
+    const auto group = world::attack_group(ready, world::AiAttackArmySize, world::AiHomeGuard);
+    const auto none = world::attack_group(short_of_one, world::AiAttackArmySize, world::AiHomeGuard);
 
     // Then: the lowest ids stay home
     ASSERT_EQ(group.size(), static_cast<std::size_t>(world::AiAttackArmySize - world::AiHomeGuard));

@@ -23,5 +23,6 @@ The world code is built so that the common additions are one new piece in one kn
 | A new thing on the world screen | One more `Renderer` in `make_world_scene()` (list order = draw order, bottom first) | world-scene.md |
 | A new enum value that sizes a table | Append it and move the enum's `Last<Enum>` constant (`LastBuildingType`, `LastTileType`, `LastCharacterState`, `LastItemType`) | the world-*.md page that lists the enum (see world-logic.md) |
 | A new player command | A `WorldModel` method that queues its request with `enqueue()` (see world-core rule) | architecture.md |
+| A new thing the AI reads or does | A query or an `AiCommand` on `AiWorld` (`ai/api/`), implemented in `RegistryAiWorld`; the decisions never touch the registry or the bus | world-factions-ai.md |
 
 When an addition does not fit any row, say so and propose the extension point before writing the special case.

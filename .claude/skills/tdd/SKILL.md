@@ -12,7 +12,7 @@ Project conventions (build commands, Given/When/Then, naming, smart pointers, ea
 
 ## Who runs the cycle
 
-In the main session, do step 1 (list the behaviours) yourself, and settle any open rule with the user. Then hand the red-green-refactor cycle to the `implementer` subagent, which runs on a cheaper model: give it the behaviour list, the files involved and the decisions made. Review its diff and run the full suite when it reports. Run the cycle yourself only for a step smaller than its brief, or when you are already the `implementer`.
+In the main session, list the behaviours (step 1) and settle any open rule with the user, then run the red-green-refactor cycle yourself.
 
 ## When this applies
 

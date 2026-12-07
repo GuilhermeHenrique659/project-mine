@@ -70,7 +70,19 @@ DevSystem::DevSystem(core::Registry& registry, event::EventBus& bus, const Entit
       construction_subscription_(event::subscribe_scoped<DevFinishConstructionRequested>(
           bus, [this](const DevFinishConstructionRequested& request) {
               finish_construction(request);
-          })) {}
+          })),
+      personality_subscription_(event::subscribe_scoped<DevAiPersonalityRequested>(
+          bus, [this](const DevAiPersonalityRequested& request) { set_ai_personality(request); })) {}
+
+void DevSystem::set_ai_personality(const DevAiPersonalityRequested& request) {
+    registry_.each<AiCommander>([&](core::EntityId id, AiCommander& commander) {
+        if (owner_of(registry_, id) != request.faction) {
+            return;
+        }
+        commander.aggressiveness = std::clamp(request.aggressiveness, 0.0f, 1.0f);
+        commander.conservativeness = std::clamp(request.conservativeness, 0.0f, 1.0f);
+    });
+}
 
 void DevSystem::add_items(const DevItemsRequested& request) {
     auto* inventory = registry_.get<SolidInventory>(request.target);

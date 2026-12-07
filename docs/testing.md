@@ -22,10 +22,10 @@ Rules for writing tests (Given/When/Then, only meaningful tests) are in [AGENTS.
 build/project-mine-sim.exe --seeds 1,42 --minutes 10
 ```
 
-`--seeds` (default `1,42,2024`), `--minutes` (default 10) and `--war-every` (off by default) are optional; a bad argument prints a usage line to stderr and exits with 1. Game logs are discarded. Each seed prints:
+`--seeds` (default `1,42,2024`), `--minutes` (default 10) and `--war-every` (off by default), `--aggressiveness X` and `--conservativeness Y` (0..1; override the seeded traits of every AI right after the bases start) are optional; a bad argument prints a usage line to stderr and exits with 1. Game logs are discarded. Each seed prints:
 
 - a header: `seed | minutes | ms per simulated second: worst, avg` (wall-clock time of one `update(1.0f)` call, the worst and the mean over the run);
-- one line per faction that owns something (player first): `workers`, `soldiers`, `buildings` (finished), `sites` (still under construction), `power produced/demand kW`, and the `weapons` and `ammo` held in the faction's inventories.
+- one line per faction that owns something (player first): `workers`, `soldiers`, `buildings` (finished), `sites` (still under construction), `power produced/demand kW`, and the `weapons` and `ammo` held in the faction's inventories (`ammo 322 (stock 256 carried 66)`: the part in buildings and the part carried by units, soldiers and haulers); an AI faction ends with `a=0.42 c=0.77` (its aggressiveness and conservativeness), followed by an indented line with its steel, electronics and tools and its finished buildings by type.
 - with `--war-every M` (minutes), a war timeline every M minutes and at the end, one line per faction (`sim::WarTracker`): its soldiers split into armed (weapon and ammo), dry (weapon, no ammo) and unarmed, how many hold an attack order and their mean distance from their headquarters in tiles (how far the front is), how many walk to resupply, its vehicles, and the soldiers and buildings it has lost since the start.
 
 ## End-to-end suite (optional, slow)

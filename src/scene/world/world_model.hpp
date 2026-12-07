@@ -11,6 +11,7 @@
 #include "scene/world/core/aiming.hpp"
 #include "scene/world/core/components/player_weapons.hpp"
 #include "core/registry.hpp"
+#include "scene/world/core/ai/ai_bases.hpp"
 #include "scene/world/core/components/owner.hpp"
 #include "event/event_bus.hpp"
 #include "game/fixed_step.hpp"
@@ -218,6 +219,10 @@ public:
     bool god_mode() const;
     // Finishes every construction site of the player's faction at once.
     void dev_finish_construction();
+    // The character of each AI faction (its commander's traits), by faction.
+    std::vector<::world::AiTraits> ai_traits() const;
+    // Sets an AI faction's aggressiveness and conservativeness (the system clamps them to 0..1).
+    void dev_ai_personality(::world::FactionId faction, float aggressiveness, float conservativeness);
 
     // The "back" action (Esc): closes the transfer, the player menu or the dev tools when
     // one is open (in that order), otherwise opens or closes the pause.

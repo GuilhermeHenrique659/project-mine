@@ -10,6 +10,8 @@
 #include "scene/world/core/ai/ai_economy.hpp"
 #include "scene/world/core/ai/ai_military.hpp"
 #include "scene/world/core/ai/ai_system.hpp"
+#include "scene/world/core/ai/ai_tuning.hpp"
+#include "scene/world/core/ai/brain/build_order.hpp"
 #include "scene/world/core/ai/site_choice.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/hauler.hpp"
@@ -63,7 +65,7 @@ struct AiBase {
         bus, [this](const world::HaulersRequested& request) { haulers.push_back(request); });
 
     // Like a real base, with its headquarters' workers unless told how many.
-    explicit AiBase(std::vector<world::AiBuildStep> build_order = world::ai_build_order(),
+    explicit AiBase(std::vector<world::AiBuildStep> build_order = world::ai_opening(),
                     int workers = world::HeadquartersWorkers)
         : order(std::move(build_order)) {
         world::track_buildings(registry);
@@ -184,10 +186,13 @@ TEST(AiSystem, TheAiStaffsItsOwnFinishedWorkplacesButNoOneElses) {
     // When
     base.think();
 
-    // Then
-    ASSERT_EQ(base.assignments.size(), 1u);
-    EXPECT_EQ(base.assignments[0].building, own);
-    EXPECT_EQ(base.assignments[0].count, base.registry.get<world::Staffing>(own)->needed);
+    // Then: the minimum crew, then the rest, all to its own mine
+    int total = 0;
+    for (const auto& assignment : base.assignments) {
+        EXPECT_EQ(assignment.building, own);
+        total += assignment.count;
+    }
+    EXPECT_EQ(total, base.registry.get<world::Staffing>(own)->needed);
 }
 
 TEST(AiSystem, TheAiPutsTakeHaulersOnEachOfItsLogisticRoutes) {
@@ -365,16 +370,19 @@ struct ChainBase : AiBase {
 
 TEST(AiSystem, TheAiKeepsSomeIdleWorkersToBuildWith) {
     // Given: its mine needs 10 workers, it has 15 idle
-    AiBase base(world::ai_build_order(), 15);
+    AiBase base(world::ai_opening(), 15);
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
 
     // When
     base.think();
 
     // Then: 10 stay idle for construction
-    ASSERT_EQ(base.assignments.size(), 1u);
-    EXPECT_EQ(base.assignments[0].building, mine);
-    EXPECT_EQ(base.assignments[0].count, 15 - world::AiBuilderReserve);
+    int total = 0;
+    for (const auto& assignment : base.assignments) {
+        EXPECT_EQ(assignment.building, mine);
+        total += assignment.count;
+    }
+    EXPECT_EQ(total, 15 - world::AiBuilderReserve);
 }
 
 TEST(AiSystem, ABuildingItsPowerCouldNotFeedIsPrecededByACoalGenerator) {
@@ -516,7 +524,7 @@ TEST(AiSystem, ALongerLogisticRouteGetsMoreHaulers) {
 
 TEST(AiSystem, HaulersAreOnlyTakenFromIdleWorkersBeyondTheBuilderReserve) {
     // Given: a long route that would want several haulers, and 1 idle worker beyond the reserve
-    AiBase base(world::ai_build_order(), world::AiBuilderReserve + 1);
+    AiBase base(world::ai_opening(), world::AiBuilderReserve + 1);
     const world::TileCoord iron = base.nearest_iron();
     const core::EntityId mine = base.place(world::BuildingType::Mine, iron, true);
     base.registry.remove<world::Staffing>(mine); // only the haulers want workers here
@@ -536,7 +544,7 @@ TEST(AiSystem, HaulersAreOnlyTakenFromIdleWorkersBeyondTheBuilderReserve) {
 
 TEST(AiSystem, EveryRouteGetsItsMinimumHaulersBeforeWorkplacesAreStaffed) {
     // Given: a mine needing workers and its route to the storage, with only two workers to spare
-    AiBase base(world::ai_build_order(), world::AiBuilderReserve + world::AiHaulersPerRoute);
+    AiBase base(world::ai_opening(), world::AiBuilderReserve + world::AiHaulersPerRoute);
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
     const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
     base.network.rebuild(base.registry, base.terrain);
@@ -567,22 +575,31 @@ void employ(AiBase& base, int count, const std::optional<world::RouteKey>& route
     }
 }
 
+// A finished steelworks that holds what it consumes, so the AI does not take its workers back.
+core::EntityId place_fed_steelworks(AiBase& base, world::TileCoord tile) {
+    const core::EntityId id = base.place(world::BuildingType::Steelworks, tile, true);
+    base.registry.get<world::SolidInventory>(id)->add(world::items::IronOre, 10);
+    base.registry.get<world::SolidInventory>(id)->add(world::items::Coal, 10);
+    return id;
+}
+
 } // namespace
 
 TEST(AiSystem, FactoriesAreStaffedBeforeMines) {
     // Given: a mine built first, then a steelworks, and just enough workers for the steelworks
     AiBase base({}, world::AiBuilderReserve + 50);
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
-    const core::EntityId steelworks = base.place(world::BuildingType::Steelworks, {4, 4}, true);
+    const core::EntityId steelworks = place_fed_steelworks(base, {4, 4});
 
     // When
     base.think();
 
-    // Then
-    ASSERT_EQ(base.assignments.size(), 1u);
-    EXPECT_EQ(base.assignments[0].building, steelworks);
-    EXPECT_EQ(base.assignments[0].count, 50);
-    (void)mine;
+    // Then: the mine's minimum crew, then the steelworks gets all the rest, the mine nothing more
+    ASSERT_EQ(base.assignments.size(), 2u);
+    EXPECT_EQ(base.assignments[0].building, mine);
+    EXPECT_EQ(base.assignments[0].count, world::AiMineMinimumCrew);
+    EXPECT_EQ(base.assignments[1].building, steelworks);
+    EXPECT_EQ(base.assignments[1].count, 50 - world::AiMineMinimumCrew);
 }
 
 TEST(AiSystem, ShortOfWorkersTheAiCallsBackExtraHaulers) {
@@ -592,7 +609,7 @@ TEST(AiSystem, ShortOfWorkersTheAiCallsBackExtraHaulers) {
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
     base.registry.remove<world::Staffing>(mine);
     const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
-    base.place(world::BuildingType::Steelworks, {-8, 4}, true);
+    place_fed_steelworks(base, {-8, 4});
     base.network.rebuild(base.registry, base.terrain);
     employ(base, 5, world::RouteKey{storage, mine});
 
@@ -614,7 +631,7 @@ TEST(AiSystem, ShortOfWorkersTheAiCallsBackTheMinersOfAnOreInSurplus) {
     const core::EntityId mine = base.place(world::BuildingType::Mine, base.nearest_iron(), true);
     const core::EntityId storage = base.place(world::BuildingType::Storage, {10, -2}, true);
     base.registry.get<world::SolidInventory>(storage)->add(world::items::IronOre, world::AiOreSurplus);
-    base.place(world::BuildingType::Steelworks, {-8, 4}, true);
+    place_fed_steelworks(base, {-8, 4});
     employ(base, base.registry.get<world::Staffing>(mine)->needed, std::nullopt, mine);
 
     // When
@@ -815,6 +832,7 @@ struct BarracksBase : AiBase {
 TEST(AiSystem, TheAiRecruitsAtItsBarracksWhileItHoldsAWeaponForTheRecruit) {
     // Given: three weapons in the barracks, no soldier yet
     BarracksBase base(3, 0, false);
+    base.registry.get<world::SolidInventory>(base.barracks)->add(world::items::Ammo, world::items::Ammo.max_stack);
 
     // When
     base.think();

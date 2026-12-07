@@ -46,4 +46,11 @@ struct DevFinishConstructionRequested {
     FactionId faction = NoFaction;
 };
 
+// Sets the AI faction's aggressiveness and conservativeness (clamped to 0..1).
+struct DevAiPersonalityRequested {
+    FactionId faction = NoFaction;
+    float aggressiveness = 0.5f;
+    float conservativeness = 0.5f;
+};
+
 } // namespace world

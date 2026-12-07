@@ -535,6 +535,15 @@ void WorldModel::dev_finish_construction() {
     enqueue(::world::DevFinishConstructionRequested{faction()});
 }
 
+std::vector<::world::AiTraits> WorldModel::ai_traits() const {
+    return ::world::ai_traits(registry_);
+}
+
+void WorldModel::dev_ai_personality(::world::FactionId faction, float aggressiveness,
+                                    float conservativeness) {
+    enqueue(::world::DevAiPersonalityRequested{faction, aggressiveness, conservativeness});
+}
+
 void WorldModel::cancel() {
     if (transfer_target_ != 0) {
         close_transfer();

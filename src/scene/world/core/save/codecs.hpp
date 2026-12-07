@@ -94,6 +94,14 @@ public:
     void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;
 };
 
+// "aggressiveness" and "conservativeness" (0..1) of an AI commander; read clamped to 0..1, a
+// missing one keeps what the commander has (0.5 for an old save).
+class AiCommanderCodec : public ComponentCodec {
+public:
+    void write(const core::Registry& registry, core::EntityId id, Fields& fields) const override;
+    void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;
+};
+
 // "worker.state" ("Idle" / "Working") and, by building tile, "worker.workplace.x/y",
 // "worker.site.x/y" and "worker.route.x/y" + "worker.route.forward" ("1" / "0") for the
 // route being walked. On read the tiles become a PendingWorkerLinks the WorkerSystem

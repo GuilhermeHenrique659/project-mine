@@ -47,12 +47,21 @@ std::vector<FactionSnapshot> snapshot_factions(const core::Registry& registry) {
         snapshot.faction = faction;
         snapshot.workers += registry.has<world::Worker>(entity.id) ? 1 : 0;
         snapshot.soldiers += registry.has<world::Soldier>(entity.id) ? 1 : 0;
-        if (registry.has<world::Building>(entity.id)) {
-            (registry.has<world::ConstructionSite>(entity.id) ? snapshot.sites : snapshot.buildings) += 1;
+        if (const auto* building = registry.get<world::Building>(entity.id)) {
+            const bool site = registry.has<world::ConstructionSite>(entity.id);
+            (site ? snapshot.sites : snapshot.buildings) += 1;
+            if (!site) {
+                snapshot.built[building->type] += 1;
+            }
         }
         if (const auto* inventory = registry.get<world::SolidInventory>(entity.id)) {
             snapshot.weapons += inventory->count(world::items::Weapon);
-            snapshot.ammo += inventory->count(world::items::Ammo);
+            const int ammo = inventory->count(world::items::Ammo);
+            snapshot.ammo += ammo;
+            snapshot.ammo_stock += registry.has<world::Building>(entity.id) ? ammo : 0;
+            snapshot.steel += inventory->count(world::items::Steel);
+            snapshot.electronics += inventory->count(world::items::Electronics);
+            snapshot.tools += inventory->count(world::items::Tool);
         }
     }
 
@@ -146,11 +155,19 @@ std::vector<WarSnapshot> WarTracker::snapshot(const core::Registry& registry) co
     return result;
 }
 
-SimResult run_simulation(std::uint64_t seed, int minutes, int war_every) {
+SimResult run_simulation(std::uint64_t seed, int minutes, int war_every,
+                         std::optional<float> aggressiveness, std::optional<float> conservativeness) {
     event::EventBus bus;
     IdleKeyboard keyboard;
     const input::InputHandler input{keyboard, input::InputMap::world_defaults()};
     scene::world::WorldModel model(bus, input, game::SaveGame{"Sim", 0, seed});
+
+    if (aggressiveness || conservativeness) {
+        for (const world::AiTraits& traits : model.ai_traits()) {
+            model.dev_ai_personality(traits.faction, aggressiveness.value_or(traits.aggressiveness),
+                                     conservativeness.value_or(traits.conservativeness));
+        }
+    }
 
     SimResult result;
     result.seed = seed;
@@ -175,6 +192,14 @@ SimResult run_simulation(std::uint64_t seed, int minutes, int war_every) {
     }
     result.average_second_ms = seconds > 0 ? total_ms / seconds : 0.0;
     result.factions = snapshot_factions(model.registry());
+    for (const world::AiTraits& traits : model.ai_traits()) {
+        for (FactionSnapshot& snapshot : result.factions) {
+            if (snapshot.faction == traits.faction) {
+                snapshot.aggressiveness = traits.aggressiveness;
+                snapshot.conservativeness = traits.conservativeness;
+            }
+        }
+    }
     return result;
 }
 
@@ -183,9 +208,21 @@ std::string format_result(const SimResult& result) {
                                    result.seed, result.minutes, result.worst_second_ms,
                                    result.average_second_ms);
     for (const FactionSnapshot& f : result.factions) {
-        text += std::format("  faction {}: workers {} soldiers {} buildings {} sites {} power {}/{} kW weapons {} ammo {}\n",
+        text += std::format("  faction {}: workers {} soldiers {} buildings {} sites {} power {}/{} kW weapons {} ammo {} (stock {} carried {})",
                             static_cast<int>(f.faction), f.workers, f.soldiers, f.buildings, f.sites,
-                            f.power_produced_kw, f.power_demand_kw, f.weapons, f.ammo);
+                            f.power_produced_kw, f.power_demand_kw, f.weapons, f.ammo, f.ammo_stock, f.ammo - f.ammo_stock);
+        if (f.aggressiveness >= 0.0f) {
+            text += std::format(" a={:.2f} c={:.2f}", f.aggressiveness, f.conservativeness);
+        }
+        text += "\n";
+        if (f.aggressiveness < 0.0f) {
+            continue;
+        }
+        text += std::format("    steel {} electronics {} tools {} |", f.steel, f.electronics, f.tools);
+        for (const auto& [type, count] : f.built) {
+            text += std::format(" {} {}", world::building_type_key(type), count);
+        }
+        text += "\n";
     }
     for (const WarSample& sample : result.war) {
         for (const WarSnapshot& w : sample.factions) {
