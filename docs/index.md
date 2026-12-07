@@ -12,6 +12,7 @@ Reference material for project-mine. The rules every change must follow (build, 
 | [world-renderers.md](world-renderers.md) | `scene/world/render/`: `WorldView` and every renderer of the world screen |
 | [world-logic.md](world-logic.md) | `scene/world/core/` (`world::`): hub page linking the topic pages below |
 | [world-factions-ai.md](world-factions-ai.md) | Factions and the AI bases |
+| [ai-fog.md](ai-fog.md) | What the fog of war hides from the AI, and how it scouts |
 | [ai-war-plan.md](ai-war-plan.md) | Plan in progress: an AI that wages war (steps, acceptance bar) |
 | [world-systems.md](world-systems.md) | The systems and what each does on a tick |
 | [world-entities.md](world-entities.md) | Entity archetypes and their spawn functions |

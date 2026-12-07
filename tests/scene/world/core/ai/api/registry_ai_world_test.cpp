@@ -20,6 +20,8 @@
 #include "scene/world/core/entities/ai_commander.hpp"
 #include "scene/world/core/entities/entity_factory.hpp"
 #include "scene/world/core/faction.hpp"
+#include "scene/world/core/fog/fog_of_war.hpp"
+#include "scene/world/core/components/position.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
 
@@ -215,4 +217,26 @@ TEST(RegistryAiWorld, PowerDeficitIsTrueOnlyWhileTheFinishedConsumersDrawMoreTha
     // When / Then: once the generator runs, its supply covers the draw
     base.registry.get<world::Generator>(generator)->running = true;
     EXPECT_FALSE(base.view.power_deficit(Owner));
+}
+
+TEST(RegistryAiWorld, WithAFogOnlyBuildingsTheFactionKnowsOfAreAttackTargets) {
+    // Given: the AI's headquarters and a player storage it has never seen
+    Base base;
+    base.place(world::BuildingType::Headquarters, {0, 0});
+    const core::EntityId storage = base.place(world::BuildingType::Storage, {60, 0});
+    world::set_owner(base.registry, storage, world::PlayerFaction);
+    world::FogOfWar fog;
+    fog.update(base.registry);
+    const world::RegistryAiWorld fogged(base.registry, base.bus, base.terrain, base.network, &fog);
+    const core::EntityId unseen = fogged.attack_target(Owner, 0);
+
+    // When: a unit of the AI walks up to it
+    const core::EntityId scout = base.registry.create("Scout");
+    base.registry.add(scout, world::Position{{61.0f, 1.0f}});
+    world::set_owner(base.registry, scout, Owner);
+    fog.update(base.registry);
+
+    // Then
+    EXPECT_EQ(unseen, 0u);
+    EXPECT_EQ(fogged.attack_target(Owner, 0), storage);
 }

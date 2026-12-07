@@ -30,11 +30,11 @@
 namespace world {
 
 RegistryAiWorld::RegistryAiWorld(core::Registry& registry, event::EventBus& bus, const Terrain& terrain,
-                                 const RouteNetwork& network)
-    : registry_(registry), bus_(bus), terrain_(terrain), network_(network) {}
+                                 const RouteNetwork& network, const FogOfWar* fog)
+    : registry_(registry), bus_(bus), terrain_(terrain), network_(network), fog_(fog) {}
 
 void RegistryAiWorld::refresh() {
-    threats_.rebuild(registry_);
+    threats_.rebuild(registry_, fog_);
 }
 
 void RegistryAiWorld::send(const AiCommand& command) {
@@ -478,9 +478,23 @@ core::EntityId RegistryAiWorld::ore_blocker(FactionId faction, TileType ore) con
             continue;
         }
         const TileCoord centre{static_cast<int>(std::round(node.x)), static_cast<int>(std::round(node.y))};
-        return blocking_building(registry_, faction, centre);
+        const core::EntityId blocker = blocking_building(registry_, faction, centre);
+        // A blocker the faction has never seen is not known to block it.
+        return fog_ == nullptr || blocker == 0 || fog_->knows(registry_, faction, blocker) ? blocker : 0;
     }
     return 0;
+}
+
+bool RegistryAiWorld::explored(FactionId faction, TileCoord tile) const {
+    return fog_ == nullptr || fog_->visibility_at(faction, tile) != ChunkVisibility::Unknown;
+}
+
+std::optional<TileCoord> RegistryAiWorld::unexplored_tile(FactionId faction, TileCoord from,
+                                                          const std::vector<TileCoord>& skip) const {
+    if (fog_ == nullptr) {
+        return std::nullopt;
+    }
+    return fog_->nearest_unknown(faction, from, skip, AiScoutRings);
 }
 
 AiSoldierCount RegistryAiWorld::soldier_count(FactionId faction) const {
@@ -514,7 +528,7 @@ std::vector<core::EntityId> RegistryAiWorld::armed_soldiers(FactionId faction) c
 }
 
 core::EntityId RegistryAiWorld::attack_target(FactionId faction, core::EntityId preferred) const {
-    return choose_target(registry_, faction, *home_of(faction), preferred);
+    return choose_target(registry_, faction, *home_of(faction), preferred, fog_);
 }
 
 core::EntityId RegistryAiWorld::attack_order_of(core::EntityId soldier) const {

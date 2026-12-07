@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -57,6 +58,17 @@ public:
     // Whether `faction` sees entity `id` now: it stands on a visible chunk, or for a
     // building, any chunk of its footprint is visible. False for an entity with no place.
     bool sees(const core::Registry& registry, FactionId faction, core::EntityId id) const;
+
+    // Whether `faction` knows of entity `id`: sees() it, or remembers it (a building in the
+    // snapshot of an explored chunk it covers).
+    bool knows(const core::Registry& registry, FactionId faction, core::EntityId id) const;
+
+    // The centre tile of the unknown chunk nearest `from` (by rings of chunks, up to
+    // `max_rings` away), leaving out the chunks holding a tile of `skip`; none when every
+    // chunk in reach is known.
+    std::optional<TileCoord> nearest_unknown(FactionId faction, TileCoord from,
+                                             const std::vector<TileCoord>& skip,
+                                             int max_rings) const;
 
     // The buildings `faction` remembers on an explored chunk (empty otherwise). A building
     // over several chunks is listed in each of them.
