@@ -45,6 +45,15 @@ ChunkCoord chunk_of(TileCoord tile) {
     return {floor_div(tile.x, ChunkSize), floor_div(tile.y, ChunkSize)};
 }
 
+void FogOfWar::see_around(std::unordered_set<std::uint64_t>& seen, ChunkCoord first,
+                          ChunkCoord last) const {
+    for (int y = first.y - sight_chunks_; y <= last.y + sight_chunks_; ++y) {
+        for (int x = first.x - sight_chunks_; x <= last.x + sight_chunks_; ++x) {
+            seen.insert(key_of({x, y}));
+        }
+    }
+}
+
 void FogOfWar::update(const core::Registry& registry) {
     std::unordered_map<FactionId, std::unordered_set<std::uint64_t>> seen_now;
     std::unordered_map<std::uint64_t, std::vector<SeenBuilding>> buildings;
@@ -56,17 +65,20 @@ void FogOfWar::update(const core::Registry& registry) {
                                     owner, registry.has<ConstructionSite>(entity.id)};
             for_each_chunk(*building, [&](std::uint64_t key) {
                 buildings[key].push_back(seen);
-                if (owner != NoFaction) {
-                    seen_now[owner].insert(key);
-                }
             });
+            if (owner != NoFaction) {
+                see_around(seen_now[owner], chunk_of(building->tile),
+                           chunk_of({building->tile.x + building->size.width - 1,
+                                     building->tile.y + building->size.height - 1}));
+            }
             continue;
         }
         const auto* position = registry.get<Position>(entity.id);
         if (position == nullptr || owner == NoFaction) {
             continue;
         }
-        seen_now[owner].insert(key_of(chunk_of(tile_containing(position->point))));
+        const ChunkCoord here = chunk_of(tile_containing(position->point));
+        see_around(seen_now[owner], here, here);
     }
 
     for (auto& [faction, chunks] : factions_) {

@@ -67,7 +67,7 @@ TEST(ThreatMap, UnitsTheAskingFactionDoesNotSeeAddNoDanger) {
     soldier(registry, {5.5f, 5.5f}, Rival);
     soldier(registry, {6.5f, 5.5f}, world::PlayerFaction);
     soldier(registry, {-5.5f, 5.5f}, world::PlayerFaction);
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     world::ThreatMap map;
 

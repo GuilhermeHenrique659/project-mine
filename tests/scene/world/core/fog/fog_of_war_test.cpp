@@ -41,7 +41,7 @@ TEST(FogOfWar, AChunkWithNothingOfTheFactionIsUnknown) {
     // Given
     core::Registry registry;
     unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
 
     // When
     fog.update(registry);
@@ -54,7 +54,7 @@ TEST(FogOfWar, AChunkWithAUnitIsVisibleOnlyToItsFaction) {
     // Given
     core::Registry registry;
     unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
 
     // When
     fog.update(registry);
@@ -64,11 +64,26 @@ TEST(FogOfWar, AChunkWithAUnitIsVisibleOnlyToItsFaction) {
     EXPECT_EQ(fog.visibility(Rival, {0, 0}), world::ChunkVisibility::Unknown);
 }
 
+TEST(FogOfWar, AUnitSeesEveryChunkWithinItsSightRadius) {
+    // Given
+    core::Registry registry;
+    unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
+    world::FogOfWar fog{2};
+
+    // When
+    fog.update(registry);
+
+    // Then
+    EXPECT_EQ(fog.visibility(world::PlayerFaction, {2, -2}), world::ChunkVisibility::Visible);
+    EXPECT_EQ(fog.visibility(world::PlayerFaction, {-2, 2}), world::ChunkVisibility::Visible);
+    EXPECT_EQ(fog.visibility(world::PlayerFaction, {3, 0}), world::ChunkVisibility::Unknown);
+}
+
 TEST(FogOfWar, ABuildingAcrossAChunkBorderMakesEveryChunkItCoversVisible) {
     // Given: a 2x2 building on the corner where four chunks meet
     core::Registry registry;
     building_at(registry, Rival, {world::ChunkSize - 1, world::ChunkSize - 1});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
 
     // When
     fog.update(registry);
@@ -84,7 +99,7 @@ TEST(FogOfWar, AChunkLeftBehindBecomesExplored) {
     // Given
     core::Registry registry;
     const core::EntityId scout = unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
 
     // When
@@ -102,7 +117,7 @@ TEST(FogOfWar, AnExploredChunkRemembersBuildingsAsTheyWereWhenLeft) {
     const core::EntityId scout = unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
     const core::EntityId site = building_at(registry, Rival, {4, 4});
     registry.add(site, world::ConstructionSite{0.0f, 10.0f});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     registry.get<world::Position>(scout)->point = {40.0f, 1.0f};
     fog.update(registry);
@@ -125,7 +140,7 @@ TEST(FogOfWar, SeeingAChunkAgainRefreshesWhatItRemembers) {
     core::Registry registry;
     const core::EntityId scout = unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
     const core::EntityId building = building_at(registry, Rival, {4, 4});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     registry.get<world::Position>(scout)->point = {40.0f, 1.0f};
     fog.update(registry);
@@ -146,7 +161,7 @@ TEST(FogOfWar, ExploredChunksSurviveASave) {
     core::Registry registry;
     unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
     unit_at(registry, Rival, {-1.0f, 1.0f});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
 
     // When
@@ -169,7 +184,7 @@ TEST(FogOfWar, AFactionSeesOnlyEntitiesOnItsVisibleChunks) {
     const core::EntityId near = unit_at(registry, Rival, {3.0f, 3.0f});
     const core::EntityId far = unit_at(registry, Rival, {100.0f, 3.0f});
     const core::EntityId building = building_at(registry, Rival, {world::ChunkSize - 1, 4});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
 
     // When
     fog.update(registry);
@@ -187,7 +202,7 @@ TEST(FogOfWar, AFactionKnowsTheBuildingsItSeesOrRemembersOnly) {
     const core::EntityId scout = unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
     const core::EntityId seen = building_at(registry, Rival, {4, 4});
     const core::EntityId never = building_at(registry, Rival, {100, 100});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     registry.get<world::Position>(scout)->point = {40.0f, 1.0f};
 
@@ -205,7 +220,7 @@ TEST(FogOfWar, TheNearestUnknownChunkIsTheClosestRingNotSkipped) {
     core::Registry registry;
     unit_at(registry, world::PlayerFaction, {1.0f, 1.0f});
     unit_at(registry, world::PlayerFaction, {20.0f, 1.0f});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     // Every chunk of the first ring around (0, 0) but (-1, -1) is skipped
     std::vector<world::TileCoord> skip;

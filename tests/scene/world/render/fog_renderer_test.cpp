@@ -41,7 +41,7 @@ int opaque_black_triangles(const FakeCanvas& canvas) {
 
 TEST(FogRenderer, TheChunksAroundAViewerThatSeesNothingAreHiddenInBlack) {
     // Given: the player has never seen anything
-    const world::FogOfWar fog;
+    const world::FogOfWar fog{0};
     const world::Camera camera;
     const scene::world::FogRenderer renderer(fog, camera, world::PlayerFaction);
     FakeCanvas canvas;
@@ -57,7 +57,7 @@ TEST(FogRenderer, AVisibleChunkIsNotCovered) {
     // Given: the player stands at the camera's centre, zoomed in on its own chunk
     core::Registry registry;
     unit_at(registry, world::PlayerFaction, {8.0f, 8.0f});
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     world::Camera camera;
     camera.center = {8.0f, 8.0f};
@@ -79,7 +79,7 @@ TEST(FogRenderer, AnExploredChunkShowsTheBuildingsRememberedThere) {
     registry.add(storage, world::Building{world::BuildingType::Storage, {2, 2}, {2, 2}});
     registry.add(storage, world::Position{{3.0f, 3.0f}});
     world::set_owner(registry, storage, Rival);
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     registry.get<world::Position>(scout)->point = {100.0f, 1.0f};
     fog.update(registry);
@@ -101,7 +101,7 @@ TEST(EntityRenderer, EntitiesOutsideTheViewersVisibleChunksAreNotDrawn) {
     unit_at(registry, world::PlayerFaction, {1.0f, 1.0f}, "Me");
     unit_at(registry, Rival, {2.0f, 2.0f}, "Near");
     unit_at(registry, Rival, {-2.0f, 2.0f}, "Hidden");
-    world::FogOfWar fog;
+    world::FogOfWar fog{0};
     fog.update(registry);
     const world::Camera camera;
     scene::world::EntityRenderer renderer(registry, camera);
