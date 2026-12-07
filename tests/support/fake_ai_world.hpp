@@ -32,6 +32,11 @@ public:
     std::map<core::EntityId, core::EntityId> orders;
     mutable int site_queries = 0;
     world::AiPersonality personality_value{};
+    // Unknown tiles nearest first (unexplored_tile() gives the first not skipped); the others
+    // are explored.
+    std::vector<world::TileCoord> unknown;
+    // The soldiers idle_far_from_home() returns (those among the ones asked about).
+    std::vector<core::EntityId> far_idle;
     // The share of power left free; power_short() is true for a margin above it.
     float power_free = 1.0f;
 
@@ -164,8 +169,26 @@ public:
         return order == orders.end() ? 0 : order->second;
     }
     std::vector<core::EntityId> idle_far_from_home(world::FactionId,
-                                                   const std::vector<core::EntityId>&) const override {
-        return {};
+                                                   const std::vector<core::EntityId>& asked) const override {
+        std::vector<core::EntityId> found;
+        for (const core::EntityId id : asked) {
+            if (std::find(far_idle.begin(), far_idle.end(), id) != far_idle.end()) {
+                found.push_back(id);
+            }
+        }
+        return found;
+    }
+    bool explored(world::FactionId, world::TileCoord tile) const override {
+        return std::find(unknown.begin(), unknown.end(), tile) == unknown.end();
+    }
+    std::optional<world::TileCoord> unexplored_tile(world::FactionId, world::TileCoord,
+                                                    const std::vector<world::TileCoord>& skip) const override {
+        for (const world::TileCoord tile : unknown) {
+            if (std::find(skip.begin(), skip.end(), tile) == skip.end()) {
+                return tile;
+            }
+        }
+        return std::nullopt;
     }
 };
 

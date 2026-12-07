@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+
 #include "scene/world/core/ai/ai_military.hpp"
 #include "scene/world/core/ai/ai_tuning.hpp"
 #include "scene/world/core/ai/brain/ai_brain.hpp"
@@ -630,4 +632,91 @@ TEST(AiBrain, WithoutDrySoldiersTheSupplyRouteKeepsItsLengthBasedHaulers) {
 
     // Then
     EXPECT_LT(haulers_requested(fake, 10), AiMaxHaulersPerRoute);
+}
+
+TEST(AiBrain, SendsAScoutToTheNearestUnexploredTileWhileItKnowsNoEnemy) {
+    // Given
+    test::FakeAiWorld fake;
+    fake.armed = {5, 6};
+    fake.unknown = {TileCoord{40, 0}, TileCoord{80, 0}};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+    brain.think(Faction, 1.0f);
+
+    // Then: one walk, the goal being still unexplored on the second think
+    const auto moves = fake.sent_of<Move>();
+    ASSERT_EQ(moves.size(), 1u);
+    EXPECT_EQ(moves[0].units, (std::vector<core::EntityId>{6}));
+    EXPECT_EQ(moves[0].tile, (TileCoord{40, 0}));
+}
+
+TEST(AiBrain, TheScoutGoesOnOnceItsGoalIsExplored) {
+    // Given
+    test::FakeAiWorld fake;
+    fake.armed = {5};
+    fake.unknown = {TileCoord{40, 0}, TileCoord{80, 0}};
+    AiBrain brain(fake, {});
+    brain.think(Faction, 0.0f);
+
+    // When
+    fake.unknown = {TileCoord{80, 0}};
+    brain.think(Faction, 1.0f);
+
+    // Then
+    const auto moves = fake.sent_of<Move>();
+    ASSERT_EQ(moves.size(), 2u);
+    EXPECT_EQ(moves[1].tile, (TileCoord{80, 0}));
+}
+
+TEST(AiBrain, TheScoutGivesUpAGoalItCannotRevealInTime) {
+    // Given
+    test::FakeAiWorld fake;
+    fake.armed = {5};
+    fake.unknown = {TileCoord{40, 0}, TileCoord{80, 0}};
+    AiBrain brain(fake, {});
+    brain.think(Faction, 0.0f);
+
+    // When
+    brain.think(Faction, AiScoutTimeout + 1.0f);
+
+    // Then
+    const auto moves = fake.sent_of<Move>();
+    ASSERT_EQ(moves.size(), 2u);
+    EXPECT_EQ(moves[1].tile, (TileCoord{80, 0}));
+}
+
+TEST(AiBrain, SendsNoScoutOnceItKnowsAnEnemy) {
+    // Given
+    test::FakeAiWorld fake;
+    fake.armed = {5};
+    fake.unknown = {TileCoord{40, 0}};
+    fake.target = 9;
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_TRUE(fake.sent_of<Move>().empty());
+}
+
+TEST(AiBrain, TheScoutIsNotCalledBackHome) {
+    // Given: the scout is out exploring, idle far from home, as is another soldier
+    test::FakeAiWorld fake;
+    fake.armed = {5, 6};
+    fake.unknown = {TileCoord{40, 0}};
+    fake.far_idle = {5, 6};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then: only soldier 5 walks home
+    const auto moves = fake.sent_of<Move>();
+    const auto home = std::find_if(moves.begin(), moves.end(),
+                                   [](const Move& move) { return move.tile == TileCoord{0, 0}; });
+    ASSERT_NE(home, moves.end());
+    EXPECT_EQ(home->units, (std::vector<core::EntityId>{5}));
 }

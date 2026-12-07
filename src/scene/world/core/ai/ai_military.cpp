@@ -24,6 +24,11 @@ bool is_target(const core::Registry& registry, FactionId faction, core::EntityId
     return registry.has<Building>(id) && owner != NoFaction && owner != faction;
 }
 
+bool is_known_target(const core::Registry& registry, FactionId faction, core::EntityId id,
+                     const FogOfWar* fog) {
+    return is_target(registry, faction, id) && (fog == nullptr || fog->knows(registry, faction, id));
+}
+
 // Whether the territory (or footprint) of the finished claiming building `id` holds `tile`.
 bool covers(const core::Registry& registry, core::EntityId id, TileCoord tile) {
     const Building& building = *registry.get<Building>(id);
@@ -66,11 +71,12 @@ std::vector<core::EntityId> attack_group(const std::vector<core::EntityId>& arme
     return {armed.begin() + home_guard, armed.end()};
 }
 
-core::EntityId nearest_target(const core::Registry& registry, FactionId faction, TileCoord from) {
+core::EntityId nearest_target(const core::Registry& registry, FactionId faction, TileCoord from,
+                              const FogOfWar* fog) {
     core::EntityId best = 0;
     float best_distance = std::numeric_limits<float>::max();
     for (const core::Entity& entity : registry.entities()) {
-        if (!is_target(registry, faction, entity.id)) {
+        if (!is_known_target(registry, faction, entity.id, fog)) {
             continue;
         }
         const TileCoord centre = building_centre(*registry.get<Building>(entity.id));
@@ -84,8 +90,9 @@ core::EntityId nearest_target(const core::Registry& registry, FactionId faction,
 }
 
 core::EntityId choose_target(const core::Registry& registry, FactionId faction, TileCoord from,
-                             core::EntityId preferred) {
-    return is_target(registry, faction, preferred) ? preferred : nearest_target(registry, faction, from);
+                             core::EntityId preferred, const FogOfWar* fog) {
+    return is_known_target(registry, faction, preferred, fog) ? preferred
+                                                              : nearest_target(registry, faction, from, fog);
 }
 
 core::EntityId blocking_building(const core::Registry& registry, FactionId faction, TileCoord tile) {

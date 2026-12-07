@@ -26,6 +26,7 @@
 #include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
 #include "scene/world/core/save/world_serializer.hpp"
+#include "scene/world/core/fog/fog_of_war.hpp"
 #include "scene/world/core/system.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
 
@@ -198,6 +199,9 @@ public:
     void toggle_dev_tools();
     bool is_dev_tools_open() const { return dev_tools_open_; }
     void close_dev_tools() { dev_tools_open_ = false; }
+    // The world map (M), over the world while playing. Does not open while paused.
+    void toggle_map();
+    bool is_map_open() const { return map_open_; }
     // How fast the simulation runs: each update() advances delta_time * scale (1 = normal).
     // A scale that is not positive is ignored.
     void set_time_scale(float scale);
@@ -249,6 +253,9 @@ public:
     // Where the view is centred: it follows the player.
     const ::world::Camera& camera() const { return camera_; }
 
+    // What each faction sees, has explored or ignores of the map (chunks).
+    const ::world::FogOfWar& fog() const { return fog_; }
+
     // The precomputed routes between buildings (entities follow them with a RouteFollower).
     const ::world::RouteNetwork& routes() const { return routes_; }
 
@@ -279,6 +286,7 @@ private:
     ::world::WorldSerializer serializer_;
     core::Registry registry_;
     core::EntityId player_ = 0;
+    ::world::FogOfWar fog_;
     ::world::Camera camera_;
     // Routes between buildings (headquarters -> each building); rebuilt by the RouteSystem.
     ::world::RouteNetwork routes_{::world::default_route_planner()};
@@ -290,6 +298,7 @@ private:
     bool player_menu_open_ = false;
     bool build_bar_open_ = false;
     bool dev_tools_open_ = false;
+    bool map_open_ = false;
     float time_scale_ = 1.0f;
     // The last set_god_mode() not yet applied by a tick.
     std::optional<bool> god_mode_requested_;

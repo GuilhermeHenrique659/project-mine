@@ -1,5 +1,8 @@
 #include "scene/world/world_model.hpp"
 
+#include "scene/world/core/fog/fog_save.hpp"
+#include "scene/world/core/systems/fog_system.hpp"
+
 #include <algorithm>
 #include <iterator>
 #include <cmath>
@@ -71,6 +74,11 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
       factory_(::world::make_entity_factory()),
       serializer_(::world::make_world_serializer(factory_)) {
     ::world::track_buildings(registry_);
+    // The fog records are not entities: take them out before restoring the rest.
+    ::world::restore_fog(fog_, save_.entities);
+    std::erase_if(save_.entities, [](const game::EntityRecord& record) {
+        return record.archetype == ::world::FogArchetype;
+    });
     serializer_.restore(registry_, save_.entities);
     save_.entities.clear();
     player_ = ::world::find_player(registry_);
@@ -114,9 +122,11 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     // Workers spawn with the headquarters and take free construction sites, then follow
     // the route to them.
     systems_.push_back(std::make_unique<::world::WorkerSystem>(registry_, bus_, factory_, terrain_));
-    // The AI decides on this tick's routes and workers; its requests are applied at once by
+    // The AI decides on this tick's routes and workers, knowing of the other factions only
+    // what its fog of war shows; its requests are applied at once by
     // their systems' subscribers, like the player's queued ones.
-    systems_.push_back(std::make_unique<::world::AiSystem>(registry_, bus_, terrain_, routes_));
+    systems_.push_back(std::make_unique<::world::AiSystem>(registry_, bus_, terrain_, routes_,
+                                                             ::world::ai_opening(), &fog_));
     systems_.push_back(std::make_unique<::world::RecruitSystem>(registry_, bus_, factory_, terrain_));
     // The developer tools (F3) only react to their requests, published before the systems run.
     systems_.push_back(std::make_unique<::world::DevSystem>(registry_, bus_, factory_, terrain_));
@@ -152,6 +162,8 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     systems_.push_back(
         std::make_unique<::world::UnitProductionSystem>(registry_, terrain_, factory_));
     systems_.push_back(std::make_unique<::world::PipeFlowSystem>(registry_, bus_));
+    // Last: what each faction sees once everything has moved, been built or destroyed.
+    systems_.push_back(std::make_unique<::world::FogSystem>(registry_, fog_));
     // The first frame is already centred on the player.
     if (const auto* position = registry_.get<::world::Position>(player_)) {
         camera_.center = position->point;
@@ -166,6 +178,9 @@ core::EntityId WorldModel::player_shooter() const {
 game::SaveGame WorldModel::save_game() const {
     game::SaveGame save = save_;
     save.entities = serializer_.snapshot(registry_);
+    for (game::EntityRecord& record : ::world::fog_records(fog_)) {
+        save.entities.push_back(std::move(record));
+    }
     return save;
 }
 
@@ -204,8 +219,9 @@ void WorldModel::run_tick() {
 
 void WorldModel::zoom_camera(float steps) {
     // While a transfer or the player menu is open the wheel scrolls its panel instead; the
-    // dev tools panel is modal.
-    if (paused_ || transfer_target() != 0 || player_menu_open_ || dev_tools_open_) {
+    // dev tools panel and the map are modal.
+    if (paused_ || transfer_target() != 0 || player_menu_open_ || dev_tools_open_ ||
+        map_open_) {
         return;
     }
     camera_.zoom_by(steps);
@@ -499,6 +515,13 @@ void WorldModel::toggle_dev_tools() {
     dev_tools_open_ = !dev_tools_open_;
 }
 
+void WorldModel::toggle_map() {
+    if (paused_) {
+        return;
+    }
+    map_open_ = !map_open_;
+}
+
 void WorldModel::set_time_scale(float scale) {
     if (scale <= 0.0f) {
         return;
@@ -551,6 +574,10 @@ void WorldModel::cancel() {
     }
     if (player_menu_open_) {
         close_player_menu();
+        return;
+    }
+    if (map_open_) {
+        map_open_ = false;
         return;
     }
     if (dev_tools_open_) {

@@ -8,6 +8,7 @@
 #include "graphics/game_sprites.hpp"
 #include "scene/world/core/camera.hpp"
 #include "scene/world/core/components/owner.hpp"
+#include "scene/world/core/fog/fog_of_war.hpp"
 #include "scene/world/core/isometric.hpp"
 #include "scene/world/render/entity_styles.hpp"
 #include "scene/world/render/renderer.hpp"
@@ -45,6 +46,9 @@ public:
     // The faction the screen belongs to (the local player's): its labels stay muted, every
     // other faction's are drawn in that faction's colour (see faction_color). NoFaction until set.
     void set_viewer(::world::FactionId viewer) { viewer_ = viewer; }
+    // Draws only what the viewer sees through this fog of war (FogOfWar::sees); without one,
+    // everything. The fog must outlive the renderer.
+    void set_fog(const ::world::FogOfWar& fog) { fog_ = &fog; }
 
     void draw(ui::Canvas& canvas, ui::Size screen) const override;
 
@@ -64,6 +68,7 @@ private:
     const EntityStyles& styles_;
     AnimationClock clock_;
     ::world::FactionId viewer_ = ::world::NoFaction;
+    const ::world::FogOfWar* fog_ = nullptr; // not owned
     // Reused every frame so drawing does not allocate once they have grown.
     mutable std::vector<Marker> markers_;
     mutable std::vector<::world::DepthBox> boxes_;

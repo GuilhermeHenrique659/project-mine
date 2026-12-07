@@ -8,6 +8,7 @@
 #include "scene/world/core/entities/vehicle.hpp"
 #include "scene/world/core/entities/worker.hpp"
 #include "scene/world/core/faction.hpp"
+#include "scene/world/core/fog/fog_of_war.hpp"
 
 namespace {
 
@@ -57,4 +58,22 @@ TEST(ThreatMap, AUnitCountsByItsHealthAndPassengersCountThroughTheirVehicle) {
 
     // Then: the tank's 400 health = 4, the hurt soldier 0.5, the passenger nothing more
     EXPECT_FLOAT_EQ(map.danger_for(Rival, {5, 5}, 24), 4.5f);
+}
+
+TEST(ThreatMap, UnitsTheAskingFactionDoesNotSeeAddNoDanger) {
+    // Given: a rival soldier at the origin sees its own chunk; the player soldiers there and
+    // in a chunk it does not see
+    core::Registry registry;
+    soldier(registry, {5.5f, 5.5f}, Rival);
+    soldier(registry, {6.5f, 5.5f}, world::PlayerFaction);
+    soldier(registry, {-5.5f, 5.5f}, world::PlayerFaction);
+    world::FogOfWar fog{0};
+    fog.update(registry);
+    world::ThreatMap map;
+
+    // When
+    map.rebuild(registry, &fog);
+
+    // Then: only the soldier on its chunk counts
+    EXPECT_FLOAT_EQ(map.danger_for(Rival, {0, 5}, 24), 1.0f);
 }

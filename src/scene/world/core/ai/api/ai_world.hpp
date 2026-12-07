@@ -134,6 +134,14 @@ public:
     // `ore`; 0 for none.
     virtual core::EntityId ore_blocker(FactionId faction, TileType ore) const = 0;
 
+    // -- Fog of war --
+    // Whether the faction has seen the chunk holding `tile` (it is explored or visible).
+    virtual bool explored(FactionId faction, TileCoord tile) const = 0;
+    // The centre of the unknown chunk nearest `from` (FogOfWar::nearest_unknown, up to
+    // AiScoutRings), leaving out the chunks holding a tile of `skip`; none when there is none.
+    virtual std::optional<TileCoord> unexplored_tile(FactionId faction, TileCoord from,
+                                                     const std::vector<TileCoord>& skip) const = 0;
+
     // -- Military --
     virtual AiSoldierCount soldier_count(FactionId faction) const = 0;
     // The faction's finished barracks (with a stock) and the weapons each holds.
@@ -141,6 +149,7 @@ public:
     // The faction's armed soldiers, by id.
     virtual std::vector<core::EntityId> armed_soldiers(FactionId faction) const = 0;
     // The building to attack: `preferred` while it is a fair target, else the nearest; 0 for none.
+    // Only buildings the faction knows of (sees or remembers through its fog) are targets.
     virtual core::EntityId attack_target(FactionId faction, core::EntityId preferred) const = 0;
     // What the soldier is ordered to attack; 0 for nothing.
     virtual core::EntityId attack_order_of(core::EntityId soldier) const = 0;
