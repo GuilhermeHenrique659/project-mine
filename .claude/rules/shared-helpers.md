@@ -27,6 +27,7 @@ Most quality fixes in this codebase so far were the same small helper written ag
 | Damage a shot deals (health, destruction, training target, dodge) | `world::apply_damage()` | `scene/world/core/damage.hpp` |
 | Where an aimed shot's pellets go and what they hit (firing and the aim preview) | `world::trace_pellets()` | `scene/world/core/aiming.hpp` |
 | What a blast at a point damages (the artillery's hit and its aim preview) | `world::in_blast()` | `scene/world/core/aiming.hpp` |
+| Whether a world-screen click or the wheel reaches the world (no pause, menu, transfer or modal panel over it) | `model.ui().pointer_reaches_world()`, `model.ui().wheel_reaches_world()` | `scene/world/world_ui.hpp` |
 | The first and last tile that can be on screen | `scene::world::visible_tiles(projection, screen)` | `scene/world/render/visible_tiles.hpp` |
 | Which faction claims a tile | `world::claimant_at(registry, tile)` | `scene/world/core/territory.hpp` |
 | A thick line on screen | `ui::Canvas::fill_line()` | `ui/canvas.hpp` |

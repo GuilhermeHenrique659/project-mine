@@ -59,7 +59,7 @@ PlayerAim::PlayerAim(WorldModel& model, std::shared_ptr<const input::Pointer> po
     : model_(model), pointer_(std::move(pointer)) {}
 
 bool PlayerAim::visible() const {
-    return !model_.is_paused() && !model_.is_player_menu_open() && model_.transfer_target() == 0;
+    return model_.ui().pointer_reaches_world();
 }
 
 bool PlayerAim::captures_pointer(ui::Point) const {

@@ -87,7 +87,7 @@ std::unique_ptr<ui::Label> heading(std::string text) {
 
 DevPanel::DevPanel(WorldModel& model, std::shared_ptr<const input::Pointer> pointer)
     : model_(model), pointer_(std::move(pointer)) {
-    add_button("close", "X", [&model] { model.close_dev_tools(); })
+    add_button("close", "X", [&model] { model.ui().close_dev_tools(); })
         .set_style(ui::theme::close_button_style());
     info_ = ui::label("").style(ui::theme::label_style().with_foreground(ui::theme::Muted)).build();
     god_mode_ = ui::checkbox("God mode")
@@ -213,7 +213,7 @@ const ui::Button* DevPanel::button(const std::string& key) const {
     return found == buttons_.end() ? nullptr : found->second.get();
 }
 
-bool DevPanel::visible() const { return model_.is_dev_tools_open() && !model_.is_paused(); }
+bool DevPanel::visible() const { return model_.ui().is_dev_tools_open() && !model_.ui().is_paused(); }
 
 void DevPanel::update() {
     if (!root_) {

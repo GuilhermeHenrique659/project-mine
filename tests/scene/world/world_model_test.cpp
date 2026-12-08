@@ -90,31 +90,13 @@ TEST(WorldModel, CameraFollowsThePlayerAsItMoves) {
     EXPECT_FLOAT_EQ(model.camera().center.y, player_position(model).y);
 }
 
-TEST(WorldModel, TogglingPauseOpensAndClosesThePause) {
-    // Given
-    event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    const bool paused_at_start = model.is_paused();
-
-    // When
-    model.toggle_pause();
-    const bool paused_after_first = model.is_paused();
-    model.toggle_pause();
-
-    // Then
-    EXPECT_FALSE(paused_at_start);
-    EXPECT_TRUE(paused_after_first);
-    EXPECT_FALSE(model.is_paused());
-}
-
 TEST(WorldModel, ThePlayerDoesNotMoveWhilePaused) {
     // Given
     event::EventBus bus;
     FakeInput input;
     scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
     input.keyboard.down = {input::Key::S, input::Key::D}; // screen down-right = world +x
-    model.toggle_pause();
+    model.ui().toggle_pause();
 
     // When
     model.update(0.5f);
@@ -355,59 +337,12 @@ TEST(WorldModel, ZoomingChangesTheCameraZoom) {
     EXPECT_LT(model.camera().zoom, 1.0f);
 }
 
-TEST(WorldModel, ZoomingIsIgnoredWhilePaused) {
-    // Given
-    event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    model.toggle_pause();
-
-    // When
-    model.zoom_camera(2.0f);
-
-    // Then
-    EXPECT_FLOAT_EQ(model.camera().zoom, 1.0f);
-}
-
-TEST(WorldModel, ZoomingIsIgnoredWhileThePlayerMenuIsOpen) {
-    // Given: the wheel scrolls the menu's pages instead
-    event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    model.toggle_player_menu();
-
-    // When
-    model.zoom_camera(2.0f);
-
-    // Then
-    ASSERT_TRUE(model.is_player_menu_open());
-    EXPECT_FLOAT_EQ(model.camera().zoom, 1.0f);
-}
-
-TEST(WorldModel, TogglingThePlayerMenuOpensAndClosesIt) {
-    // Given
-    event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    const bool open_at_start = model.is_player_menu_open();
-
-    // When
-    model.toggle_player_menu();
-    const bool open_after_first = model.is_player_menu_open();
-    model.toggle_player_menu();
-
-    // Then
-    EXPECT_FALSE(open_at_start);
-    EXPECT_TRUE(open_after_first);
-    EXPECT_FALSE(model.is_player_menu_open());
-}
-
 TEST(WorldModel, ThePlayerKeepsWalkingWhileThePlayerMenuIsOpen) {
     // Given
     event::EventBus bus;
     FakeInput input;
     scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    model.toggle_player_menu();
+    model.ui().toggle_player_menu();
     input.keyboard.down.insert(input::Key::D);
 
     // When
@@ -416,81 +351,6 @@ TEST(WorldModel, ThePlayerKeepsWalkingWhileThePlayerMenuIsOpen) {
     // Then
     const ::world::WorldPoint at = player_position(model);
     EXPECT_FALSE(at.x == 0.0f && at.y == 0.0f);
-}
-
-TEST(WorldModel, ThePlayerMenuDoesNotOpenWhilePaused) {
-    // Given
-    event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    model.toggle_pause();
-
-    // When
-    model.toggle_player_menu();
-
-    // Then
-    EXPECT_FALSE(model.is_player_menu_open());
-}
-
-TEST(WorldModel, CancelClosesTheOpenPlayerMenuInsteadOfPausing) {
-    // Given
-    event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    model.toggle_player_menu();
-
-    // When
-    model.cancel();
-
-    // Then
-    EXPECT_FALSE(model.is_player_menu_open());
-    EXPECT_FALSE(model.is_paused());
-}
-
-TEST(WorldModel, CancelTogglesThePauseWhenThePlayerMenuIsClosed) {
-    // Given
-    event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-
-    // When
-    model.cancel();
-    const bool paused_after_first = model.is_paused();
-    model.cancel();
-
-    // Then
-    EXPECT_TRUE(paused_after_first);
-    EXPECT_FALSE(model.is_paused());
-}
-
-TEST(WorldModel, BuildBarOpensAndClosesWhenToggled) {
-    // Given
-    event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-
-    // When
-    model.toggle_build_bar();
-    const bool open_after_first = model.is_build_bar_open();
-    model.toggle_build_bar();
-
-    // Then
-    EXPECT_TRUE(open_after_first);
-    EXPECT_FALSE(model.is_build_bar_open());
-}
-
-TEST(WorldModel, BuildBarCannotBeOpenedWhilePaused) {
-    // Given
-    event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    model.toggle_pause();
-
-    // When
-    model.toggle_build_bar();
-
-    // Then
-    EXPECT_FALSE(model.is_build_bar_open());
 }
 
 TEST(WorldModel, ARequestedHeadquartersIsBuiltAndSurvivesASave) {
@@ -622,7 +482,7 @@ TEST(WorldModel, OpeningTheTransferOnAMineInReachLetsItemsMoveToThePlayer) {
 
     // When
     w.model.open_transfer(w.ore);
-    const core::EntityId mine = w.model.transfer_target();
+    const core::EntityId mine = w.model.ui().transfer_target();
     w.model.enqueue(::world::ItemTransferRequested{mine, w.model.player_id(), ::world::items::Coal, 40});
     w.model.update(scene::world::SimulationTick);
 
@@ -641,7 +501,7 @@ TEST(WorldModel, TheTransferDoesNotOpenOnABuildingOutOfReachOrWithoutAnInventory
     w.model.open_transfer({0, 0});
 
     // Then
-    EXPECT_EQ(w.model.transfer_target(), 0u);
+    EXPECT_EQ(w.model.ui().transfer_target(), 0u);
 }
 
 TEST(WorldModel, TheTransferDoesNotOpenOnAnotherFactionsBuilding) {
@@ -657,7 +517,7 @@ TEST(WorldModel, TheTransferDoesNotOpenOnAnotherFactionsBuilding) {
     model.open_transfer(ore);
 
     // Then
-    EXPECT_EQ(model.transfer_target(), 0u);
+    EXPECT_EQ(model.ui().transfer_target(), 0u);
 }
 
 TEST(WorldModel, WalkingOutOfReachClosesTheTransfer) {
@@ -672,20 +532,7 @@ TEST(WorldModel, WalkingOutOfReachClosesTheTransfer) {
     }
 
     // Then
-    EXPECT_EQ(w.model.transfer_target(), 0u);
-}
-
-TEST(WorldModel, CancelClosesTheTransferBeforePausing) {
-    // Given
-    MineWorld w;
-    w.model.open_transfer(w.ore);
-
-    // When
-    w.model.cancel();
-
-    // Then
-    EXPECT_EQ(w.model.transfer_target(), 0u);
-    EXPECT_FALSE(w.model.is_paused());
+    EXPECT_EQ(w.model.ui().transfer_target(), 0u);
 }
 
 TEST(WorldModel, AFrameShorterThanATickDoesNotAdvanceTheSimulation) {
@@ -747,36 +594,18 @@ TEST(WorldModel, RequestsMadeWhilePausedWaitForTheSimulationToResume) {
     scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
     const ::world::Construction& hq =
         *::world::find_construction(::world::BuildingType::Headquarters);
-    model.toggle_pause();
+    model.ui().toggle_pause();
     model.enqueue(::world::BuildRequested{::world::BuildingType::Headquarters, {-7, -7}, model.player_id()});
 
     // When
     model.update(scene::world::SimulationTick);
     const auto while_paused = model.build_status(hq);
-    model.toggle_pause();
+    model.ui().toggle_pause();
     model.update(scene::world::SimulationTick);
 
     // Then
     EXPECT_EQ(while_paused, ::world::BuildResult::Ok);
     EXPECT_EQ(model.build_status(hq), ::world::BuildResult::AlreadyExists);
-}
-
-TEST(WorldModel, ZoomingIsIgnoredWhileATransferIsOpen) {
-    // Given: a storage next to the player, its transfer open
-    event::EventBus bus;
-    FakeInput input;
-    game::SaveGame save{"Alpha", 0};
-    save.entities.push_back({"building", "Storage",
-                             {{"building.type", "Storage"}, {"building.x", "1"}, {"building.y", "0"}}});
-    scene::world::WorldModel model(bus, input.handler, save, AlwaysHit);
-    model.open_transfer({1, 0});
-    ASSERT_NE(model.transfer_target(), 0u);
-
-    // When
-    model.zoom_camera(2.0f);
-
-    // Then
-    EXPECT_FLOAT_EQ(model.camera().zoom, 1.0f);
 }
 
 namespace {
@@ -1455,51 +1284,6 @@ TEST(WorldModel, OnFootThereIsNoBlastPreview) {
     EXPECT_FALSE(model.blast_preview().has_value());
 }
 
-TEST(WorldModel, DevToolsToggleOpenAndClosed) {
-    // Given
-    event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    model.toggle_dev_tools();
-    const bool opened = model.is_dev_tools_open();
-
-    // When
-    model.toggle_dev_tools();
-
-    // Then
-    EXPECT_TRUE(opened);
-    EXPECT_FALSE(model.is_dev_tools_open());
-}
-
-TEST(WorldModel, DevToolsDoNotOpenWhilePaused) {
-    // Given
-    event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    model.toggle_pause();
-
-    // When
-    model.toggle_dev_tools();
-
-    // Then
-    EXPECT_FALSE(model.is_dev_tools_open());
-}
-
-TEST(WorldModel, CancelClosesTheDevToolsBeforePausing) {
-    // Given
-    event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    model.toggle_dev_tools();
-
-    // When
-    model.cancel();
-
-    // Then
-    EXPECT_FALSE(model.is_dev_tools_open());
-    EXPECT_FALSE(model.is_paused());
-}
-
 TEST(WorldModel, DoubleTimeScaleMovesThePlayerTwiceAsFar) {
     // Given
     event::EventBus bus;
@@ -1595,7 +1379,7 @@ TEST(WorldModel, ZoomingIsIgnoredWhileTheDevToolsAreOpen) {
     event::EventBus bus;
     FakeInput input;
     scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    model.toggle_dev_tools();
+    model.ui().toggle_dev_tools();
 
     // When
     model.zoom_camera(2.0f);

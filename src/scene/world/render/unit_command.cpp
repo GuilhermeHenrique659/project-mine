@@ -15,7 +15,7 @@ UnitCommand::UnitCommand(WorldModel& model, std::shared_ptr<const input::Pointer
     : model_(model), pointer_(std::move(pointer)) {}
 
 bool UnitCommand::visible() const {
-    return !model_.is_paused() && !model_.is_player_menu_open() && model_.transfer_target() == 0;
+    return model_.ui().pointer_reaches_world();
 }
 
 bool UnitCommand::captures_pointer(ui::Point) const { return pressed_ && dragged_; }

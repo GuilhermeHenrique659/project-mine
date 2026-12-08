@@ -42,21 +42,21 @@ BuildingPanel::BuildingPanel(WorldModel& model, std::shared_ptr<const input::Poi
       close_button_(std::make_unique<ui::Button>("X", ui::theme::close_button_style(), true)),
       recruit_button_(std::make_unique<ui::Button>("Recruit", ui::theme::button_style(), true)),
       resupply_button_(std::make_unique<ui::Button>("Resupply", ui::theme::button_style(), true)) {
-    close_button_->set_on_click([&model] { model.close_transfer(); });
-    recruit_button_->set_on_click([&model] { model.enqueue(::world::SoldierRecruitRequested{model.transfer_target()}); });
+    close_button_->set_on_click([&model] { model.ui().close_transfer(); });
+    recruit_button_->set_on_click([&model] { model.enqueue(::world::SoldierRecruitRequested{model.ui().transfer_target()}); });
     resupply_button_->set_on_click(
-        [&model] { model.enqueue(::world::VehicleResupplyRequested{model.transfer_target()}); });
+        [&model] { model.enqueue(::world::VehicleResupplyRequested{model.ui().transfer_target()}); });
     player_grid_->set_on_slot_click([this](std::size_t slot) {
-        move_stack(model_.player_id(), model_.transfer_target(), slot);
+        move_stack(model_.player_id(), model_.ui().transfer_target(), slot);
     });
 }
 
 bool BuildingPanel::recruit_visible() const {
-    return model_.registry().has<::world::Recruiter>(model_.transfer_target());
+    return model_.registry().has<::world::Recruiter>(model_.ui().transfer_target());
 }
 
 bool BuildingPanel::resupply_visible() const {
-    return ::world::can_resupply_vehicle(model_.registry(), model_.transfer_target());
+    return ::world::can_resupply_vehicle(model_.registry(), model_.ui().transfer_target());
 }
 
 ui::Rect BuildingPanel::resupply_bounds() const {
@@ -64,7 +64,7 @@ ui::Rect BuildingPanel::resupply_bounds() const {
 }
 
 std::size_t BuildingPanel::method_count() const {
-    const auto* methods = model_.registry().get<::world::ProductionMethods>(model_.transfer_target());
+    const auto* methods = model_.registry().get<::world::ProductionMethods>(model_.ui().transfer_target());
     return methods != nullptr ? methods->methods.size() : 0;
 }
 
@@ -79,10 +79,10 @@ const ui::Button& BuildingPanel::method_button(std::size_t index) const {
     return *method_buttons_.at(index);
 }
 
-bool BuildingPanel::visible() const { return model_.transfer_target() != 0 && !model_.is_paused(); }
+bool BuildingPanel::visible() const { return model_.ui().transfer_target() != 0 && !model_.ui().is_paused(); }
 
 InventoryGrid& BuildingPanel::building_grid() const {
-    const core::EntityId target = model_.transfer_target();
+    const core::EntityId target = model_.ui().transfer_target();
     if (!building_grid_ || building_ != target) {
         // The tree points at the old grid: drop it before the grid goes away.
         root_.reset();
@@ -130,7 +130,7 @@ void BuildingPanel::layout(const ui::Canvas& canvas, ui::Size screen) const {
 }
 
 void BuildingPanel::sync_tree() const {
-    const core::EntityId target = model_.transfer_target();
+    const core::EntityId target = model_.ui().transfer_target();
     building_grid(); // drops the tree when the target changed
     const auto lines = building_details(model_.registry(), target);
     const std::size_t methods = method_count();
@@ -153,7 +153,7 @@ void BuildingPanel::sync_tree() const {
 }
 
 void BuildingPanel::sync_methods() const {
-    const auto* methods = model_.registry().get<::world::ProductionMethods>(model_.transfer_target());
+    const auto* methods = model_.registry().get<::world::ProductionMethods>(model_.ui().transfer_target());
     if (methods == nullptr) {
         return;
     }
@@ -210,7 +210,7 @@ std::unique_ptr<ui::Box> BuildingPanel::build_tree(std::size_t detail_lines,
     for (std::size_t i = 0; i < methods; ++i) {
         auto button = ui::button("").style(ui::theme::tab_style()).build();
         button->set_on_click(
-            [this, i] { model_.enqueue(::world::ProductionMethodRequested{model_.transfer_target(), i}); });
+            [this, i] { model_.enqueue(::world::ProductionMethodRequested{model_.ui().transfer_target(), i}); });
         method_buttons_.push_back(button.get());
         method_grid.child(std::move(button));
     }

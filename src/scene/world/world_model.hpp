@@ -28,6 +28,7 @@
 #include "scene/world/core/save/world_serializer.hpp"
 #include "scene/world/core/system.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
+#include "scene/world/world_ui.hpp"
 
 namespace scene::world {
 
@@ -76,19 +77,10 @@ public:
         pending_.push_back([request](event::EventBus& bus) { bus.publish(request); });
     }
 
-    // Opens or closes the pause. While paused update() does not run the simulation.
-    void toggle_pause();
-    bool is_paused() const { return paused_; }
-
-    // Opens or closes the player menu (inventory). Ignored while paused; the simulation
-    // keeps running while it is open.
-    void toggle_player_menu();
-    bool is_player_menu_open() const { return player_menu_open_; }
-    void close_player_menu() { player_menu_open_ = false; }
-
-    // Opens or closes the build bar of the HUD (B). Ignored while paused.
-    void toggle_build_bar();
-    bool is_build_bar_open() const { return build_bar_open_; }
+    // What the screen has open over the game (pause, menus, transfer). While paused
+    // update() does not run the simulation.
+    WorldUi& ui() { return ui_; }
+    const WorldUi& ui() const { return ui_; }
 
     // Whether a construction can be built at all now (headquarters rule, uniqueness),
     // regardless of tile and cost: the build bar disables the others.
@@ -105,14 +97,11 @@ public:
     // menu stops the work.
     void work_on(std::optional<::world::TileCoord> tile);
 
-    // Opens the item transfer with the finished building on `tile` when it has an
-    // inventory, belongs to the player's faction and is within ::world::TransferReach of the
-    // player; otherwise nothing.
-    void open_transfer(::world::TileCoord tile);
-    // The building the transfer is open with, 0 when closed. It closes by itself when the
+    // Opens the item transfer (ui().transfer_target()) with the finished building on `tile`
+    // when it has an inventory, belongs to the player's faction and is within
+    // ::world::TransferReach of the player; otherwise nothing. update() closes it when the
     // player walks out of reach or the building is gone.
-    core::EntityId transfer_target() const { return transfer_target_; }
-    void close_transfer() { transfer_target_ = 0; }
+    void open_transfer(::world::TileCoord tile);
 
     // Selects the soldiers drawn inside the screen rectangle spanned by `a` and `b` (in the
     // given projection), replacing the previous selection (::world::Selected).
@@ -174,11 +163,6 @@ public:
     // The shots fired in the last ShotTraceDuration seconds, oldest first.
     const std::vector<ShotTrace>& shot_traces() const { return shot_traces_; }
 
-    // Developer tools (F3): a panel of cheats over the world. Ignored while paused; the
-    // simulation keeps running while it is open.
-    void toggle_dev_tools();
-    bool is_dev_tools_open() const { return dev_tools_open_; }
-    void close_dev_tools() { dev_tools_open_ = false; }
     // How fast the simulation runs: each update() advances delta_time * scale (1 = normal).
     // A scale that is not positive is ignored.
     void set_time_scale(float scale);
@@ -196,10 +180,6 @@ public:
     bool god_mode() const;
     // The character of each AI faction (its commander's traits), by faction.
     std::vector<::world::AiTraits> ai_traits() const;
-
-    // The "back" action (Esc): closes the transfer, the player menu or the dev tools when
-    // one is open (in that order), otherwise opens or closes the pause.
-    void cancel();
 
     // Everything that has to be written to disk to continue this game later: the save's
     // header plus a snapshot of the persistent entities as they are now.
@@ -225,8 +205,8 @@ public:
     // The precomputed routes between buildings (entities follow them with a RouteFollower).
     const ::world::RouteNetwork& routes() const { return routes_; }
 
-    // Zooms the camera by mouse wheel notches (positive = in). Ignored while paused and
-    // while a transfer is open (the wheel scrolls the building panel then).
+    // Zooms the camera by mouse wheel notches (positive = in). Ignored unless
+    // ui().wheel_reaches_world() (a panel scrolls with the wheel then).
     void zoom_camera(float steps);
 
 private:
@@ -253,14 +233,10 @@ private:
     std::vector<std::unique_ptr<::world::System>> systems_;
     game::FixedStep clock_{SimulationTick};
     std::vector<std::function<void(event::EventBus&)>> pending_;
-    bool paused_ = false;
-    bool player_menu_open_ = false;
-    bool build_bar_open_ = false;
-    bool dev_tools_open_ = false;
+    WorldUi ui_{[this] { work_on(std::nullopt); }};
     float time_scale_ = 1.0f;
     // The last set_god_mode() not yet applied by a tick.
     std::optional<bool> god_mode_requested_;
-    core::EntityId transfer_target_ = 0;
     std::vector<ShotTrace> shot_traces_;
     event::ScopedSubscription shot_subscription_;
     event::ScopedSubscription aimed_shot_subscription_;

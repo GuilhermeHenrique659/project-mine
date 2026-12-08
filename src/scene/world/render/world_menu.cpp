@@ -54,7 +54,7 @@ void WorldMenu::draw(ui::Canvas& canvas, ui::Size screen) const {
     root_->draw(canvas);
 }
 
-bool WorldMenu::visible() const { return model_.is_paused(); }
+bool WorldMenu::visible() const { return model_.ui().is_paused(); }
 
 void WorldMenu::update() {
     forward_pointer(*root_, *pointer_);

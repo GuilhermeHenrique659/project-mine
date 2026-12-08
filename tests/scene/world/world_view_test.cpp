@@ -133,7 +133,7 @@ TEST(WorldView, PauseMenuIsDrawnOnlyWhilePaused) {
 
     // When
     screen.view->draw(playing, Screen);
-    screen.model.toggle_pause();
+    screen.model.ui().toggle_pause();
     screen.view->draw(paused, Screen);
 
     // Then: while playing only the labels of the player and the starting tank are drawn
@@ -150,9 +150,9 @@ TEST(WorldView, PauseMenuIgnoresClicksWhileThePlayIsNotPaused) {
     const auto subscription = event::subscribe_scoped<game::BackToMenuRequested>(
         screen.bus, [&back_requests](const game::BackToMenuRequested&) { ++back_requests; });
     FakeCanvas canvas;
-    screen.model.toggle_pause();
+    screen.model.ui().toggle_pause();
     screen.view->draw(canvas, Screen);
-    screen.model.toggle_pause();
+    screen.model.ui().toggle_pause();
     const ui::Rect button = screen.menu->menu_button().bounds();
     screen.pointer->at = {button.x + button.width / 2.0f, button.y + button.height / 2.0f};
     screen.pointer->release = true;

@@ -79,7 +79,7 @@ TEST_F(BuildingPanel, IsVisibleOnlyWhileATransferIsOpen) {
     const bool visible_when_open = panel.visible();
 
     // When
-    model.close_transfer();
+    model.ui().close_transfer();
 
     // Then
     EXPECT_TRUE(visible_when_open);
@@ -88,7 +88,7 @@ TEST_F(BuildingPanel, IsVisibleOnlyWhileATransferIsOpen) {
 
 TEST_F(BuildingPanel, ClickingAFilledBuildingSlotMovesItsStackToThePlayer) {
     // Given
-    ASSERT_EQ(model.transfer_target(), mine);
+    ASSERT_EQ(model.ui().transfer_target(), mine);
 
     // When
     click(centre_of(panel.building_slot_bounds(0)));
@@ -116,7 +116,7 @@ TEST_F(BuildingPanel, TheCloseButtonClosesTheTransfer) {
     click(centre_of(panel.close_bounds()));
 
     // Then
-    EXPECT_EQ(model.transfer_target(), 0u);
+    EXPECT_EQ(model.ui().transfer_target(), 0u);
 }
 
 TEST_F(BuildingPanel, ShowsTheBuildingNameAndDetailsAboveItsInventory) {
@@ -176,7 +176,7 @@ struct StoragePanel {
 TEST(BuildingPanelScroll, ABigInventoryShowsFourRowsAndTheWheelOverItScrollsIt) {
     // Given
     StoragePanel p;
-    ASSERT_NE(p.model.transfer_target(), 0u);
+    ASSERT_NE(p.model.ui().transfer_target(), 0u);
     const ui::Rect first = p.panel.building_slot_bounds(0);
 
     // When
@@ -292,7 +292,7 @@ TEST(BuildingPanelRecruit, TheRecruitButtonHasNoBoundsOnceTheBarracksIsNoLongerS
     ASSERT_GT(panel.recruit_bounds().width, 0.0f);
 
     // When
-    model.close_transfer();
+    model.ui().close_transfer();
 
     // Then
     EXPECT_FLOAT_EQ(panel.recruit_bounds().width, 0.0f);
@@ -376,7 +376,7 @@ TEST(BuildingPanelProduction, ClickingAnAvailableMethodRequestsIt) {
 
     // Then
     ASSERT_EQ(f.requests.size(), 1u);
-    EXPECT_EQ(f.requests[0].building, f.model.transfer_target());
+    EXPECT_EQ(f.requests[0].building, f.model.ui().transfer_target());
     EXPECT_EQ(f.requests[0].method, 0u);
 }
 
@@ -478,8 +478,8 @@ TEST(BuildingPanelLiquids, ALiquidStorageOpensAndShowsItsTank) {
     model.open_transfer(MineTile);
 
     // Then
-    EXPECT_NE(model.transfer_target(), 0u);
-    const auto lines = scene::world::building_details(model.registry(), model.transfer_target());
+    EXPECT_NE(model.ui().transfer_target(), 0u);
+    const auto lines = scene::world::building_details(model.registry(), model.ui().transfer_target());
     EXPECT_NE(std::find(lines.begin(), lines.end(), "Liquid: 0 / 12000"), lines.end());
     graphics::TextureManager::instance().reset();
 }

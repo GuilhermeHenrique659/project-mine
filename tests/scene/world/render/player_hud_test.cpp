@@ -31,7 +31,7 @@ protected:
     void SetUp() override {
         graphics::TextureManager::instance().reset();
         graphics::TextureManager::instance().set_loader(std::make_unique<FakeTextureLoader>());
-        model.toggle_build_bar();
+        model.ui().toggle_build_bar();
         hud.layout(canvas, Screen);
     }
     void TearDown() override { graphics::TextureManager::instance().reset(); }
@@ -60,10 +60,10 @@ TEST_F(PlayerHud, IsVisibleOnlyWhileTheBuildBarIsOpenAndTheGameIsNotPaused) {
     const bool visible_when_open = hud.visible();
 
     // When
-    model.toggle_pause();
+    model.ui().toggle_pause();
     const bool visible_when_paused = hud.visible();
-    model.toggle_pause();
-    model.toggle_build_bar();
+    model.ui().toggle_pause();
+    model.ui().toggle_build_bar();
 
     // Then
     EXPECT_TRUE(visible_when_open);
