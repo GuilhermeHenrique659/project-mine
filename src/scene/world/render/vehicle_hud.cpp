@@ -15,7 +15,7 @@ VehicleHud::VehicleHud(WorldModel& model, std::shared_ptr<const input::Pointer> 
 }
 
 bool VehicleHud::visible() const {
-    return !model_.is_paused() && !model_.unloadable_vehicles().empty();
+    return !model_.ui().is_paused() && !model_.unloadable_vehicles().empty();
 }
 
 void VehicleHud::update() {

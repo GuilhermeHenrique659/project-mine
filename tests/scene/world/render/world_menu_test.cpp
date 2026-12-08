@@ -36,7 +36,7 @@ ui::Point center_of(const ui::Rect& rect) {
 // A paused world with its menu laid out, ready to be clicked through a fake pointer.
 struct PausedMenu {
     PausedMenu() : model(bus, input.handler, game::SaveGame{"My Base", 1'700'000'000}) {
-        model.toggle_pause();
+        model.ui().toggle_pause();
         menu = std::make_unique<scene::world::WorldMenu>(bus, model, pointer);
         menu->layout(canvas, Screen);
     }
@@ -67,7 +67,7 @@ TEST(WorldMenu, IsVisibleOnlyWhileTheGameIsPaused) {
 
     // When
     const bool visible_while_playing = menu.visible();
-    model.toggle_pause();
+    model.ui().toggle_pause();
 
     // Then
     EXPECT_FALSE(visible_while_playing);
@@ -94,10 +94,10 @@ TEST(WorldMenu, SaveCapturesThePlayerPositionAtClickTime) {
     // Given
     PausedMenu paused;
     EventRecorder recorder(paused.bus);
-    paused.model.toggle_pause();
+    paused.model.ui().toggle_pause();
     paused.input.keyboard.down = {input::Key::S, input::Key::D}; // world +x
     paused.model.update(0.5f);
-    paused.model.toggle_pause();
+    paused.model.ui().toggle_pause();
 
     // When
     paused.point_at(paused.menu->save_button().bounds(), true);

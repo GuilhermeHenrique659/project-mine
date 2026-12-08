@@ -105,7 +105,7 @@ TEST_F(VehicleHud, IsHiddenWhilePaused) {
     load_and_select_the_tank();
 
     // When
-    model.toggle_pause();
+    model.ui().toggle_pause();
 
     // Then
     EXPECT_FALSE(hud.visible());

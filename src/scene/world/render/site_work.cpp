@@ -6,7 +6,7 @@ SiteWork::SiteWork(WorldModel& model, std::shared_ptr<const input::Pointer> poin
     : model_(model), pointer_(std::move(pointer)) {}
 
 bool SiteWork::visible() const {
-    return !model_.is_paused() && !model_.is_player_menu_open() && model_.transfer_target() == 0;
+    return model_.ui().pointer_reaches_world();
 }
 
 void SiteWork::update() {

@@ -82,7 +82,7 @@ TEST_F(SiteWork, PausingStopsTheWorkAndHidesIt) {
     work.update();
 
     // When
-    model.toggle_pause();
+    model.ui().toggle_pause();
 
     // Then
     EXPECT_FALSE(work.visible());
@@ -110,7 +110,7 @@ TEST(SiteWorkClick, ClickingAFinishedBuildingWithAnInventoryOpensTheTransfer) {
     work.update();
 
     // Then
-    EXPECT_EQ(model.transfer_target(), model.registry().entities().front().id);
+    EXPECT_EQ(model.ui().transfer_target(), model.registry().entities().front().id);
     EXPECT_FALSE(work.visible());
 }
 

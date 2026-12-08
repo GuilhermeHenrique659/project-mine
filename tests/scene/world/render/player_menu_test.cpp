@@ -53,9 +53,9 @@ TEST(PlayerMenu, IsVisibleOnlyWhileOpenAndTheGameIsNotPaused) {
     const bool visible_when_closed = m.menu.visible();
 
     // When
-    m.model.toggle_player_menu();
+    m.model.ui().toggle_player_menu();
     const bool visible_when_open = m.menu.visible();
-    m.model.toggle_pause();
+    m.model.ui().toggle_pause();
 
     // Then
     EXPECT_FALSE(visible_when_closed);
@@ -105,7 +105,7 @@ TEST(PlayerMenu, CoversAlmostTheWholeScreenCentred) {
 TEST(PlayerMenu, TheInventoryTabShowsThePlayersItems) {
     // Given
     Menu m(save_with_iron());
-    m.model.toggle_player_menu();
+    m.model.ui().toggle_player_menu();
 
     // When
     m.menu.draw(m.canvas, Screen);
@@ -121,7 +121,7 @@ TEST(PlayerMenu, TheInventoryTabShowsThePlayersItems) {
 TEST(PlayerMenu, ClickingADisabledTabKeepsTheInventoryOpen) {
     // Given
     Menu m;
-    m.model.toggle_player_menu();
+    m.model.ui().toggle_player_menu();
     m.menu.layout(m.canvas, Screen);
     const ui::Rect statistics = m.menu.tab_bar().tab_bounds()[3];
     m.pointer->at = {statistics.x + statistics.width / 2.0f, statistics.y + statistics.height / 2.0f};
@@ -137,7 +137,7 @@ TEST(PlayerMenu, ClickingADisabledTabKeepsTheInventoryOpen) {
 TEST(PlayerMenu, ClickingTheCloseButtonClosesTheMenu) {
     // Given
     Menu m;
-    m.model.toggle_player_menu();
+    m.model.ui().toggle_player_menu();
     m.menu.layout(m.canvas, Screen);
     const ui::Rect close = m.menu.close_button().bounds();
     m.pointer->at = {close.x + close.width / 2.0f, close.y + close.height / 2.0f};
@@ -147,8 +147,8 @@ TEST(PlayerMenu, ClickingTheCloseButtonClosesTheMenu) {
     m.menu.update();
 
     // Then
-    EXPECT_FALSE(m.model.is_player_menu_open());
-    EXPECT_FALSE(m.model.is_paused());
+    EXPECT_FALSE(m.model.ui().is_player_menu_open());
+    EXPECT_FALSE(m.model.ui().is_paused());
 }
 
 TEST(PlayerMenu, TheCloseButtonIsAnXInTheTopRightCornerOfThePanel) {
@@ -171,7 +171,7 @@ TEST(PlayerMenu, TheCloseButtonIsAnXInTheTopRightCornerOfThePanel) {
 TEST(PlayerMenu, ClickingTheEnergyTabShowsThePowerSummary) {
     // Given
     Menu m;
-    m.model.toggle_player_menu();
+    m.model.ui().toggle_player_menu();
     m.menu.layout(m.canvas, Screen);
     const ui::Rect energy = m.menu.tab_bar().tab_bounds()[1];
     m.pointer->at = {energy.x + energy.width / 2.0f, energy.y + energy.height / 2.0f};
@@ -193,7 +193,7 @@ TEST(PlayerMenu, ClickingTheEnergyTabShowsThePowerSummary) {
 TEST(PlayerMenu, ClickingTheWorkersTabShowsTheIdleWorkers) {
     // Given
     Menu m;
-    m.model.toggle_player_menu();
+    m.model.ui().toggle_player_menu();
     m.menu.layout(m.canvas, Screen);
     const ui::Rect workers = m.menu.tab_bar().tab_bounds()[2];
     m.pointer->at = {workers.x + workers.width / 2.0f, workers.y + workers.height / 2.0f};
@@ -215,7 +215,7 @@ TEST(PlayerMenu, ClickingTheWorkersTabShowsTheIdleWorkers) {
 TEST(PlayerMenu, ClickingTheLogisticsTabShowsTheLogisticRoutes) {
     // Given
     Menu m;
-    m.model.toggle_player_menu();
+    m.model.ui().toggle_player_menu();
     m.menu.layout(m.canvas, Screen);
     const ui::Rect logistics = m.menu.tab_bar().tab_bounds()[4];
     m.pointer->at = {logistics.x + logistics.width / 2.0f, logistics.y + logistics.height / 2.0f};
@@ -237,7 +237,7 @@ TEST(PlayerMenu, ClickingTheLogisticsTabShowsTheLogisticRoutes) {
 TEST(PlayerMenu, TheWheelOverALongPageScrollsIt) {
     // Given: the Workers page with twelve workplaces
     Menu m(save_with_mines());
-    m.model.toggle_player_menu();
+    m.model.ui().toggle_player_menu();
     m.menu.layout(m.canvas, Screen);
     const ui::Rect workers = m.menu.tab_bar().tab_bounds()[2];
     m.pointer->at = {workers.x + workers.width / 2.0f, workers.y + workers.height / 2.0f};

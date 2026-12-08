@@ -52,23 +52,23 @@ public:
         ui::FocusGroup& focus = menu.focus_group();
         // The menu is hidden while playing, so keyboard navigation only applies when paused.
         input_->handler.on(input::Action::NavigateUp, [&focus, &model] {
-            if (model.is_paused()) focus.focus_previous();
+            if (model.ui().is_paused()) focus.focus_previous();
         });
         input_->handler.on(input::Action::NavigateDown, [&focus, &model] {
-            if (model.is_paused()) focus.focus_next();
+            if (model.ui().is_paused()) focus.focus_next();
         });
         input_->handler.on(input::Action::Confirm, [&focus, &model] {
-            if (model.is_paused()) focus.activate_focused();
+            if (model.ui().is_paused()) focus.activate_focused();
         });
         // Esc closes the player menu first, otherwise opens or closes the pause.
-        input_->handler.on(input::Action::Pause, [&model] { model.cancel(); });
+        input_->handler.on(input::Action::Pause, [&model] { model.ui().cancel(); });
         input_->handler.on(input::Action::ToggleInventory,
-                           [&model] { model.toggle_player_menu(); });
-        input_->handler.on(input::Action::ToggleBuildMenu, [&model] { model.toggle_build_bar(); });
+                           [&model] { model.ui().toggle_player_menu(); });
+        input_->handler.on(input::Action::ToggleBuildMenu, [&model] { model.ui().toggle_build_bar(); });
         input_->handler.on(input::Action::ToggleVehicle, [&model] { model.toggle_vehicle(); });
         // Space dodges while playing; on the pause menu it still confirms, like Enter.
         input_->handler.on(input::Action::Dodge, [&focus, &model] {
-            if (model.is_paused()) {
+            if (model.ui().is_paused()) {
                 focus.activate_focused();
                 return;
             }
@@ -78,7 +78,7 @@ public:
                            [&model] { model.enqueue(::world::WeaponEquipRequested{model.player_id(), ::world::PlayerWeapon::Shotgun}); });
         input_->handler.on(input::Action::EquipHandgun,
                            [&model] { model.enqueue(::world::WeaponEquipRequested{model.player_id(), ::world::PlayerWeapon::Handgun}); });
-        input_->handler.on(input::Action::ToggleDevTools, [&model] { model.toggle_dev_tools(); });
+        input_->handler.on(input::Action::ToggleDevTools, [&model] { model.ui().toggle_dev_tools(); });
     }
 
     // The mouse is not handled here: the menu renderer reads it itself.

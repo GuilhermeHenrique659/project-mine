@@ -30,7 +30,7 @@ PlayerMenu::PlayerMenu(WorldModel& model, std::shared_ptr<const input::Pointer> 
           ui::theme::tab_style(), ui::theme::active_tab_style(),
           ui::theme::disabled_tab_style())),
       close_button_(std::make_unique<ui::Button>("X", ui::theme::close_button_style(), true)) {
-    close_button_->set_on_click([&model] { model.close_player_menu(); });
+    close_button_->set_on_click([&model] { model.ui().close_player_menu(); });
     pages_.push_back(std::make_unique<InventoryGrid>(model.registry(), model.player_id()));
     pages_.push_back(std::make_unique<EnergyPage>(model.registry(), model.faction()));
     pages_.push_back(std::make_unique<WorkersPage>(
@@ -55,7 +55,7 @@ PlayerMenu::PlayerMenu(WorldModel& model, std::shared_ptr<const input::Pointer> 
     }
 }
 
-bool PlayerMenu::visible() const { return model_.is_player_menu_open() && !model_.is_paused(); }
+bool PlayerMenu::visible() const { return model_.ui().is_player_menu_open() && !model_.ui().is_paused(); }
 
 const ui::ScrollBox* PlayerMenu::page_view() const {
     return page_views_[tab_bar_->active()].get();

@@ -171,7 +171,7 @@ game::SaveGame WorldModel::save_game() const {
 
 void WorldModel::update(float delta_time) {
     // Paused time is not banked: resuming does not run the ticks it would have made.
-    if (paused_) {
+    if (ui_.is_paused()) {
         return;
     }
     // Age the traces first, so a shot fired in this update is still drawn.
@@ -184,8 +184,9 @@ void WorldModel::update(float delta_time) {
     for (int tick = 0; tick < ticks; ++tick) {
         run_tick();
     }
-    if (transfer_target_ != 0 && !::world::within_transfer_reach(registry_, player_, transfer_target_)) {
-        close_transfer();
+    if (ui_.transfer_target() != 0 &&
+        !::world::within_transfer_reach(registry_, player_, ui_.transfer_target())) {
+        ui_.close_transfer();
     }
 }
 
@@ -203,33 +204,10 @@ void WorldModel::run_tick() {
 }
 
 void WorldModel::zoom_camera(float steps) {
-    // While a transfer or the player menu is open the wheel scrolls its panel instead; the
-    // dev tools panel is modal.
-    if (paused_ || transfer_target() != 0 || player_menu_open_ || dev_tools_open_) {
+    if (!ui_.wheel_reaches_world()) {
         return;
     }
     camera_.zoom_by(steps);
-}
-
-void WorldModel::toggle_pause() {
-    // The hand that held the mouse button is no longer building.
-    work_on(std::nullopt);
-    paused_ = !paused_;
-}
-
-void WorldModel::toggle_player_menu() {
-    if (paused_) {
-        return;
-    }
-    work_on(std::nullopt);
-    player_menu_open_ = !player_menu_open_;
-}
-
-void WorldModel::toggle_build_bar() {
-    if (paused_) {
-        return;
-    }
-    build_bar_open_ = !build_bar_open_;
 }
 
 ::world::FactionId WorldModel::faction() const {
@@ -275,7 +253,7 @@ void WorldModel::open_transfer(::world::TileCoord tile) {
         !::world::within_transfer_reach(registry_, player_, building)) {
         return;
     }
-    transfer_target_ = building;
+    ui_.open_transfer(building);
 }
 
 void WorldModel::select_units(const ::world::IsoProjection& projection, ::world::ScreenPoint a,
@@ -451,13 +429,6 @@ void WorldModel::order_units(::world::TileCoord tile) {
     enqueue(::world::UnitsAttackRequested{units, target});
 }
 
-void WorldModel::toggle_dev_tools() {
-    if (paused_) {
-        return;
-    }
-    dev_tools_open_ = !dev_tools_open_;
-}
-
 void WorldModel::set_time_scale(float scale) {
     if (scale <= 0.0f) {
         return;
@@ -486,22 +457,6 @@ bool WorldModel::god_mode() const {
 
 std::vector<::world::AiTraits> WorldModel::ai_traits() const {
     return ::world::ai_traits(registry_);
-}
-
-void WorldModel::cancel() {
-    if (transfer_target_ != 0) {
-        close_transfer();
-        return;
-    }
-    if (player_menu_open_) {
-        close_player_menu();
-        return;
-    }
-    if (dev_tools_open_) {
-        close_dev_tools();
-        return;
-    }
-    toggle_pause();
 }
 
 } // namespace scene::world

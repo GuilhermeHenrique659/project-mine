@@ -74,7 +74,7 @@ PlayerHud::PlayerHud(WorldModel& model, std::shared_ptr<const input::Pointer> po
     bar_root_ = bar.build();
 }
 
-bool PlayerHud::visible() const { return model_.is_build_bar_open() && !model_.is_paused(); }
+bool PlayerHud::visible() const { return model_.ui().is_build_bar_open() && !model_.ui().is_paused(); }
 
 bool PlayerHud::captures_pointer(ui::Point position) const {
     return bar_.contains(position) || list_.contains(position);

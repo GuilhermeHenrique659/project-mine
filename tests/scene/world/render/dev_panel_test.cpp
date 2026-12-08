@@ -20,7 +20,7 @@ constexpr ui::Size Screen{1280.0f, 720.0f};
 class DevPanel : public testing::Test {
 protected:
     DevPanel() : model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit), panel(model, pointer) {
-        model.toggle_dev_tools();
+        model.ui().toggle_dev_tools();
         panel.layout(canvas, Screen);
     }
 
@@ -60,7 +60,7 @@ TEST_F(DevPanel, IsShownOnlyWhileTheDevToolsAreOpenAndNotPaused) {
     const bool open = panel.visible();
 
     // When
-    model.toggle_pause();
+    model.ui().toggle_pause();
 
     // Then
     EXPECT_TRUE(open);
@@ -101,7 +101,7 @@ TEST_F(DevPanel, CloseButtonClosesTheDevTools) {
     click("close");
 
     // Then
-    EXPECT_FALSE(model.is_dev_tools_open());
+    EXPECT_FALSE(model.ui().is_dev_tools_open());
 }
 
 TEST_F(DevPanel, AiTraitButtonRaisesThatFactionsAggressiveness) {
