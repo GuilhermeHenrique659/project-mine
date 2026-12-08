@@ -1,4 +1,8 @@
 #include <gtest/gtest.h>
+#include "scene/world/core/events/dev_events.hpp"
+#include "scene/world/core/events/combat_events.hpp"
+#include "scene/world/core/events/item_transfer_requested.hpp"
+#include "scene/world/core/events/building_events.hpp"
 
 #include "game/save_game.hpp"
 #include "scene/world/world_model.hpp"
@@ -499,7 +503,7 @@ TEST(WorldModel, ARequestedHeadquartersIsBuiltAndSurvivesASave) {
     const auto before = model.build_status(hq);
 
     // When
-    model.request_build(::world::BuildingType::Headquarters, {-7, -7});
+    model.enqueue(::world::BuildRequested{::world::BuildingType::Headquarters, {-7, -7}, model.player_id()});
     model.update(scene::world::SimulationTick);
 
     // Then
@@ -570,7 +574,7 @@ TEST(WorldModel, ThePlayerBuildsTheSiteItWorksOnOnlyWhileWorking) {
     const auto ore = find_ore(::world::Terrain(game::SaveGame{"Alpha", {}}.seed));
     ASSERT_TRUE(ore);
     scene::world::WorldModel model(bus, input.handler, save_next_to(*ore), AlwaysHit);
-    model.request_build(::world::BuildingType::Mine, *ore);
+    model.enqueue(::world::BuildRequested{::world::BuildingType::Mine, *ore, model.player_id()});
     model.update(scene::world::SimulationTick);
     ASSERT_FLOAT_EQ(site_progress(model, *ore), 0.0f);
 
@@ -619,7 +623,7 @@ TEST(WorldModel, OpeningTheTransferOnAMineInReachLetsItemsMoveToThePlayer) {
     // When
     w.model.open_transfer(w.ore);
     const core::EntityId mine = w.model.transfer_target();
-    w.model.request_transfer(mine, w.model.player_id(), ::world::items::Coal, 40);
+    w.model.enqueue(::world::ItemTransferRequested{mine, w.model.player_id(), ::world::items::Coal, 40});
     w.model.update(scene::world::SimulationTick);
 
     // Then
@@ -727,7 +731,7 @@ TEST(WorldModel, ARequestedBuildIsAppliedOnTheNextTickNotWhenRequested) {
         *::world::find_construction(::world::BuildingType::Headquarters);
 
     // When
-    model.request_build(::world::BuildingType::Headquarters, {-7, -7});
+    model.enqueue(::world::BuildRequested{::world::BuildingType::Headquarters, {-7, -7}, model.player_id()});
     const auto before_tick = model.build_status(hq);
     model.update(scene::world::SimulationTick);
 
@@ -744,7 +748,7 @@ TEST(WorldModel, RequestsMadeWhilePausedWaitForTheSimulationToResume) {
     const ::world::Construction& hq =
         *::world::find_construction(::world::BuildingType::Headquarters);
     model.toggle_pause();
-    model.request_build(::world::BuildingType::Headquarters, {-7, -7});
+    model.enqueue(::world::BuildRequested{::world::BuildingType::Headquarters, {-7, -7}, model.player_id()});
 
     // When
     model.update(scene::world::SimulationTick);
@@ -1099,7 +1103,7 @@ TEST(WorldModel, ShootingFromInsideTheTankFiresItsCannonWithItsAmmo) {
     const core::EntityId soldier = first_soldier(model);
     model.toggle_vehicle();
     model.update(scene::world::SimulationTick);
-    model.request_transfer(model.player_id(), tank, ::world::items::Ammo, 10);
+    model.enqueue(::world::ItemTransferRequested{model.player_id(), tank, ::world::items::Ammo, 10});
     model.update(scene::world::SimulationTick);
     ASSERT_EQ(model.registry().get<::world::SolidInventory>(tank)->count(::world::items::Ammo), 10);
 
@@ -1304,7 +1308,7 @@ TEST(WorldModel, EquippingTheShotgunMakesTheNextShotSpreadItsPellets) {
     scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
 
     // When
-    model.equip(::world::PlayerWeapon::Shotgun);
+    model.enqueue(::world::WeaponEquipRequested{model.player_id(), ::world::PlayerWeapon::Shotgun});
     model.update(scene::world::SimulationTick);
     model.aim({2.5f, 2.5f});
     model.fire_aimed();
@@ -1363,7 +1367,7 @@ struct DrivingTank {
           soldier(first_soldier(model)) {
         model.toggle_vehicle();
         model.update(scene::world::SimulationTick);
-        model.request_transfer(model.player_id(), tank, ::world::items::Ammo, 10);
+        model.enqueue(::world::ItemTransferRequested{model.player_id(), tank, ::world::items::Ammo, 10});
         model.update(scene::world::SimulationTick);
     }
 
@@ -1523,7 +1527,7 @@ TEST(WorldModel, DevItemsReachThePlayersInventoryOnTheNextTick) {
     const auto& inventory = *model.registry().get<::world::SolidInventory>(model.player_id());
 
     // When
-    model.dev_add_items(::world::ItemType::Electronics, 50);
+    model.enqueue(::world::DevItemsRequested{model.player_id(), ::world::ItemType::Electronics, 50});
     model.update(scene::world::SimulationTick);
 
     // Then

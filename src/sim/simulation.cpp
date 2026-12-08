@@ -1,4 +1,5 @@
 #include "sim/simulation.hpp"
+#include "scene/world/core/events/dev_events.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -164,8 +165,9 @@ SimResult run_simulation(std::uint64_t seed, int minutes, int war_every,
 
     if (aggressiveness || conservativeness) {
         for (const world::AiTraits& traits : model.ai_traits()) {
-            model.dev_ai_personality(traits.faction, aggressiveness.value_or(traits.aggressiveness),
-                                     conservativeness.value_or(traits.conservativeness));
+            model.enqueue(world::DevAiPersonalityRequested{
+                traits.faction, aggressiveness.value_or(traits.aggressiveness),
+                conservativeness.value_or(traits.conservativeness)});
         }
     }
 

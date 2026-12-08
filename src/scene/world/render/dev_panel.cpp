@@ -1,4 +1,5 @@
 #include "scene/world/render/dev_panel.hpp"
+#include "scene/world/core/events/dev_events.hpp"
 
 #include <algorithm>
 #include <array>
@@ -105,9 +106,9 @@ DevPanel::DevPanel(WorldModel& model, std::shared_ptr<const input::Pointer> poin
     cheats.gap(Gap)
         .align(ui::Align::Center)
         .child_ref(*god_mode_)
-        .child_ref(add_button("heal", "Heal", [&model] { model.dev_heal(); }))
+        .child_ref(add_button("heal", "Heal", [&model] { model.enqueue(::world::DevHealRequested{model.player_id()}); }))
         .child_ref(add_button("finish", "Finish construction",
-                              [&model] { model.dev_finish_construction(); }));
+                              [&model] { model.enqueue(::world::DevFinishConstructionRequested{model.faction()}); }));
 
     ui::GridBuilder items = ui::grid(GridColumns);
     items.gap(Gap);
@@ -121,7 +122,7 @@ DevPanel::DevPanel(WorldModel& model, std::shared_ptr<const input::Pointer> poin
         const int count = item.max_stack;
         items.child_ref(add_button(std::string("item:") + ::world::to_string(type),
                                    "+" + text::format(count) + " " + ::world::to_string(type),
-                                   [&model, type, count] { model.dev_add_items(type, count); }));
+                                   [&model, type, count] { model.enqueue(::world::DevItemsRequested{model.player_id(), type, count}); }));
     }
 
     ui::BoxBuilder personalities = ui::column();
@@ -142,9 +143,9 @@ DevPanel::DevPanel(WorldModel& model, std::shared_ptr<const input::Pointer> poin
                                                  if (now.faction != faction) {
                                                      continue;
                                                  }
-                                                 model.dev_ai_personality(
+                                                 model.enqueue(::world::DevAiPersonalityRequested{
                                                      faction, now.aggressiveness + (aggressive ? step : 0.0f),
-                                                     now.conservativeness + (aggressive ? 0.0f : step));
+                                                     now.conservativeness + (aggressive ? 0.0f : step)});
                                              }
                                          }));
             }

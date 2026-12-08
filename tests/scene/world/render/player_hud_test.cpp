@@ -215,7 +215,7 @@ TEST_F(PlayerHud, ClickingTheWorldWithASelectionBuildsItOnTheTileUnderThePointer
 
 TEST_F(PlayerHud, TheHeadquartersCannotBeSelectedOnceItExists) {
     // Given
-    model.request_build(::world::BuildingType::Headquarters, {-7, -7});
+    model.enqueue(::world::BuildRequested{::world::BuildingType::Headquarters, {-7, -7}, model.player_id()});
     model.update(scene::world::SimulationTick);
     click(centre_of(hud.tab_bounds(0)));
 
@@ -295,7 +295,7 @@ TEST_F(PlayerHud, ThePreviewIsInvalidOnATileThatCannotBeBuilt) {
     click(centre_of(hud.tab_bounds(0)));
     click(centre_of(hud.item_bounds(0)));
     pointer->at = {Screen.width / 2.0f + 70.0f, Screen.height / 3.0f};
-    model.request_build(::world::BuildingType::Headquarters, hud.preview()->tile);
+    model.enqueue(::world::BuildRequested{::world::BuildingType::Headquarters, hud.preview()->tile, model.player_id()});
     model.update(scene::world::SimulationTick);
 
     // When
@@ -326,7 +326,7 @@ TEST_F(PlayerHud, ARefusedClickKeepsThePreviewAndMarksItRejected) {
     click(centre_of(hud.item_bounds(0)));
     const ui::Point target{Screen.width / 2.0f + 70.0f, Screen.height / 3.0f};
     pointer->at = {target.x, target.y};
-    model.request_build(::world::BuildingType::Headquarters, {-7, -7});
+    model.enqueue(::world::BuildRequested{::world::BuildingType::Headquarters, {-7, -7}, model.player_id()});
     model.update(scene::world::SimulationTick);
     std::vector<::world::BuildRequested> requests;
     const auto subscription = event::subscribe_scoped<::world::BuildRequested>(
@@ -347,7 +347,7 @@ TEST_F(PlayerHud, TheRejectedMarkClearsOnAnotherTile) {
     // Given
     click(centre_of(hud.tab_bounds(0)));
     click(centre_of(hud.item_bounds(0)));
-    model.request_build(::world::BuildingType::Headquarters, {-7, -7});
+    model.enqueue(::world::BuildRequested{::world::BuildingType::Headquarters, {-7, -7}, model.player_id()});
     model.update(scene::world::SimulationTick);
     click({Screen.width / 2.0f + 70.0f, Screen.height / 3.0f});
 
@@ -371,7 +371,7 @@ TEST_F(PlayerHud, CapturesThePointerOnlyOverTheBar) {
 TEST_F(PlayerHud, ShowsTheSelectionCostAboveTheBarAndItsPowerDemandOnTop) {
     // Given: a headquarters built, then the Mine (100 iron ore, 100 kW) selected with the
     // pointer over the world
-    model.request_build(::world::BuildingType::Headquarters, {0, 0});
+    model.enqueue(::world::BuildRequested{::world::BuildingType::Headquarters, {0, 0}, model.player_id()});
     model.update(scene::world::SimulationTick);
     hud.layout(canvas, Screen);
     click(centre_of(hud.tab_bounds(1)));
