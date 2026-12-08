@@ -7,7 +7,7 @@ namespace world {
 
 // Steps the drive strategy (Drive, see VehicleDrive) of every vehicle. Who drives
 // decides the control: the player's DriveControl when the player sits inside (written by
-// the PlayerInputSystem), the drive's control_towards() the vehicle's Mover direction (set
+// the PlayerSteerSystem), the drive's control_towards() the vehicle's Mover direction (set
 // by its path or move order) when only units do, and none when it is empty, so it slows to
 // a stop its own way. The vehicle's Facing follows the drive's forward(), and its
 // Character state is Moving while it rolls faster than RollingSpeed (else Idle), so its

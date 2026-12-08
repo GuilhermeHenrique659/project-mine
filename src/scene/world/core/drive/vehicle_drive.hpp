@@ -6,7 +6,7 @@ namespace world {
 
 // What the driver of a vehicle asks for, each in [-1, 1]: `throttle` +1 full ahead, -1 full
 // reverse; `steer` +1 turns clockwise on screen, -1 counter-clockwise. The player writes it
-// (PlayerInputSystem); for a unit-driven vehicle the VehicleDriveSystem asks the drive
+// (PlayerSteerSystem); for a unit-driven vehicle the VehicleDriveSystem asks the drive
 // (VehicleDrive::control_towards).
 struct DriveControl {
     float throttle = 0.0f;

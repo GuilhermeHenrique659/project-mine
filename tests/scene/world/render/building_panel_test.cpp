@@ -13,7 +13,6 @@
 #include "scene/world/render/building_panel.hpp"
 #include "scene/world/render/building_details.hpp"
 #include "support/fake_canvas.hpp"
-#include "support/fake_input.hpp"
 #include "support/fake_pointer.hpp"
 #include "support/fake_texture_loader.hpp"
 
@@ -39,7 +38,7 @@ game::SaveGame save_with_mine() {
 
 class BuildingPanel : public testing::Test {
 protected:
-    BuildingPanel() : model(bus, input.handler, save_with_mine()), panel(model, pointer) {
+    BuildingPanel() : model(bus, save_with_mine()), panel(model, pointer) {
         mine = model.registry().entities().front().id;
     }
 
@@ -64,7 +63,6 @@ protected:
     }
 
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     scene::world::WorldModel model;
@@ -158,13 +156,12 @@ struct StoragePanel {
         return save;
     }
 
-    StoragePanel() : model(bus, input.handler, save()), panel(model, pointer) {
+    StoragePanel() : model(bus, save()), panel(model, pointer) {
         model.open_transfer(MineTile);
         panel.layout(canvas, Screen);
     }
 
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     scene::world::WorldModel model;
@@ -250,10 +247,9 @@ TEST(BuildingPanelRecruit, TheRecruitButtonOfABarracksRecruitsOneSoldier) {
     graphics::TextureManager::instance().reset();
     graphics::TextureManager::instance().set_loader(std::make_unique<FakeTextureLoader>());
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     auto pointer = std::make_shared<FakePointer>();
-    scene::world::WorldModel model(bus, input.handler, save_with_barracks());
+    scene::world::WorldModel model(bus, save_with_barracks());
     scene::world::BuildingPanel panel(model, pointer);
     model.update(scene::world::SimulationTick);
     model.open_transfer(MineTile);
@@ -282,10 +278,9 @@ TEST(BuildingPanelRecruit, TheRecruitButtonHasNoBoundsOnceTheBarracksIsNoLongerS
     graphics::TextureManager::instance().reset();
     graphics::TextureManager::instance().set_loader(std::make_unique<FakeTextureLoader>());
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     auto pointer = std::make_shared<FakePointer>();
-    scene::world::WorldModel model(bus, input.handler, save_with_barracks());
+    scene::world::WorldModel model(bus, save_with_barracks());
     scene::world::BuildingPanel panel(model, pointer);
     model.open_transfer(MineTile);
     panel.layout(canvas, Screen);
@@ -312,7 +307,6 @@ namespace {
 // A finished Vehicle Factory next to the player, with the panel open on it.
 struct VehicleFactoryPanel {
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     scene::world::WorldModel model;
@@ -321,7 +315,7 @@ struct VehicleFactoryPanel {
     event::ScopedSubscription subscription;
 
     VehicleFactoryPanel()
-        : model(bus, input.handler, save_with_factory()),
+        : model(bus, save_with_factory()),
           panel(model, pointer),
           subscription(event::subscribe_scoped<::world::ProductionMethodRequested>(
               bus, [this](const ::world::ProductionMethodRequested& request) {
@@ -400,7 +394,7 @@ game::SaveGame save_with_outpost() {
 
 class VehiclePanel : public testing::Test {
 protected:
-    VehiclePanel() : model(bus, input.handler, save_with_outpost()), panel(model, pointer) {
+    VehiclePanel() : model(bus, save_with_outpost()), panel(model, pointer) {
         graphics::TextureManager::instance().reset();
         graphics::TextureManager::instance().set_loader(std::make_unique<FakeTextureLoader>());
         model.update(scene::world::SimulationTick);
@@ -421,7 +415,6 @@ protected:
     }
 
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     scene::world::WorldModel model;
@@ -468,11 +461,10 @@ TEST(BuildingPanelLiquids, ALiquidStorageOpensAndShowsItsTank) {
     graphics::TextureManager::instance().reset();
     graphics::TextureManager::instance().set_loader(std::make_unique<FakeTextureLoader>());
     event::EventBus bus;
-    FakeInput input;
     game::SaveGame save{"Alpha", 0};
     save.entities.push_back(
         {"building", "Liquid Storage", {{"building.type", "LiquidStorage"}, {"building.x", "1"}, {"building.y", "0"}}});
-    scene::world::WorldModel model(bus, input.handler, save);
+    scene::world::WorldModel model(bus, save);
 
     // When
     model.open_transfer(MineTile);

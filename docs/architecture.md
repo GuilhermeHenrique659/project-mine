@@ -35,7 +35,7 @@
 - `scene/settings/`: settings screen (`SettingsView`, `make_settings_scene()`).
 - `scene/new_game/`: save-name prompt (`NewGameView`, `NewGameController`, `make_new_game_scene()`).
 - `scene/load_game/`: save list (`LoadGameView`, `make_load_game_scene()`).
-- `scene/world/`: the in-game scene, see [world-scene.md](world-scene.md).
+- `scene/world/`: the in-game scene, see [world-scene.md](world-scene.md) (model, controls) and [world-renderers.md](world-renderers.md) (view).
 
 Conventions for writing screens and widgets (no hand positioning, `ui::Composite`, `::world` inside `scene::`, adding a screen) are in [.claude/rules/ui-screens.md](../.claude/rules/ui-screens.md).
 

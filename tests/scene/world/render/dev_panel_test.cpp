@@ -10,7 +10,6 @@
 #include "scene/world/render/dev_panel.hpp"
 #include "support/always_hit.hpp"
 #include "support/fake_canvas.hpp"
-#include "support/fake_input.hpp"
 #include "support/fake_pointer.hpp"
 
 namespace {
@@ -19,7 +18,7 @@ constexpr ui::Size Screen{1280.0f, 720.0f};
 
 class DevPanel : public testing::Test {
 protected:
-    DevPanel() : model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit), panel(model, pointer) {
+    DevPanel() : model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit), panel(model, pointer) {
         model.ui().toggle_dev_tools();
         panel.layout(canvas, Screen);
     }
@@ -46,7 +45,6 @@ protected:
     }
 
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     scene::world::WorldModel model;

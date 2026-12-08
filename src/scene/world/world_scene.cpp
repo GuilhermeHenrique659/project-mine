@@ -12,6 +12,7 @@
 #include "input/pointer_gate.hpp"
 #include "input/raylib_keyboard.hpp"
 #include "input/raylib_pointer.hpp"
+#include "scene/world/held_steering.hpp"
 #include "scene/world/render/dev_panel.hpp"
 #include "scene/world/render/entity_renderer.hpp"
 #include "scene/world/render/player_aim.hpp"
@@ -32,18 +33,16 @@ namespace scene::world {
 
 namespace {
 
-// The keyboard and the action handler of the world screen. The model's input system
-// reads the handler while the controller registers the menu actions on it, so both are
-// created first and shared.
+// The keyboard and the action handler of the world screen, read by the controller.
 struct WorldInput {
     input::RaylibKeyboard keyboard; // declared before handler, which references it
     input::InputHandler handler{keyboard, input::InputMap::world_defaults()};
 };
 
 // Translates player input into calls on the view or business events. It only knows
-// actions (see input::Action), never physical keys. Movement is not handled here (the
-// model's PlayerInputSystem reads the held move actions) and neither is the mouse (the
-// menu renderer reads it), except the wheel, which zooms the camera.
+// actions (see input::Action), never physical keys. Each frame it hands the held movement to
+// the model (held_steering(), WorldModel::steer()). The mouse is not handled here (the
+// renderers read it), except the wheel, which zooms the camera.
 class WorldController : public scene::Controller {
 public:
     WorldController(WorldMenu& menu, WorldModel& model, std::shared_ptr<WorldInput> input,
@@ -84,6 +83,7 @@ public:
     // The mouse is not handled here: the menu renderer reads it itself.
     void handle_input() override {
         input_->handler.update();
+        model_.steer(held_steering(input_->handler));
         model_.zoom_camera(pointer_->scroll());
     }
 
@@ -97,7 +97,7 @@ private:
 
 std::unique_ptr<scene::Scene> make_world_scene(game::Game& game, game::SaveGame save) {
     auto input = std::make_shared<WorldInput>();
-    auto model = std::make_unique<WorldModel>(game.event_bus(), input->handler, std::move(save));
+    auto model = std::make_unique<WorldModel>(game.event_bus(), std::move(save));
     std::shared_ptr<input::Pointer> mouse = std::make_shared<input::RaylibPointer>();
     // The renderers read the mouse through the gate, so a panel on top keeps clicks from
     // reaching the ones below it (the world, the build bar).

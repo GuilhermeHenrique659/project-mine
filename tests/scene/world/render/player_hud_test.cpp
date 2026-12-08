@@ -12,7 +12,6 @@
 #include "scene/world/core/events/building_events.hpp"
 #include "scene/world/render/player_hud.hpp"
 #include "support/fake_canvas.hpp"
-#include "support/fake_input.hpp"
 #include "support/fake_pointer.hpp"
 #include "support/fake_texture_loader.hpp"
 
@@ -26,7 +25,7 @@ ui::Point centre_of(const ui::Rect& rect) {
 
 class PlayerHud : public testing::Test {
 protected:
-    PlayerHud() : model(bus, input.handler, game::SaveGame{"Alpha", 0}), hud(model, pointer) {}
+    PlayerHud() : model(bus, game::SaveGame{"Alpha", 0}), hud(model, pointer) {}
 
     void SetUp() override {
         graphics::TextureManager::instance().reset();
@@ -46,7 +45,6 @@ protected:
     }
 
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     scene::world::WorldModel model;

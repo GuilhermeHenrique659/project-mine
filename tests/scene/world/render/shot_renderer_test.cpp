@@ -3,7 +3,6 @@
 #include "game/save_game.hpp"
 #include "scene/world/render/shot_renderer.hpp"
 #include "support/fake_canvas.hpp"
-#include "support/fake_input.hpp"
 
 namespace {
 
@@ -21,8 +20,7 @@ game::SaveGame save_with_soldier() {
 TEST(ShotRenderer, DrawsAFiredShotAsALineUntilItFades) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier());
+    scene::world::WorldModel model(bus, save_with_soldier());
     const scene::world::ShotRenderer renderer(model);
     model.shoot_at({2, 2});
     model.update(scene::world::SimulationTick);

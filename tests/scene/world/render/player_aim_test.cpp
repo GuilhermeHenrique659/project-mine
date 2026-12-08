@@ -17,7 +17,6 @@
 #include "scene/world/world_view.hpp"
 #include "support/always_hit.hpp"
 #include "support/fake_canvas.hpp"
-#include "support/fake_input.hpp"
 #include "support/fake_pointer.hpp"
 
 namespace {
@@ -41,7 +40,7 @@ game::SaveGame save_with_soldiers() {
 // PlayerAim on top, sharing a PointerGate.
 class PlayerAim : public testing::Test {
 protected:
-    PlayerAim() : model(bus, input.handler, save_with_soldiers(), AlwaysHit) {
+    PlayerAim() : model(bus, save_with_soldiers(), AlwaysHit) {
         for (const core::Entity& entity : model.registry().entities()) {
             if (!model.registry().has<::world::Soldier>(entity.id)) {
                 continue;
@@ -88,7 +87,6 @@ protected:
     int rival_health() const { return model.registry().get<::world::Health>(rival)->current; }
 
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     std::shared_ptr<input::PointerGate> gate = std::make_shared<input::PointerGate>(pointer);

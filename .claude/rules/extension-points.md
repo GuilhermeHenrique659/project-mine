@@ -18,9 +18,9 @@ The world code is built so that the common additions are one new piece in one kn
 | A new saved component | One codec, listed in `make_world_serializer()` (`save/`) | world-components.md, persistence.md |
 | A new route combination (who walks where) | A `RoutePlanner` subclass, added to `default_route_planner()` | world-map.md |
 | A new type of vehicle | Its spawner on `spawn_vehicle()` (its `VehicleSpec::sprite` names its sheet) registered in `make_entity_factory()`, with a `Drive{std::make_unique<ItsDrive>(spec)}`: reuse `TrackedDrive` (tracks) or `WheeledDrive` (wheels), or write a new `VehicleDrive` implementation for new physics; the vehicle systems and renderers do not change | world-entities.md |
-| A new kind of entity on screen | One more `EntityStyle` in `EntityStyles::standard()` (most specific first), never a type check in `EntityRenderer` | world-scene.md |
+| A new kind of entity on screen | One more `EntityStyle` in `EntityStyles::standard()` (most specific first), never a type check in `EntityRenderer` | world-renderers.md |
 | A new sprite | Drop `<name>.sprite` and its sheet under `resource/sprite/` with the naming convention in `GameSprites` (a vehicle: `units/<Vehicle::sprite>`) (see the `make-sprites` / `obj-to-sprite` skills) | engine-modules.md, graphics |
-| A new thing on the world screen | One more `Renderer` in `make_world_scene()` (list order = draw order, bottom first) | world-scene.md |
+| A new thing on the world screen | One more `Renderer` in `make_world_scene()` (list order = draw order, bottom first) | world-renderers.md |
 | A new enum value that sizes a table | Append it and move the enum's `Last<Enum>` constant (`LastBuildingType`, `LastTileType`, `LastCharacterState`, `LastItemType`) | the world-*.md page that lists the enum (see world-logic.md) |
 | A new player command | A `*Requested` event in `world/core/events/` and its system; the view queues it with `WorldModel::enqueue()`. Add a `WorldModel` method only when the command must decide something first (what is on the tile, the selection, the fog, the aim), never one that only forwards to `enqueue()` (see world-core rule) | architecture.md |
 | A new thing the AI reads or does | A query or an `AiCommand` on `AiWorld` (`ai/api/`), implemented in `RegistryAiWorld`; the decisions never touch the registry or the bus | world-factions-ai.md |
