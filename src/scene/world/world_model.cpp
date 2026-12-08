@@ -232,10 +232,6 @@ void WorldModel::toggle_build_bar() {
     build_bar_open_ = !build_bar_open_;
 }
 
-void WorldModel::request_build(::world::BuildingType type, ::world::TileCoord tile) {
-    enqueue(::world::BuildRequested{type, tile, player_});
-}
-
 ::world::FactionId WorldModel::faction() const {
     return ::world::owner_of(registry_, player_);
 }
@@ -280,39 +276,6 @@ void WorldModel::open_transfer(::world::TileCoord tile) {
         return;
     }
     transfer_target_ = building;
-}
-
-void WorldModel::request_transfer(core::EntityId from, core::EntityId to, ::world::Item item,
-                                  int count) {
-    enqueue(::world::ItemTransferRequested{from, to, item, count});
-}
-
-void WorldModel::request_workers(core::EntityId building, int count) {
-    enqueue(::world::WorkerAssignmentRequested{building, count});
-}
-
-void WorldModel::request_recruit(core::EntityId building) {
-    enqueue(::world::SoldierRecruitRequested{building});
-}
-
-void WorldModel::request_vehicle_resupply(core::EntityId vehicle) {
-    enqueue(::world::VehicleResupplyRequested{vehicle});
-}
-
-void WorldModel::request_production_method(core::EntityId building, std::size_t method) {
-    enqueue(::world::ProductionMethodRequested{building, method});
-}
-
-void WorldModel::request_haulers(::world::RouteKey route, ::world::HaulMode mode, int count) {
-    enqueue(::world::HaulersRequested{route, mode, count});
-}
-
-void WorldModel::request_haul_mode(::world::RouteKey route, ::world::HaulMode mode) {
-    enqueue(::world::HaulModeRequested{route, mode});
-}
-
-void WorldModel::request_route_trucks(::world::RouteKey route, ::world::HaulMode mode, int delta) {
-    enqueue(::world::TruckHaulersRequested{route, mode, delta});
 }
 
 void WorldModel::select_units(const ::world::IsoProjection& projection, ::world::ScreenPoint a,
@@ -437,10 +400,6 @@ void WorldModel::fire_aimed() {
     shoot_at(::world::tile_containing(*aim_));
 }
 
-void WorldModel::equip(::world::PlayerWeapon weapon) {
-    enqueue(::world::WeaponEquipRequested{player_, weapon});
-}
-
 ::world::PlayerWeapon WorldModel::equipped_weapon() const {
     const auto* loadout = registry_.get<::world::Loadout>(player_);
     return loadout != nullptr ? loadout->equipped : ::world::Loadout{}.equipped;
@@ -506,18 +465,12 @@ void WorldModel::set_time_scale(float scale) {
     time_scale_ = scale;
 }
 
-void WorldModel::dev_add_items(::world::ItemType item, int count) {
-    enqueue(::world::DevItemsRequested{player_, item, count});
-}
-
 void WorldModel::dev_spawn(const std::string& archetype, const std::string& label, bool enemy,
                            bool crewed) {
     const ::world::FactionId side =
         enemy ? ::world::rival_faction(registry_, faction()) : faction();
     enqueue(::world::DevSpawnRequested{archetype, label, side, player_shooter(), crewed});
 }
-
-void WorldModel::dev_heal() { enqueue(::world::DevHealRequested{player_}); }
 
 void WorldModel::set_god_mode(bool enabled) {
     enqueue(::world::DevGodModeRequested{player_, enabled});
@@ -531,17 +484,8 @@ bool WorldModel::god_mode() const {
     return registry_.has<::world::Invulnerable>(player_);
 }
 
-void WorldModel::dev_finish_construction() {
-    enqueue(::world::DevFinishConstructionRequested{faction()});
-}
-
 std::vector<::world::AiTraits> WorldModel::ai_traits() const {
     return ::world::ai_traits(registry_);
-}
-
-void WorldModel::dev_ai_personality(::world::FactionId faction, float aggressiveness,
-                                    float conservativeness) {
-    enqueue(::world::DevAiPersonalityRequested{faction, aggressiveness, conservativeness});
 }
 
 void WorldModel::cancel() {

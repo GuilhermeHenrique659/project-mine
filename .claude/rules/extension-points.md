@@ -22,7 +22,7 @@ The world code is built so that the common additions are one new piece in one kn
 | A new sprite | Drop `<name>.sprite` and its sheet under `resource/sprite/` with the naming convention in `GameSprites` (a vehicle: `units/<Vehicle::sprite>`) (see the `make-sprites` / `obj-to-sprite` skills) | engine-modules.md, graphics |
 | A new thing on the world screen | One more `Renderer` in `make_world_scene()` (list order = draw order, bottom first) | world-scene.md |
 | A new enum value that sizes a table | Append it and move the enum's `Last<Enum>` constant (`LastBuildingType`, `LastTileType`, `LastCharacterState`, `LastItemType`) | the world-*.md page that lists the enum (see world-logic.md) |
-| A new player command | A `WorldModel` method that queues its request with `enqueue()` (see world-core rule) | architecture.md |
+| A new player command | A `*Requested` event in `world/core/events/` and its system; the view queues it with `WorldModel::enqueue()`. Add a `WorldModel` method only when the command must decide something first (what is on the tile, the selection, the fog, the aim), never one that only forwards to `enqueue()` (see world-core rule) | architecture.md |
 | A new thing the AI reads or does | A query or an `AiCommand` on `AiWorld` (`ai/api/`), implemented in `RegistryAiWorld`; the decisions never touch the registry or the bus | world-factions-ai.md |
 
 When an addition does not fit any row, say so and propose the extension point before writing the special case.

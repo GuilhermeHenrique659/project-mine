@@ -1,4 +1,7 @@
 #include "scene/world/render/building_panel.hpp"
+#include "scene/world/core/events/building_events.hpp"
+#include "scene/world/core/events/item_transfer_requested.hpp"
+#include "scene/world/core/events/military_events.hpp"
 
 #include <string>
 
@@ -40,9 +43,9 @@ BuildingPanel::BuildingPanel(WorldModel& model, std::shared_ptr<const input::Poi
       recruit_button_(std::make_unique<ui::Button>("Recruit", ui::theme::button_style(), true)),
       resupply_button_(std::make_unique<ui::Button>("Resupply", ui::theme::button_style(), true)) {
     close_button_->set_on_click([&model] { model.close_transfer(); });
-    recruit_button_->set_on_click([&model] { model.request_recruit(model.transfer_target()); });
+    recruit_button_->set_on_click([&model] { model.enqueue(::world::SoldierRecruitRequested{model.transfer_target()}); });
     resupply_button_->set_on_click(
-        [&model] { model.request_vehicle_resupply(model.transfer_target()); });
+        [&model] { model.enqueue(::world::VehicleResupplyRequested{model.transfer_target()}); });
     player_grid_->set_on_slot_click([this](std::size_t slot) {
         move_stack(model_.player_id(), model_.transfer_target(), slot);
     });
@@ -109,7 +112,7 @@ void BuildingPanel::move_stack(core::EntityId from, core::EntityId to, std::size
         return;
     }
     const ::world::ItemStack stack = *inventory->slots()[slot];
-    model_.request_transfer(from, to, stack.item, stack.count);
+    model_.enqueue(::world::ItemTransferRequested{from, to, stack.item, stack.count});
 }
 
 void BuildingPanel::update() {
@@ -207,7 +210,7 @@ std::unique_ptr<ui::Box> BuildingPanel::build_tree(std::size_t detail_lines,
     for (std::size_t i = 0; i < methods; ++i) {
         auto button = ui::button("").style(ui::theme::tab_style()).build();
         button->set_on_click(
-            [this, i] { model_.request_production_method(model_.transfer_target(), i); });
+            [this, i] { model_.enqueue(::world::ProductionMethodRequested{model_.transfer_target(), i}); });
         method_buttons_.push_back(button.get());
         method_grid.child(std::move(button));
     }

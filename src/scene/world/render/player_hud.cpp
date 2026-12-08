@@ -1,4 +1,5 @@
 #include "scene/world/render/player_hud.hpp"
+#include "scene/world/core/events/building_events.hpp"
 
 #include <algorithm>
 
@@ -128,7 +129,7 @@ void PlayerHud::update() {
         rejected_tile_ = shown.tile;
         return;
     }
-    model_.request_build(*selected_->type, shown.tile);
+    model_.enqueue(::world::BuildRequested{*selected_->type, shown.tile, model_.player_id()});
     selected_ = nullptr;
     rejected_tile_.reset();
 }

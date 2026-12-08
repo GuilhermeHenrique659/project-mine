@@ -19,13 +19,13 @@ namespace scene::world {
 // name, its details (state, power; see building_details()) and its inventory, at most
 // four rows at once: the mouse wheel over it scrolls a bigger one (a storage).
 // Clicking a filled slot moves that whole stack to the other inventory (as much as fits,
-// through WorldModel::request_transfer()); the red X closes it. A building that recruits
+// through an ItemTransferRequested); the red X closes it. A building that recruits
 // (a barracks) shows a "Recruit" button under its inventory: one soldier per click
-// (WorldModel::request_recruit()). The vehicle the player sits in, with a supply within reach,
-// shows a "Resupply" button instead (WorldModel::request_vehicle_resupply()). A building with production methods (the Vehicle
+// (a SoldierRecruitRequested). The vehicle the player sits in, with a supply within reach,
+// shows a "Resupply" button instead (a VehicleResupplyRequested). A building with production methods (the Vehicle
 // Factory) shows a "Production" section with one button per method: the selected one
 // highlighted, a method not available yet disabled and marked "(soon)"; clicking another
-// asks for it (WorldModel::request_production_method()). Visible while a transfer
+// asks for it (a ProductionMethodRequested). Visible while a transfer
 // is open and the game is not paused. It reads the mouse itself in update(), using the
 // bounds of the last layout. The model must outlive it.
 class BuildingPanel : public Renderer {

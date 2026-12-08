@@ -1,4 +1,5 @@
 #include "scene/world/world_scene.hpp"
+#include "scene/world/core/events/combat_events.hpp"
 
 #include <chrono>
 #include <memory>
@@ -74,9 +75,9 @@ public:
             model.dodge();
         });
         input_->handler.on(input::Action::EquipShotgun,
-                           [&model] { model.equip(::world::PlayerWeapon::Shotgun); });
+                           [&model] { model.enqueue(::world::WeaponEquipRequested{model.player_id(), ::world::PlayerWeapon::Shotgun}); });
         input_->handler.on(input::Action::EquipHandgun,
-                           [&model] { model.equip(::world::PlayerWeapon::Handgun); });
+                           [&model] { model.enqueue(::world::WeaponEquipRequested{model.player_id(), ::world::PlayerWeapon::Handgun}); });
         input_->handler.on(input::Action::ToggleDevTools, [&model] { model.toggle_dev_tools(); });
     }
 

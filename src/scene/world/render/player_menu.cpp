@@ -1,4 +1,5 @@
 #include "scene/world/render/player_menu.hpp"
+#include "scene/world/core/events/worker_events.hpp"
 
 #include "scene/world/render/energy_page.hpp"
 #include "scene/world/render/logistics_page.hpp"
@@ -34,18 +35,18 @@ PlayerMenu::PlayerMenu(WorldModel& model, std::shared_ptr<const input::Pointer> 
     pages_.push_back(std::make_unique<EnergyPage>(model.registry(), model.faction()));
     pages_.push_back(std::make_unique<WorkersPage>(
         model.registry(), model.faction(),
-        [&model](core::EntityId building, int count) { model.request_workers(building, count); }));
+        [&model](core::EntityId building, int count) { model.enqueue(::world::WorkerAssignmentRequested{building, count}); }));
     pages_.push_back(nullptr); // Statistics: not available yet
     pages_.push_back(std::make_unique<LogisticsPage>(
         model.registry(), model.routes(), model.faction(),
         [&model](::world::RouteKey route, ::world::HaulMode mode, int count) {
-            model.request_haulers(route, mode, count);
+            model.enqueue(::world::HaulersRequested{route, mode, count});
         },
         [&model](::world::RouteKey route, ::world::HaulMode mode) {
-            model.request_haul_mode(route, mode);
+            model.enqueue(::world::HaulModeRequested{route, mode});
         },
         [&model](::world::RouteKey route, ::world::HaulMode mode, int delta) {
-            model.request_route_trucks(route, mode, delta);
+            model.enqueue(::world::TruckHaulersRequested{route, mode, delta});
         }));
     // Each page scrolls in its own view, so it keeps its place when the tab changes.
     for (const auto& page : pages_) {
