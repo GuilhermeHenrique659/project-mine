@@ -98,14 +98,20 @@ TEST(WorldUi, CancelClosesTheTransferThenThePlayerMenuThenTheDevToolsBeforePausi
     ui.toggle_player_menu();
     ui.open_transfer(7);
 
-    // When / Then: one panel per cancel, topmost first
+    // When: one panel per cancel, topmost first
     ui.cancel();
-    EXPECT_EQ(ui.transfer_target(), 0u);
-    EXPECT_TRUE(ui.is_player_menu_open());
+    const bool transfer_open_after_first = ui.transfer_target() != 0;
+    const bool menu_open_after_first = ui.is_player_menu_open();
     ui.cancel();
-    EXPECT_FALSE(ui.is_player_menu_open());
-    EXPECT_TRUE(ui.is_dev_tools_open());
+    const bool menu_open_after_second = ui.is_player_menu_open();
+    const bool dev_tools_open_after_second = ui.is_dev_tools_open();
     ui.cancel();
+
+    // Then
+    EXPECT_FALSE(transfer_open_after_first);
+    EXPECT_TRUE(menu_open_after_first);
+    EXPECT_FALSE(menu_open_after_second);
+    EXPECT_TRUE(dev_tools_open_after_second);
     EXPECT_FALSE(ui.is_dev_tools_open());
     EXPECT_FALSE(ui.is_paused());
 }
