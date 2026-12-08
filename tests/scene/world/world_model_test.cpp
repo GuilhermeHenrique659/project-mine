@@ -7,7 +7,6 @@
 #include "game/save_game.hpp"
 #include "scene/world/world_model.hpp"
 #include "support/always_hit.hpp"
-#include "support/fake_input.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/builder.hpp"
 #include "scene/world/core/components/building.hpp"
@@ -48,8 +47,7 @@ namespace {
 TEST(WorldModel, PlayerStartsAtTheWorldOriginAndCanBeFound) {
     // Given / When
     event::EventBus bus;
-    FakeInput input;
-    const scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    const scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
 
     // Then
     const core::Entity* player = model.registry().find(model.player_id());
@@ -62,9 +60,8 @@ TEST(WorldModel, PlayerStartsAtTheWorldOriginAndCanBeFound) {
 TEST(WorldModel, UpdatingWithADirectionMovesThePlayer) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    input.keyboard.down = {input::Key::S, input::Key::D}; // screen down-right = world +x
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.steer(::world::PlayerSteering{{1.0f, 1.0f}}); // screen down-right = world +x
 
     // When
     model.update(0.5f);
@@ -77,9 +74,8 @@ TEST(WorldModel, UpdatingWithADirectionMovesThePlayer) {
 TEST(WorldModel, CameraFollowsThePlayerAsItMoves) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    input.keyboard.down = {input::Key::S, input::Key::D}; // screen down-right = world +x
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.steer(::world::PlayerSteering{{1.0f, 1.0f}}); // screen down-right = world +x
 
     // When
     model.update(0.5f);
@@ -93,9 +89,8 @@ TEST(WorldModel, CameraFollowsThePlayerAsItMoves) {
 TEST(WorldModel, ThePlayerDoesNotMoveWhilePaused) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    input.keyboard.down = {input::Key::S, input::Key::D}; // screen down-right = world +x
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.steer(::world::PlayerSteering{{1.0f, 1.0f}}); // screen down-right = world +x
     model.ui().toggle_pause();
 
     // When
@@ -108,14 +103,13 @@ TEST(WorldModel, ThePlayerDoesNotMoveWhilePaused) {
 TEST(WorldModel, ClearingTheDirectionStopsThePlayer) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    input.keyboard.down = {input::Key::A, input::Key::S}; // screen down-left = world +y
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.steer(::world::PlayerSteering{{-1.0f, 1.0f}}); // screen down-left = world +y
     model.update(0.5f);
     const ::world::WorldPoint stopped_at = player_position(model);
 
     // When
-    input.keyboard.down.clear();
+    model.steer({});
     model.update(0.5f);
 
     // Then
@@ -127,11 +121,10 @@ TEST(WorldModel, ClearingTheDirectionStopsThePlayer) {
 TEST(WorldModel, TerrainIsGeneratedFromTheSavedSeed) {
     // Given
     event::EventBus bus;
-    FakeInput input;
 
     // When
-    const scene::world::WorldModel first(bus, input.handler, game::SaveGame{"A", 0, 4242});
-    const scene::world::WorldModel loaded(bus, input.handler, game::SaveGame{"A", 0, 4242});
+    const scene::world::WorldModel first(bus, game::SaveGame{"A", 0, 4242});
+    const scene::world::WorldModel loaded(bus, game::SaveGame{"A", 0, 4242});
 
     // Then: a loaded save recreates the same world
     EXPECT_EQ(first.terrain().seed(), 4242u);
@@ -160,11 +153,10 @@ game::SaveGame save_with_player_at(float x, float y) {
 TEST(WorldModel, PlayerStartsWhereTheSaveLeftItWithTheCameraThere) {
     // Given
     event::EventBus bus;
-    FakeInput input;
     const game::SaveGame save = save_with_player_at(7.0f, -3.0f);
 
     // When
-    const scene::world::WorldModel model(bus, input.handler, save, AlwaysHit);
+    const scene::world::WorldModel model(bus, save, AlwaysHit);
 
     // Then
     EXPECT_FLOAT_EQ(player_position(model).x, 7.0f);
@@ -176,9 +168,8 @@ TEST(WorldModel, PlayerStartsWhereTheSaveLeftItWithTheCameraThere) {
 TEST(WorldModel, SaveGameHoldsThePlayerCurrentPositionAndIdle) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_player_at(1.0f, 1.0f), AlwaysHit);
-    input.keyboard.down = {input::Key::S, input::Key::D}; // world +x
+    scene::world::WorldModel model(bus, save_with_player_at(1.0f, 1.0f), AlwaysHit);
+    model.steer(::world::PlayerSteering{{1.0f, 1.0f}}); // world +x
     model.update(0.5f);
 
     // When
@@ -194,11 +185,10 @@ TEST(WorldModel, SaveGameHoldsThePlayerCurrentPositionAndIdle) {
 TEST(WorldModel, SaveWithoutEntitiesStillSpawnsThePlayerAtTheOriginWithATank) {
     // Given
     event::EventBus bus;
-    FakeInput input;
     const game::SaveGame save{"Alpha", 0, 1};
 
     // When
-    const scene::world::WorldModel model(bus, input.handler, save, AlwaysHit);
+    const scene::world::WorldModel model(bus, save, AlwaysHit);
 
     // Then
     EXPECT_EQ(model.registry().find(model.player_id())->label, "Player");
@@ -241,8 +231,7 @@ AiBases ai_bases(const scene::world::WorldModel& model) {
 TEST(WorldModel, ANewGameFoundsTheAiBasesWithTheirWorkersFarFromThePlayer) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", 0, 1}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", 0, 1}, AlwaysHit);
 
     // When
     model.update(scene::world::SimulationTick);
@@ -262,8 +251,7 @@ TEST(WorldModel, ANewGameFoundsTheAiBasesWithTheirWorkersFarFromThePlayer) {
 TEST(WorldModel, EachAiBaseBuildsAnIronMineOfItsOwnWithinAMinute) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", 0, 1}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", 0, 1}, AlwaysHit);
 
     // When: one minute of play
     for (int second = 0; second < 60; ++second) {
@@ -288,14 +276,13 @@ TEST(WorldModel, EachAiBaseBuildsAnIronMineOfItsOwnWithinAMinute) {
 TEST(WorldModel, ALoadedGameKeepsItsAiBasesAndFoundsNoNewOnes) {
     // Given: a new game with its bases founded, saved
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", 0, 1}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", 0, 1}, AlwaysHit);
     model.update(scene::world::SimulationTick);
     const game::SaveGame saved = model.save_game();
 
     // When
     event::EventBus other_bus;
-    scene::world::WorldModel loaded(other_bus, input.handler, saved, AlwaysHit);
+    scene::world::WorldModel loaded(other_bus, saved, AlwaysHit);
     loaded.update(scene::world::SimulationTick);
 
     // Then
@@ -314,10 +301,9 @@ TEST(WorldModel, SaveWithoutAPlayerRecordGetsADefaultPlayer) {
     game::SaveGame save{"Alpha", 0, 1};
     save.entities = {{"character", "Guard", {{"position.x", "5"}, {"position.y", "5"}}}};
     event::EventBus bus;
-    FakeInput input;
 
     // When
-    const scene::world::WorldModel model(bus, input.handler, save, AlwaysHit);
+    const scene::world::WorldModel model(bus, save, AlwaysHit);
 
     // Then
     EXPECT_EQ(model.registry().find(model.player_id())->label, "Player");
@@ -327,8 +313,7 @@ TEST(WorldModel, SaveWithoutAPlayerRecordGetsADefaultPlayer) {
 TEST(WorldModel, ZoomingChangesTheCameraZoom) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
 
     // When
     model.zoom_camera(-2.0f);
@@ -340,10 +325,9 @@ TEST(WorldModel, ZoomingChangesTheCameraZoom) {
 TEST(WorldModel, ThePlayerKeepsWalkingWhileThePlayerMenuIsOpen) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
     model.ui().toggle_player_menu();
-    input.keyboard.down.insert(input::Key::D);
+    model.steer(::world::PlayerSteering{{1.0f, 0.0f}});
 
     // When
     model.update(0.5f);
@@ -356,8 +340,7 @@ TEST(WorldModel, ThePlayerKeepsWalkingWhileThePlayerMenuIsOpen) {
 TEST(WorldModel, ARequestedHeadquartersIsBuiltAndSurvivesASave) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
     const ::world::Construction& hq =
         *::world::find_construction(::world::BuildingType::Headquarters);
     const auto before = model.build_status(hq);
@@ -370,7 +353,7 @@ TEST(WorldModel, ARequestedHeadquartersIsBuiltAndSurvivesASave) {
     EXPECT_EQ(before, ::world::BuildResult::Ok);
     EXPECT_EQ(model.build_status(hq), ::world::BuildResult::AlreadyExists);
     event::EventBus other_bus;
-    const scene::world::WorldModel loaded(other_bus, input.handler, model.save_game());
+    const scene::world::WorldModel loaded(other_bus, model.save_game());
     EXPECT_TRUE(::world::has_headquarters(loaded.registry(), ::world::PlayerFaction));
 }
 
@@ -418,8 +401,7 @@ float site_progress(const scene::world::WorldModel& model, ::world::TileCoord ti
 TEST(WorldModel, ANewPlayerStartsWith200IronOre) {
     // Given / When
     event::EventBus bus;
-    FakeInput input;
-    const scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    const scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
 
     // Then
     const auto* inventory = model.registry().get<::world::SolidInventory>(model.player_id());
@@ -430,10 +412,9 @@ TEST(WorldModel, ANewPlayerStartsWith200IronOre) {
 TEST(WorldModel, ThePlayerBuildsTheSiteItWorksOnOnlyWhileWorking) {
     // Given
     event::EventBus bus;
-    FakeInput input;
     const auto ore = find_ore(::world::Terrain(game::SaveGame{"Alpha", {}}.seed));
     ASSERT_TRUE(ore);
-    scene::world::WorldModel model(bus, input.handler, save_next_to(*ore), AlwaysHit);
+    scene::world::WorldModel model(bus, save_next_to(*ore), AlwaysHit);
     model.enqueue(::world::BuildRequested{::world::BuildingType::Mine, *ore, model.player_id()});
     model.update(scene::world::SimulationTick);
     ASSERT_FLOAT_EQ(site_progress(model, *ore), 0.0f);
@@ -465,9 +446,8 @@ game::SaveGame save_with_mine(::world::TileCoord tile) {
 
 struct MineWorld {
     event::EventBus bus;
-    FakeInput input;
     ::world::TileCoord ore = *find_ore(::world::Terrain(game::SaveGame{"Alpha", {}}.seed));
-    scene::world::WorldModel model{bus, input.handler, save_with_mine(ore)};
+    scene::world::WorldModel model{bus, save_with_mine(ore)};
 
     int coal(core::EntityId id) const {
         return model.registry().get<::world::SolidInventory>(id)->count(::world::items::Coal);
@@ -507,11 +487,10 @@ TEST(WorldModel, TheTransferDoesNotOpenOnABuildingOutOfReachOrWithoutAnInventory
 TEST(WorldModel, TheTransferDoesNotOpenOnAnotherFactionsBuilding) {
     // Given: the mine within reach belongs to a rival
     event::EventBus bus;
-    FakeInput input;
     const ::world::TileCoord ore = *find_ore(::world::Terrain(game::SaveGame{"Alpha", {}}.seed));
     game::SaveGame save = save_with_mine(ore);
     save.entities.back().fields["owner"] = "2";
-    scene::world::WorldModel model(bus, input.handler, save, AlwaysHit);
+    scene::world::WorldModel model(bus, save, AlwaysHit);
 
     // When
     model.open_transfer(ore);
@@ -524,7 +503,7 @@ TEST(WorldModel, WalkingOutOfReachClosesTheTransfer) {
     // Given
     MineWorld w;
     w.model.open_transfer(w.ore);
-    w.input.keyboard.down = {input::Key::S, input::Key::D}; // walk away along world +x
+    w.model.steer(::world::PlayerSteering{{1.0f, 1.0f}}); // walk away along world +x
 
     // When
     for (int frame = 0; frame < 40; ++frame) {
@@ -538,9 +517,8 @@ TEST(WorldModel, WalkingOutOfReachClosesTheTransfer) {
 TEST(WorldModel, AFrameShorterThanATickDoesNotAdvanceTheSimulation) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    input.keyboard.down = {input::Key::S, input::Key::D};
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.steer(::world::PlayerSteering{{1.0f, 1.0f}});
 
     // When
     model.update(scene::world::SimulationTick / 2.0f);
@@ -552,10 +530,10 @@ TEST(WorldModel, AFrameShorterThanATickDoesNotAdvanceTheSimulation) {
 TEST(WorldModel, ThePlayerWalksTheSameDistanceWhateverTheFrameRate) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel fast(bus, input.handler, game::SaveGame{"Alpha", {}});
-    scene::world::WorldModel slow(bus, input.handler, game::SaveGame{"Alpha", {}});
-    input.keyboard.down = {input::Key::S, input::Key::D};
+    scene::world::WorldModel fast(bus, game::SaveGame{"Alpha", {}});
+    scene::world::WorldModel slow(bus, game::SaveGame{"Alpha", {}});
+    fast.steer(::world::PlayerSteering{{1.0f, 1.0f}});
+    slow.steer(::world::PlayerSteering{{1.0f, 1.0f}});
 
     // When: one second at 144 fps and at 7 fps
     for (int frame = 0; frame < 144; ++frame) {
@@ -572,8 +550,7 @@ TEST(WorldModel, ThePlayerWalksTheSameDistanceWhateverTheFrameRate) {
 TEST(WorldModel, ARequestedBuildIsAppliedOnTheNextTickNotWhenRequested) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
     const ::world::Construction& hq =
         *::world::find_construction(::world::BuildingType::Headquarters);
 
@@ -590,8 +567,7 @@ TEST(WorldModel, ARequestedBuildIsAppliedOnTheNextTickNotWhenRequested) {
 TEST(WorldModel, RequestsMadeWhilePausedWaitForTheSimulationToResume) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
     const ::world::Construction& hq =
         *::world::find_construction(::world::BuildingType::Headquarters);
     model.ui().toggle_pause();
@@ -636,8 +612,7 @@ int player_ammo(const scene::world::WorldModel& model) {
 TEST(WorldModel, ANewPlayerStartsWithAWeaponAndAFullStackOfAmmo) {
     // Given / When
     event::EventBus bus;
-    FakeInput input;
-    const scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    const scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
 
     // Then
     const auto* inventory = model.registry().get<::world::SolidInventory>(model.player_id());
@@ -648,8 +623,7 @@ TEST(WorldModel, ANewPlayerStartsWithAWeaponAndAFullStackOfAmmo) {
 TEST(WorldModel, ANewPlayerAndItsStartingTankBelongToThePlayerFaction) {
     // Given / When
     event::EventBus bus;
-    FakeInput input;
-    const scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    const scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
 
     // Then
     const core::EntityId tank =
@@ -662,8 +636,7 @@ TEST(WorldModel, ANewPlayerAndItsStartingTankBelongToThePlayerFaction) {
 TEST(WorldModel, ShootingATileWithATargetInRangeHitsIt) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
     const core::EntityId soldier = first_soldier(model);
 
     // When
@@ -679,8 +652,7 @@ TEST(WorldModel, ShootingATileWithATargetInRangeHitsIt) {
 TEST(WorldModel, ShootingATargetOutOfRangeDoesNothing) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("10.5", "10.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_soldier_at("10.5", "10.5"), AlwaysHit);
     const core::EntityId soldier = first_soldier(model);
 
     // When
@@ -696,8 +668,7 @@ TEST(WorldModel, ShootingATargetOutOfRangeDoesNothing) {
 TEST(WorldModel, ShootingAnEmptyTileDoesNothing) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
 
     // When
     model.shoot_at({1, 3});
@@ -710,8 +681,7 @@ TEST(WorldModel, ShootingAnEmptyTileDoesNothing) {
 TEST(WorldModel, AFiredShotLeavesATraceFromShooterToTargetThatFades) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
     model.shoot_at({2, 2});
 
     // When
@@ -730,13 +700,12 @@ TEST(WorldModel, AFiredShotLeavesATraceFromShooterToTargetThatFades) {
 TEST(WorldModel, OrderingSelectedSoldiersOntoATargetMakesTheArmedOnesShootIt) {
     // Given: an armed soldier on (1.5, 1.5) and another soldier on (3.5, 3.5)
     event::EventBus bus;
-    FakeInput input;
     game::SaveGame save{"Alpha", 0};
     save.entities.push_back({"soldier", "Shooter",
                              {{"position.x", "1.5"}, {"position.y", "1.5"},
                               {"inventory.0", "Weapon:1"}, {"inventory.1", "Ammo:10"}}});
     save.entities.push_back({"soldier", "Target", {{"position.x", "3.5"}, {"position.y", "3.5"}}});
-    scene::world::WorldModel model(bus, input.handler, std::move(save), AlwaysHit);
+    scene::world::WorldModel model(bus, std::move(save), AlwaysHit);
     const core::EntityId shooter = first_soldier(model);
     const core::EntityId target = shooter + 1;
     const ::world::IsoProjection projection = model.camera().projection(1280.0f, 720.0f);
@@ -757,13 +726,12 @@ TEST(WorldModel, OrderingSelectedSoldiersOntoATargetMakesTheArmedOnesShootIt) {
 TEST(WorldModel, APlayerLoadedFromASaveCanShoot) {
     // Given: a saved player carrying a weapon and ammo, and a soldier next to it
     event::EventBus bus;
-    FakeInput input;
     game::SaveGame save{"Alpha", 0};
     save.entities.push_back({"character", "Player",
                              {{"player", "1"}, {"position.x", "0.5"}, {"position.y", "0.5"},
                               {"inventory.0", "Weapon:1"}, {"inventory.1", "Ammo:10"}}});
     save.entities.push_back({"soldier", "Soldier", {{"position.x", "2.5"}, {"position.y", "2.5"}}});
-    scene::world::WorldModel model(bus, input.handler, std::move(save), AlwaysHit);
+    scene::world::WorldModel model(bus, std::move(save), AlwaysHit);
 
     // When
     model.shoot_at({2, 2});
@@ -776,7 +744,6 @@ TEST(WorldModel, APlayerLoadedFromASaveCanShoot) {
 TEST(WorldModel, OrderingSelectedSoldiersOntoABarracksResuppliesThem) {
     // Given: a soldier on (1.5, 0.5) next to a barracks on (2, 0) holding a weapon and ammo
     event::EventBus bus;
-    FakeInput input;
     game::SaveGame save{"Alpha", 0};
     save.entities.push_back({"soldier", "Soldier", {{"position.x", "1.5"}, {"position.y", "0.5"}}});
     save.entities.push_back({"building", "Barracks",
@@ -785,7 +752,7 @@ TEST(WorldModel, OrderingSelectedSoldiersOntoABarracksResuppliesThem) {
                               {"building.y", "0"},
                               {"inventory.0", "Weapon:1"},
                               {"inventory.5", "Ammo:100"}}});
-    scene::world::WorldModel model(bus, input.handler, std::move(save), AlwaysHit);
+    scene::world::WorldModel model(bus, std::move(save), AlwaysHit);
     const core::EntityId soldier = first_soldier(model);
     const ::world::IsoProjection projection = model.camera().projection(1280.0f, 720.0f);
     const ::world::ScreenPoint at = projection.world_to_screen({1.5f, 0.5f});
@@ -822,8 +789,7 @@ bool is_inside(const scene::world::WorldModel& model, core::EntityId id, core::E
 TEST(WorldModel, TogglingTheVehicleBesideTheStartingTankGetsThePlayerIn) {
     // Given: a new game parks a tank within reach of the player
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
     const core::EntityId tank = first_tank(model);
     ASSERT_NE(tank, 0u);
 
@@ -838,8 +804,7 @@ TEST(WorldModel, TogglingTheVehicleBesideTheStartingTankGetsThePlayerIn) {
 TEST(WorldModel, TogglingTheVehicleAgainGetsThePlayerOut) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
     model.toggle_vehicle();
     model.update(scene::world::SimulationTick);
 
@@ -854,13 +819,12 @@ TEST(WorldModel, TogglingTheVehicleAgainGetsThePlayerOut) {
 TEST(WorldModel, ThePlayerDrivesTheTankAndTheCameraFollows) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
     const core::EntityId tank = first_tank(model);
     const float start_x = model.registry().get<::world::Position>(tank)->point.x;
     model.toggle_vehicle();
     model.update(scene::world::SimulationTick);
-    input.keyboard.down = {input::Key::W}; // full throttle; a new tank points along world +x
+    model.steer(::world::PlayerSteering{{0.0f, -1.0f}}); // full throttle; a new tank points along world +x
 
     // When
     model.update(0.5f);
@@ -875,8 +839,7 @@ TEST(WorldModel, ThePlayerDrivesTheTankAndTheCameraFollows) {
 TEST(WorldModel, RightClickingTheTankSendsTheSelectedSoldiersIn) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("1.5", "1.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_soldier_at("1.5", "1.5"), AlwaysHit);
     const core::EntityId tank = first_tank(model);
     const core::EntityId soldier = first_soldier(model);
     const ::world::IsoProjection projection = model.camera().projection(800.0f, 600.0f);
@@ -898,13 +861,12 @@ TEST(WorldModel, RightClickingTheTankSendsTheSelectedSoldiersIn) {
 TEST(WorldModel, RightClickingARivalsTankMakesTheSelectedSoldiersAttackIt) {
     // Given: a selected, armed soldier and a rival's tank on (4, 1)
     event::EventBus bus;
-    FakeInput input;
     game::SaveGame save = save_with_soldier_at("1.5", "1.5");
     save.entities.back().fields["inventory.0"] = "Weapon:1";
     save.entities.back().fields["inventory.1"] = "Ammo:100";
     save.entities.push_back({::world::BattleTankArchetype, "Battle Tank",
                              {{"position.x", "4.5"}, {"position.y", "1.5"}, {"owner", "2"}}});
-    scene::world::WorldModel model(bus, input.handler, save, AlwaysHit);
+    scene::world::WorldModel model(bus, save, AlwaysHit);
     const core::EntityId soldier = first_soldier(model);
     const core::EntityId rival_tank = ::world::vehicle_at(model.registry(), {4, 1});
     ASSERT_NE(rival_tank, 0u);
@@ -926,8 +888,7 @@ TEST(WorldModel, RightClickingARivalsTankMakesTheSelectedSoldiersAttackIt) {
 TEST(WorldModel, ShootingFromInsideTheTankFiresItsCannonWithItsAmmo) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("4.5", "4.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_soldier_at("4.5", "4.5"), AlwaysHit);
     const core::EntityId tank = first_tank(model);
     const core::EntityId soldier = first_soldier(model);
     model.toggle_vehicle();
@@ -970,8 +931,7 @@ void select_the_tank(scene::world::WorldModel& model) {
 TEST(WorldModel, ASelectedTankWithUnitsInsideCanBeUnloaded) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("1.5", "1.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_soldier_at("1.5", "1.5"), AlwaysHit);
     board_the_soldier(model);
     ASSERT_TRUE(model.registry().has<::world::Passenger>(first_soldier(model)));
 
@@ -985,8 +945,7 @@ TEST(WorldModel, ASelectedTankWithUnitsInsideCanBeUnloaded) {
 TEST(WorldModel, AnEmptyTankCannotBeSelectedAndHasNothingToUnload) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
 
     // When
     select_the_tank(model);
@@ -999,8 +958,7 @@ TEST(WorldModel, AnEmptyTankCannotBeSelectedAndHasNothingToUnload) {
 TEST(WorldModel, TheTankThePlayerSitsInCanBeUnloadedWithoutSelectingIt) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("1.5", "1.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_soldier_at("1.5", "1.5"), AlwaysHit);
     board_the_soldier(model);
     model.clear_selection();
 
@@ -1015,8 +973,7 @@ TEST(WorldModel, TheTankThePlayerSitsInCanBeUnloadedWithoutSelectingIt) {
 TEST(WorldModel, UnloadingLetsTheUnitsOutAndKeepsThePlayerDriving) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("1.5", "1.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_soldier_at("1.5", "1.5"), AlwaysHit);
     board_the_soldier(model);
     model.toggle_vehicle();
     model.update(scene::world::SimulationTick);
@@ -1034,8 +991,7 @@ TEST(WorldModel, UnloadingLetsTheUnitsOutAndKeepsThePlayerDriving) {
 TEST(WorldModel, SoldiersBoxedTogetherWithAnEmptyTankCanBeSentIntoIt) {
     // Given: a soldier right beside the empty tank, both inside the selection box
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("1.5", "1.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_soldier_at("1.5", "1.5"), AlwaysHit);
     const core::EntityId tank = first_tank(model);
     const core::EntityId soldier = first_soldier(model);
     const ::world::WorldPoint tank_at = model.registry().get<::world::Position>(tank)->point;
@@ -1058,12 +1014,11 @@ TEST(WorldModel, SoldiersBoxedTogetherWithAnEmptyTankCanBeSentIntoIt) {
 TEST(WorldModel, AnArmedEnemySoldierNearThePlayerShootsThem) {
     // Given: an armed rival soldier 3.5 tiles from the player (the starting tank is further)
     event::EventBus bus;
-    FakeInput input;
     game::SaveGame save{"Alpha", 0};
     save.entities.push_back({"soldier", "Soldier",
                              {{"position.x", "-3.5"}, {"position.y", "0.5"}, {"owner", "2"},
                               {"inventory.0", "Weapon:1"}, {"inventory.1", "Ammo:100"}}});
-    scene::world::WorldModel model(bus, input.handler, save, AlwaysHit);
+    scene::world::WorldModel model(bus, save, AlwaysHit);
 
     // When: a second of play
     model.update(1.0f);
@@ -1082,8 +1037,7 @@ game::SaveGame save_with_enemy_at(const std::string& x, const std::string& y) {
 TEST(WorldModel, AimingShowsWhatTheShotWouldHit) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_enemy_at("2.5", "2.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_enemy_at("2.5", "2.5"), AlwaysHit);
     const core::EntityId soldier = first_soldier(model);
 
     // When
@@ -1100,8 +1054,7 @@ TEST(WorldModel, AimingShowsWhatTheShotWouldHit) {
 TEST(WorldModel, FiringWhileAimingHitsWhatIsAlongTheAim) {
     // Given: aiming past a rival soldier, not on its tile
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_enemy_at("2.5", "2.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_enemy_at("2.5", "2.5"), AlwaysHit);
     const core::EntityId soldier = first_soldier(model);
     model.aim({5.0f, 5.0f});
 
@@ -1119,8 +1072,7 @@ TEST(WorldModel, FiringWhileAimingHitsWhatIsAlongTheAim) {
 TEST(WorldModel, FiringWithoutAimingDoesNothing) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
 
     // When
     model.fire_aimed();
@@ -1133,8 +1085,7 @@ TEST(WorldModel, FiringWithoutAimingDoesNothing) {
 TEST(WorldModel, EquippingTheShotgunMakesTheNextShotSpreadItsPellets) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_soldier_at("2.5", "2.5"), AlwaysHit);
 
     // When
     model.enqueue(::world::WeaponEquipRequested{model.player_id(), ::world::PlayerWeapon::Shotgun});
@@ -1153,8 +1104,7 @@ TEST(WorldModel, EquippingTheShotgunMakesTheNextShotSpreadItsPellets) {
 TEST(WorldModel, DodgingWhileStandingStillDashesTowardsTheAim) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
     const ::world::WorldPoint aim{-10.0f, 0.0f};
     const float before = ::world::distance(player_position(model), aim);
     model.aim(aim);
@@ -1170,9 +1120,8 @@ TEST(WorldModel, DodgingWhileStandingStillDashesTowardsTheAim) {
 TEST(WorldModel, DodgingWhileWalkingDashesTheWayItWalks) {
     // Given: walking towards world +x while aiming the other way
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    input.keyboard.down = {input::Key::S, input::Key::D}; // screen down-right = world +x
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.steer(::world::PlayerSteering{{1.0f, 1.0f}}); // screen down-right = world +x
     model.update(scene::world::SimulationTick);
     model.aim({-10.0f, 0.0f});
     const float walked = player_position(model).x;
@@ -1191,7 +1140,7 @@ namespace {
 // The player driving the starting tank, loaded with 10 shells, with a rival soldier on (x, y).
 struct DrivingTank {
     DrivingTank(const std::string& x, const std::string& y)
-        : model(bus, input.handler, save_with_enemy_at(x, y), AlwaysHit),
+        : model(bus, save_with_enemy_at(x, y), AlwaysHit),
           tank(first_tank(model)),
           soldier(first_soldier(model)) {
         model.toggle_vehicle();
@@ -1209,7 +1158,6 @@ struct DrivingTank {
     }
 
     event::EventBus bus;
-    FakeInput input;
     scene::world::WorldModel model;
     core::EntityId tank;
     core::EntityId soldier;
@@ -1250,11 +1198,10 @@ TEST(WorldModel, AimingFromInsideTheArtilleryShowsWhereTheShellLands) {
     // Given: the player in a mobile artillery parked closer to it than the starting tank, a
     // rival soldier 10 tiles away
     event::EventBus bus;
-    FakeInput input;
     game::SaveGame save = save_with_enemy_at("10.5", "0.5");
     save.entities.push_back({::world::MobileArtilleryArchetype, "Artillery",
                              {{"position.x", "0.5"}, {"position.y", "-0.5"}}});
-    scene::world::WorldModel model(bus, input.handler, std::move(save), AlwaysHit);
+    scene::world::WorldModel model(bus, std::move(save), AlwaysHit);
     const core::EntityId soldier = first_soldier(model);
     model.toggle_vehicle();
     model.update(scene::world::SimulationTick);
@@ -1274,8 +1221,7 @@ TEST(WorldModel, AimingFromInsideTheArtilleryShowsWhereTheShellLands) {
 TEST(WorldModel, OnFootThereIsNoBlastPreview) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, save_with_enemy_at("2.5", "2.5"), AlwaysHit);
+    scene::world::WorldModel model(bus, save_with_enemy_at("2.5", "2.5"), AlwaysHit);
 
     // When
     model.aim({2.5f, 2.5f});
@@ -1287,12 +1233,10 @@ TEST(WorldModel, OnFootThereIsNoBlastPreview) {
 TEST(WorldModel, DoubleTimeScaleMovesThePlayerTwiceAsFar) {
     // Given
     event::EventBus bus;
-    FakeInput normal_input;
-    FakeInput fast_input;
-    scene::world::WorldModel normal(bus, normal_input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    scene::world::WorldModel fast(bus, fast_input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
-    normal_input.keyboard.down = {input::Key::S, input::Key::D}; // world +x
-    fast_input.keyboard.down = {input::Key::S, input::Key::D};
+    scene::world::WorldModel normal(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel fast(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    normal.steer(::world::PlayerSteering{{1.0f, 1.0f}}); // world +x
+    fast.steer(::world::PlayerSteering{{1.0f, 1.0f}});
     fast.set_time_scale(2.0f);
 
     // When
@@ -1306,8 +1250,7 @@ TEST(WorldModel, DoubleTimeScaleMovesThePlayerTwiceAsFar) {
 TEST(WorldModel, DevItemsReachThePlayersInventoryOnTheNextTick) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
     const auto& inventory = *model.registry().get<::world::SolidInventory>(model.player_id());
 
     // When
@@ -1321,8 +1264,7 @@ TEST(WorldModel, DevItemsReachThePlayersInventoryOnTheNextTick) {
 TEST(WorldModel, DevSpawnedEnemyIsAnEnemyOfThePlayerAndAFriendIsNot) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
 
     // When
     model.dev_spawn(::world::SoldierArchetype, "Soldier", true, false);
@@ -1349,8 +1291,7 @@ TEST(WorldModel, DevSpawnedEnemyIsAnEnemyOfThePlayerAndAFriendIsNot) {
 TEST(WorldModel, GodModeMakesThePlayerInvulnerableOnTheNextTick) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
 
     // When
     model.set_god_mode(true);
@@ -1363,8 +1304,7 @@ TEST(WorldModel, GodModeMakesThePlayerInvulnerableOnTheNextTick) {
 TEST(WorldModel, GodModeReadsAsRequestedBeforeTheTickAppliesIt) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
 
     // When
     model.set_god_mode(true);
@@ -1377,8 +1317,7 @@ TEST(WorldModel, GodModeReadsAsRequestedBeforeTheTickAppliesIt) {
 TEST(WorldModel, ZoomingIsIgnoredWhileTheDevToolsAreOpen) {
     // Given: the panel is modal, the wheel must not zoom the world under it
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
     model.ui().toggle_dev_tools();
 
     // When

@@ -7,7 +7,8 @@ Reference material for project-mine. The rules every change must follow (build, 
 | [gameplay.md](gameplay.md) | What the game does today, from the player's point of view |
 | [gameplay-military.md](gameplay-military.md) | Vehicles (driving, wheeled kinds, fuel, resupply) and commanding units |
 | [architecture.md](architecture.md) | Module map, how the layers communicate, adding a screen |
-| [world-scene.md](world-scene.md) | `scene/world/`: `WorldModel`, `WorldView` and the renderers |
+| [world-scene.md](world-scene.md) | `scene/world/`: `WorldModel`, its `WorldUi` and the controls |
+| [world-renderers.md](world-renderers.md) | `scene/world/`: `WorldView` and the renderers |
 | [world-logic.md](world-logic.md) | `scene/world/core/` (`world::`): hub page linking the topic pages below |
 | [world-factions-ai.md](world-factions-ai.md) | Factions and the AI bases |
 | [ai-war-plan.md](ai-war-plan.md) | Plan in progress: an AI that wages war (steps, acceptance bar) |

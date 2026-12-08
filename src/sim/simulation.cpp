@@ -10,9 +10,6 @@
 
 #include "event/event_bus.hpp"
 #include "game/save_game.hpp"
-#include "input/input_handler.hpp"
-#include "input/input_map.hpp"
-#include "input/keyboard.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/position.hpp"
@@ -25,17 +22,6 @@
 #include "scene/world/world_model.hpp"
 
 namespace sim {
-
-namespace {
-
-// A keyboard that never reports a key: nobody plays the simulated game.
-struct IdleKeyboard : input::Keyboard {
-    bool is_pressed(input::Key) const override { return false; }
-    bool is_down(input::Key) const override { return false; }
-    std::optional<char> next_char() override { return std::nullopt; }
-};
-
-} // namespace
 
 std::vector<FactionSnapshot> snapshot_factions(const core::Registry& registry) {
     std::map<world::FactionId, FactionSnapshot> by_faction;
@@ -159,9 +145,7 @@ std::vector<WarSnapshot> WarTracker::snapshot(const core::Registry& registry) co
 SimResult run_simulation(std::uint64_t seed, int minutes, int war_every,
                          std::optional<float> aggressiveness, std::optional<float> conservativeness) {
     event::EventBus bus;
-    IdleKeyboard keyboard;
-    const input::InputHandler input{keyboard, input::InputMap::world_defaults()};
-    scene::world::WorldModel model(bus, input, game::SaveGame{"Sim", 0, seed});
+    scene::world::WorldModel model(bus, game::SaveGame{"Sim", 0, seed});
 
     if (aggressiveness || conservativeness) {
         for (const world::AiTraits& traits : model.ai_traits()) {

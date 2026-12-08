@@ -2,8 +2,8 @@
 
 namespace world {
 
-// Marks an entity that the player steers: PlayerInputSystem writes its Mover direction
-// from the held input.
+// Marks an entity that the player steers: PlayerSteerSystem writes its Mover direction
+// from the player's steering.
 struct PlayerControlled {};
 
 } // namespace world

@@ -11,7 +11,6 @@
 #include "scene/world/core/components/path_follower.hpp"
 #include "scene/world/render/unit_command.hpp"
 #include "support/fake_canvas.hpp"
-#include "support/fake_input.hpp"
 #include "support/fake_pointer.hpp"
 
 namespace {
@@ -28,7 +27,7 @@ game::SaveGame save_with_soldier() {
 
 class UnitCommand : public testing::Test {
 protected:
-    UnitCommand() : model(bus, input.handler, save_with_soldier(), AlwaysHit), command(model, pointer) {
+    UnitCommand() : model(bus, save_with_soldier(), AlwaysHit), command(model, pointer) {
         for (const core::Entity& entity : model.registry().entities()) {
             if (model.registry().has<::world::Soldier>(entity.id)) {
                 soldier = entity.id;
@@ -78,7 +77,6 @@ protected:
     }
 
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     scene::world::WorldModel model;

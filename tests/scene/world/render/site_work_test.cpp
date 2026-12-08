@@ -8,7 +8,6 @@
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/render/site_work.hpp"
 #include "support/fake_canvas.hpp"
-#include "support/fake_input.hpp"
 #include "support/fake_pointer.hpp"
 
 namespace {
@@ -29,7 +28,7 @@ game::SaveGame save_with_site() {
 
 class SiteWork : public testing::Test {
 protected:
-    SiteWork() : model(bus, input.handler, save_with_site()), work(model, pointer) {
+    SiteWork() : model(bus, save_with_site()), work(model, pointer) {
         site = model.registry().entities().front().id;
         work.draw(canvas, Screen);
         const ::world::ScreenPoint over =
@@ -42,7 +41,6 @@ protected:
     }
 
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     scene::world::WorldModel model;
@@ -92,13 +90,12 @@ TEST_F(SiteWork, PausingStopsTheWorkAndHidesIt) {
 TEST(SiteWorkClick, ClickingAFinishedBuildingWithAnInventoryOpensTheTransfer) {
     // Given: a finished mine next to the player
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     auto pointer = std::make_shared<FakePointer>();
     game::SaveGame save{"Alpha", 0};
     save.entities.push_back(
         {"building", "Mine", {{"building.type", "Mine"}, {"building.x", "1"}, {"building.y", "0"}}});
-    scene::world::WorldModel model(bus, input.handler, save);
+    scene::world::WorldModel model(bus, save);
     scene::world::SiteWork work(model, pointer);
     work.draw(canvas, Screen);
     const ::world::ScreenPoint over =

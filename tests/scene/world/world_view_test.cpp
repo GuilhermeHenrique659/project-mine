@@ -12,7 +12,6 @@
 #include "scene/world/render/world_menu.hpp"
 #include "scene/world/world_view.hpp"
 #include "support/fake_canvas.hpp"
-#include "support/fake_input.hpp"
 #include "support/fake_pointer.hpp"
 
 namespace {
@@ -64,7 +63,7 @@ std::vector<RendererPtr> renderers_of(RendererPtr bottom, RendererPtr top) {
 
 // The real world screen: entities under the pause menu, with a fake mouse.
 struct WorldScreen {
-    WorldScreen() : model(bus, input.handler, game::SaveGame{"Alpha", 0}) {
+    WorldScreen() : model(bus, game::SaveGame{"Alpha", 0}) {
         auto menu_renderer = std::make_unique<scene::world::WorldMenu>(bus, model, pointer);
         menu = menu_renderer.get();
         view = std::make_unique<scene::world::WorldView>(
@@ -73,7 +72,6 @@ struct WorldScreen {
     }
 
     event::EventBus bus;
-    FakeInput input;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     scene::world::WorldModel model;
     scene::world::WorldMenu* menu = nullptr; // owned by the view

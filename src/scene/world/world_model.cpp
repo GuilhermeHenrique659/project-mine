@@ -43,7 +43,7 @@
 #include "scene/world/core/systems/character_move_system.hpp"
 #include "scene/world/core/systems/haul_system.hpp"
 #include "scene/world/core/systems/route_truck_system.hpp"
-#include "scene/world/core/systems/player_input_system.hpp"
+#include "scene/world/core/systems/player_steer_system.hpp"
 #include "scene/world/core/systems/route_follow_system.hpp"
 #include "scene/world/core/components/selected.hpp"
 #include "scene/world/core/selection.hpp"
@@ -63,8 +63,7 @@
 
 namespace scene::world {
 
-WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
-                       game::SaveGame save, ::world::HitRoll roll)
+WorldModel::WorldModel(event::EventBus& bus, game::SaveGame save, ::world::HitRoll roll)
     : bus_(bus),
       save_(std::move(save)),
       terrain_(save_.seed),
@@ -103,9 +102,9 @@ WorldModel::WorldModel(event::EventBus& bus, const input::InputHandler& input,
     registry_.add(player_, ::world::Shooter{});
     registry_.add(player_, ::world::Loadout{});
     registry_.add(player_, ::world::Dodger{});
-    // Order matters: input writes the direction that movement then reads.
-    systems_.push_back(std::make_unique<::world::PlayerInputSystem>(registry_, input));
-    // A dash overrides the walk the input just asked for, before movement reads it.
+    // Order matters: the steering writes the direction that movement then reads.
+    systems_.push_back(std::make_unique<::world::PlayerSteerSystem>(registry_, steering_));
+    // A dash overrides the walk the steering just asked for, before movement reads it.
     systems_.push_back(std::make_unique<::world::DodgeSystem>(registry_, bus_, &terrain_));
     // Routes are recomputed only on the first frame and after a building is placed; the
     // followers then steer along them, before movement reads their direction.

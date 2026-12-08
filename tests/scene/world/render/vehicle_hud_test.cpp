@@ -9,7 +9,6 @@
 #include "scene/world/render/vehicle_hud.hpp"
 #include "support/always_hit.hpp"
 #include "support/fake_canvas.hpp"
-#include "support/fake_input.hpp"
 #include "support/fake_pointer.hpp"
 
 namespace {
@@ -29,7 +28,7 @@ game::SaveGame save_with_soldier() {
 
 class VehicleHud : public testing::Test {
 protected:
-    VehicleHud() : model(bus, input.handler, save_with_soldier(), AlwaysHit), hud(model, pointer) {
+    VehicleHud() : model(bus, save_with_soldier(), AlwaysHit), hud(model, pointer) {
         for (const core::Entity& entity : model.registry().entities()) {
             if (model.registry().has<::world::Soldier>(entity.id)) {
                 soldier = entity.id;
@@ -62,7 +61,6 @@ protected:
     }
 
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     scene::world::WorldModel model;

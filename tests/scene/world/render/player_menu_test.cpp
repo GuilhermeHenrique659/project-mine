@@ -6,7 +6,6 @@
 #include "event/event_bus.hpp"
 #include "scene/world/render/player_menu.hpp"
 #include "support/fake_canvas.hpp"
-#include "support/fake_input.hpp"
 #include "support/fake_pointer.hpp"
 
 namespace {
@@ -23,10 +22,9 @@ game::SaveGame save_with_iron() {
 
 struct Menu {
     explicit Menu(game::SaveGame save = {"Alpha", 0})
-        : model(bus, input.handler, std::move(save)), menu(model, pointer) {}
+        : model(bus, std::move(save)), menu(model, pointer) {}
 
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     scene::world::WorldModel model;

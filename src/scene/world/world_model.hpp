@@ -16,13 +16,13 @@
 #include "event/event_bus.hpp"
 #include "game/fixed_step.hpp"
 #include "game/save_game.hpp"
-#include "input/input_handler.hpp"
 #include "scene/scene.hpp"
 #include "scene/world/core/camera.hpp"
 #include "scene/world/core/construction/build_rules.hpp"
 #include "scene/world/core/entities/entity_factory.hpp"
 #include "scene/world/core/entities/player.hpp"
 #include "scene/world/core/isometric.hpp"
+#include "scene/world/core/player_steering.hpp"
 #include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
 #include "scene/world/core/save/world_serializer.hpp"
@@ -48,14 +48,13 @@ struct ShotTrace {
 
 // State of the game being played: the save it came from and the simulation (an ECS
 // registry with the player character). The simulation lives in core:: and ::world::
-// and knows nothing about rendering; this model only drives it. Input reaches it through
-// the handler injected in the constructor, read by the input system.
+// and knows nothing about rendering or input; this model only drives it. The controls reach
+// it as calls: steer() for the held movement, the other methods and enqueue() for the rest.
 class WorldModel : public scene::Model {
 public:
-    // The bus receives the simulation events (::world::CharacterStateChanged) and the
-    // input is read by the systems each update; both must outlive the model. `roll` decides
-    // whether each shot hits (see ::world::ShootSystem).
-    WorldModel(event::EventBus& bus, const input::InputHandler& input, game::SaveGame save,
+    // The bus receives the simulation events (::world::CharacterStateChanged) and must
+    // outlive the model. `roll` decides whether each shot hits (see ::world::ShootSystem).
+    WorldModel(event::EventBus& bus, game::SaveGame save,
                ::world::HitRoll roll = ::world::random_hit_roll());
 
     // The serializer and the systems refer to sibling members, so the model never moves.
@@ -76,6 +75,10 @@ public:
     void enqueue(E request) {
         pending_.push_back([request](event::EventBus& bus) { bus.publish(request); });
     }
+
+    // How the player steers now (the held movement, see ::world::PlayerSteerSystem); kept
+    // for every tick until the next call. The default stands still.
+    void steer(::world::PlayerSteering steering) { steering_ = steering; }
 
     // What the screen has open over the game (pause, menus, transfer). While paused
     // update() does not run the simulation.
@@ -229,6 +232,8 @@ private:
     ::world::Camera camera_;
     // Routes between buildings (headquarters -> each building); rebuilt by the RouteSystem.
     ::world::RouteNetwork routes_{::world::default_route_planner()};
+    // The last steer(), read by the PlayerSteerSystem.
+    ::world::PlayerSteering steering_;
     // Declared after registry_ and bus_, which the systems refer to, so they are destroyed first.
     std::vector<std::unique_ptr<::world::System>> systems_;
     game::FixedStep clock_{SimulationTick};

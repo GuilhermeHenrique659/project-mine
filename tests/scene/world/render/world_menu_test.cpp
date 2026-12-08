@@ -8,7 +8,6 @@
 #include "game/game_events.hpp"
 #include "scene/world/render/world_menu.hpp"
 #include "support/fake_canvas.hpp"
-#include "support/fake_input.hpp"
 #include "support/fake_pointer.hpp"
 
 namespace {
@@ -35,7 +34,7 @@ ui::Point center_of(const ui::Rect& rect) {
 
 // A paused world with its menu laid out, ready to be clicked through a fake pointer.
 struct PausedMenu {
-    PausedMenu() : model(bus, input.handler, game::SaveGame{"My Base", 1'700'000'000}) {
+    PausedMenu() : model(bus, game::SaveGame{"My Base", 1'700'000'000}) {
         model.ui().toggle_pause();
         menu = std::make_unique<scene::world::WorldMenu>(bus, model, pointer);
         menu->layout(canvas, Screen);
@@ -49,7 +48,6 @@ struct PausedMenu {
     }
 
     event::EventBus bus;
-    FakeInput input;
     FakeCanvas canvas;
     std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
     scene::world::WorldModel model;
@@ -61,8 +59,7 @@ struct PausedMenu {
 TEST(WorldMenu, IsVisibleOnlyWhileTheGameIsPaused) {
     // Given
     event::EventBus bus;
-    FakeInput input;
-    scene::world::WorldModel model(bus, input.handler, game::SaveGame{"Alpha", 0});
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", 0});
     const scene::world::WorldMenu menu(bus, model, std::make_shared<FakePointer>());
 
     // When
@@ -95,7 +92,7 @@ TEST(WorldMenu, SaveCapturesThePlayerPositionAtClickTime) {
     PausedMenu paused;
     EventRecorder recorder(paused.bus);
     paused.model.ui().toggle_pause();
-    paused.input.keyboard.down = {input::Key::S, input::Key::D}; // world +x
+    paused.model.steer(::world::PlayerSteering{{1.0f, 1.0f}}); // world +x
     paused.model.update(0.5f);
     paused.model.ui().toggle_pause();
 
