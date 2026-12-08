@@ -26,6 +26,7 @@
 #include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/pathfinding/route_network.hpp"
 #include "scene/world/core/save/world_serializer.hpp"
+#include "scene/world/core/fog/fog_of_war.hpp"
 #include "scene/world/core/system.hpp"
 #include "scene/world/core/terrain/terrain.hpp"
 #include "scene/world/world_ui.hpp"
@@ -205,6 +206,9 @@ public:
     // Where the view is centred: it follows the player.
     const ::world::Camera& camera() const { return camera_; }
 
+    // What each faction sees, has explored or ignores of the map (chunks).
+    const ::world::FogOfWar& fog() const { return fog_; }
+
     // The precomputed routes between buildings (entities follow them with a RouteFollower).
     const ::world::RouteNetwork& routes() const { return routes_; }
 
@@ -229,6 +233,7 @@ private:
     ::world::WorldSerializer serializer_;
     core::Registry registry_;
     core::EntityId player_ = 0;
+    ::world::FogOfWar fog_;
     ::world::Camera camera_;
     // Routes between buildings (headquarters -> each building); rebuilt by the RouteSystem.
     ::world::RouteNetwork routes_{::world::default_route_planner()};

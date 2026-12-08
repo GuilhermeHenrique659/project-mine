@@ -56,11 +56,13 @@ TEST(WorldUi, NoPanelOpensWhilePaused) {
     ui.toggle_player_menu();
     ui.toggle_build_bar();
     ui.toggle_dev_tools();
+    ui.toggle_map();
 
     // Then
     EXPECT_FALSE(ui.is_player_menu_open());
     EXPECT_FALSE(ui.is_build_bar_open());
     EXPECT_FALSE(ui.is_dev_tools_open());
+    EXPECT_FALSE(ui.is_map_open());
 }
 
 TEST(WorldUi, BuildBarOpensAndClosesWhenToggled) {
@@ -114,6 +116,32 @@ TEST(WorldUi, CancelClosesTheTransferThenThePlayerMenuThenTheDevToolsBeforePausi
     EXPECT_TRUE(dev_tools_open_after_second);
     EXPECT_FALSE(ui.is_dev_tools_open());
     EXPECT_FALSE(ui.is_paused());
+}
+
+TEST(WorldUi, CancelClosesTheMapBeforeTheDevTools) {
+    // Given
+    WorldUi ui;
+    ui.toggle_dev_tools();
+    ui.toggle_map();
+
+    // When
+    ui.cancel();
+
+    // Then
+    EXPECT_FALSE(ui.is_map_open());
+    EXPECT_TRUE(ui.is_dev_tools_open());
+    EXPECT_FALSE(ui.is_paused());
+}
+
+TEST(WorldUi, TheOpenMapTakesTheWheel) {
+    // Given
+    WorldUi ui;
+
+    // When
+    ui.toggle_map();
+
+    // Then
+    EXPECT_FALSE(ui.wheel_reaches_world());
 }
 
 TEST(WorldUi, CancelTogglesThePauseWhenNothingIsOpen) {

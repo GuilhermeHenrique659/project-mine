@@ -24,6 +24,7 @@
 #include "scene/world/core/entities/mobile_artillery.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
 #include "scene/world/core/faction.hpp"
+#include "scene/world/core/fog/fog_save.hpp"
 #include "scene/world/core/ai/ai_bases.hpp"
 #include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/components/worker.hpp"
@@ -173,9 +174,12 @@ TEST(WorldModel, SaveGameHoldsThePlayerCurrentPositionAndIdle) {
     model.update(0.5f);
 
     // When
-    const game::SaveGame saved = model.save_game();
+    game::SaveGame saved = model.save_game();
 
-    // Then: moved, yet saved as standing
+    // Then: moved, yet saved as standing (the fog record beside it is not an entity)
+    std::erase_if(saved.entities, [](const game::EntityRecord& record) {
+        return record.archetype == world::FogArchetype;
+    });
     ASSERT_EQ(saved.entities.size(), 1u);
     EXPECT_GT(std::stof(saved.entities[0].fields.at("position.x")), 1.0f);
     EXPECT_EQ(saved.entities[0].fields.at("state"), "Idle");
@@ -1325,4 +1329,20 @@ TEST(WorldModel, ZoomingIsIgnoredWhileTheDevToolsAreOpen) {
 
     // Then
     EXPECT_FLOAT_EQ(model.camera().zoom, 1.0f);
+}
+
+TEST(WorldModel, TheChunksThePlayerHasSeenAreExploredAfterLoading) {
+    // Given: a tick has run, so the player sees the chunk it stands on
+    event::EventBus bus;
+    scene::world::WorldModel model(bus, game::SaveGame{"Alpha", {}}, AlwaysHit);
+    model.update(scene::world::SimulationTick);
+
+    // When
+    const scene::world::WorldModel loaded(bus, model.save_game(), AlwaysHit);
+
+    // Then: explored before its first tick, and the record did not become an entity
+    EXPECT_EQ(loaded.fog().visibility_at(loaded.faction(), {0, 0}),
+              world::ChunkVisibility::Explored);
+    EXPECT_EQ(loaded.fog().visibility_at(loaded.faction(), {200, 0}),
+              world::ChunkVisibility::Unknown);
 }

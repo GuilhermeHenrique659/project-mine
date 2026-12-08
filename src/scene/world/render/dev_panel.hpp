@@ -16,7 +16,7 @@
 namespace scene::world {
 
 // The developer tools (F3): a modal panel of cheats over the world, visible while
-// WorldModel::is_dev_tools_open() and not paused. A line of debug info (player tile, entity
+// WorldModel::ui().is_dev_tools_open() and not paused. A line of debug info (player tile, entity
 // count, speed, god mode), then the sections:
 // - Game: the simulation speed (x0.25 to x4, the active one green), God mode, Heal and
 //   Finish construction;

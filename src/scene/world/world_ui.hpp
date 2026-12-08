@@ -7,7 +7,7 @@
 namespace scene::world {
 
 // What the world screen has open over the game: the pause, the player menu, the build bar,
-// the developer tools and the item transfer with a building, and the rules between them
+// the developer tools, the world map and the item transfer with a building, and the rules between them
 // (nothing opens while paused, Esc closes the topmost first, what an open panel takes from
 // the world). Only screen state: WorldModel owns it, reads the pause to stop the clock and
 // decides which building a transfer may open with.
@@ -37,18 +37,22 @@ public:
     bool is_dev_tools_open() const { return dev_tools_open_; }
     void close_dev_tools() { dev_tools_open_ = false; }
 
+    // The world map (M), over the world while playing. Ignored while paused.
+    void toggle_map();
+    bool is_map_open() const { return map_open_; }
+
     // The building (or vehicle) the item transfer is open with, 0 when closed. Which one may
     // open is WorldModel::open_transfer()'s decision.
     void open_transfer(core::EntityId target) { transfer_target_ = target; }
     core::EntityId transfer_target() const { return transfer_target_; }
     void close_transfer() { transfer_target_ = 0; }
 
-    // The "back" action (Esc): closes the transfer, the player menu or the dev tools when
-    // one is open (in that order), otherwise opens or closes the pause.
+    // The "back" action (Esc): closes the transfer, the player menu, the map or the dev tools
+    // when one is open (in that order), otherwise opens or closes the pause.
     void cancel();
 
     // Whether the mouse wheel zooms the world: not while paused, nor while a transfer, the
-    // player menu or the dev tools are open (their panels scroll or are modal).
+    // player menu, the map or the dev tools are open (their panels scroll or are modal).
     bool wheel_reaches_world() const;
     // Whether clicks reach the world (building, aiming, unit orders): not while paused, the
     // player menu is open or a transfer is open.
@@ -60,6 +64,7 @@ private:
     bool player_menu_open_ = false;
     bool build_bar_open_ = false;
     bool dev_tools_open_ = false;
+    bool map_open_ = false;
     core::EntityId transfer_target_ = 0;
 };
 

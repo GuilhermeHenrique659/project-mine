@@ -4,6 +4,7 @@
 
 #include "core/entity.hpp"
 #include "core/registry.hpp"
+#include "scene/world/core/fog/fog_of_war.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/owner.hpp"
 #include "scene/world/core/isometric.hpp"
@@ -31,11 +32,13 @@ std::vector<core::EntityId> attack_group(const std::vector<core::EntityId>& arme
                                          int home_guard);
 
 // The finished building with a TerritoryClaim of another faction nearest `from`, 0 for none.
-core::EntityId nearest_target(const core::Registry& registry, FactionId faction, TileCoord from);
+// With a fog, only buildings `faction` knows of (FogOfWar::knows) count.
+core::EntityId nearest_target(const core::Registry& registry, FactionId faction, TileCoord from,
+                              const FogOfWar* fog = nullptr);
 
 // `preferred` while it is such a building, else nearest_target().
 core::EntityId choose_target(const core::Registry& registry, FactionId faction, TileCoord from,
-                             core::EntityId preferred);
+                             core::EntityId preferred, const FogOfWar* fog = nullptr);
 
 // The finished building of a faction other than `faction` whose territory holds `tile` (the
 // one compute_claims() gives it), 0 for none.

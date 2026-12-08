@@ -25,6 +25,12 @@ struct AiMemory {
     // The enemy building whose territory last refused it the ore it wanted for a mine: the
     // attack goes for it first. 0 for none.
     core::EntityId blocker = 0;
+    // The soldier exploring while no enemy is known (0 for none), the tile it was sent to, when,
+    // and the tiles it gave up on (out of reach, AiScoutTimeout).
+    core::EntityId scout = 0;
+    std::optional<TileCoord> scout_goal;
+    float scout_sent_at = 0.0f;
+    std::vector<TileCoord> scout_skipped;
 };
 
 } // namespace world

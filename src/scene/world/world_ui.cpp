@@ -38,6 +38,13 @@ void WorldUi::toggle_dev_tools() {
     dev_tools_open_ = !dev_tools_open_;
 }
 
+void WorldUi::toggle_map() {
+    if (paused_) {
+        return;
+    }
+    map_open_ = !map_open_;
+}
+
 void WorldUi::cancel() {
     if (transfer_target_ != 0) {
         close_transfer();
@@ -47,6 +54,10 @@ void WorldUi::cancel() {
         close_player_menu();
         return;
     }
+    if (map_open_) {
+        map_open_ = false;
+        return;
+    }
     if (dev_tools_open_) {
         close_dev_tools();
         return;
@@ -54,7 +65,7 @@ void WorldUi::cancel() {
     toggle_pause();
 }
 
-bool WorldUi::wheel_reaches_world() const { return pointer_reaches_world() && !dev_tools_open_; }
+bool WorldUi::wheel_reaches_world() const { return pointer_reaches_world() && !dev_tools_open_ && !map_open_; }
 
 bool WorldUi::pointer_reaches_world() const {
     return !paused_ && !player_menu_open_ && transfer_target_ == 0;

@@ -40,7 +40,7 @@ void AiBrain::think(FactionId faction, float clock) {
         return;
     }
     AiMemory& memory = memory_[faction];
-    explore(world_, faction);
+    explore(world_, memory, faction, *home, clock);
     use_workforce(world_, faction);
     const AiPersonality personality = world_.personality(faction);
     const AiPriorities priorities = ai_priorities(personality);

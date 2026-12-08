@@ -25,7 +25,9 @@ void exterminate(AiWorld& world, AiMemory& memory, const AiPriorities& prioritie
         return;
     }
     // No target or no army: whoever stands far from home, idle, walks back to it.
+    // The scout (explore()) is out on purpose.
     std::vector<core::EntityId> returning = world.idle_far_from_home(faction, armed);
+    std::erase(returning, memory.scout);
     if (!returning.empty()) {
         world.send(Move{std::move(returning), home});
     }

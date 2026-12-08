@@ -24,3 +24,7 @@ Saves user data to disk. Raylib-free.
 `write_file_atomically()` (`atomic_file.hpp`) is the shared temp file + rename (+ optional backup) write.
 
 How ECS entities become `EntityRecord`s is in [world-components.md](world-components.md#saving-entities).
+
+## What a save holds
+
+Name, creation time, world seed and the persistent entities: the Player (position restored; state always saved as `Idle`; inventory) and buildings (type, tile, construction progress, inventory), each with the faction it belongs to (a save from before factions loads as entirely the player's), and the AI commanders (their faction and treasury), plus the chunks each faction has seen ([gameplay-fog.md](gameplay-fog.md)).
