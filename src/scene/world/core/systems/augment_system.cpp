@@ -136,15 +136,21 @@ void AugmentSystem::update(float delta_time) {
         if (order.elapsed < AugmentSeconds) {
             return;
         }
-        done.push_back(id);
+        const Augment augment = *order.augment;
+        // The player's soldier stays there for the next choice; the AI's leaves.
+        if (order.chosen_there) {
+            order.augment.reset();
+            order.elapsed = 0.0f;
+        } else {
+            done.push_back(id);
+        }
         const auto* skills = registry_.get<PassiveSkills>(id);
         auto& stock = *registry_.get<SolidInventory>(order.facility);
-        if (skills == nullptr || skills->has(augment_spec(*order.augment).skill.name) ||
-            !can_afford_augment(stock, *order.augment)) {
+        if (skills == nullptr || skills->has(augment_spec(augment).skill.name) || !can_afford_augment(stock, augment)) {
             return;
         }
-        pay(stock, *order.augment);
-        install_augment(registry_, id, *order.augment);
+        pay(stock, augment);
+        install_augment(registry_, id, augment);
     });
     for (const core::EntityId id : done) {
         registry_.remove<AugmentOrder>(id);

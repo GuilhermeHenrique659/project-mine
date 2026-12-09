@@ -130,15 +130,21 @@ TEST_F(AugmentPanel, DuringTheInstallItCountsDownWithAProgressBarAndLocksTheChoi
     EXPECT_FALSE(panel.options().option(::world::Augment::LegActuators)->enabled());
 }
 
-TEST_F(AugmentPanel, ClosesOnceTheAugmentIsInstalled) {
+TEST_F(AugmentPanel, StaysOpenAfterTheInstallForTheNextChoice) {
     // Given
     send_soldier();
 
     // When
     install_and_wait(model, panel, canvas, *pointer, ::world::Augment::LegActuators);
+    panel.layout(canvas, Screen);
 
-    // Then
-    EXPECT_FALSE(panel.visible());
+    // Then: the new augment is listed, no longer offered, and another can be picked
+    EXPECT_TRUE(panel.visible());
+    EXPECT_EQ(panel.options().installed_text(), "Dermal Plating, Leg Actuators");
+    EXPECT_EQ(panel.options().option(::world::Augment::LegActuators), nullptr);
+    EXPECT_TRUE(panel.options().option(::world::Augment::OcularImplant)->enabled());
+    EXPECT_EQ(panel.status_text(), "");
+    EXPECT_FALSE(panel.install_button().enabled());
 }
 
 TEST_F(AugmentPanel, TheCloseButtonSendsTheSoldierAwayWithoutAnAugment) {

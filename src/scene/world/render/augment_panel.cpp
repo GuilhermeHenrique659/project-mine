@@ -146,8 +146,20 @@ void AugmentOptions::sync(const ui::Canvas&) const {
             options_[augment] = button.get();
             column.child(std::move(button));
         }
+        if (options_.empty()) {
+            column.child(ui::row()
+                             .style(ui::Style{}.with_padding({0.0f, 0.0f, 0.0f, Indent}))
+                             .child(ui::label("All augments installed")
+                                        .style(ui::theme::label_style().with_foreground(ui::theme::Muted))
+                                        .build())
+                             .build());
+        }
         set_tree(column.build());
         shape_ = std::move(shape);
+    }
+    // A pick no longer offered (just installed) is dropped.
+    if (pick_.augment && !options_.contains(*pick_.augment)) {
+        pick_.augment.reset();
     }
     const ::world::SolidInventory* stock = facility_stock(registry, unit);
     const auto* order = registry.get<::world::AugmentOrder>(unit);
@@ -223,6 +235,8 @@ void AugmentPanel::layout(const ui::Canvas& canvas, ui::Size screen) const {
     const bool installing = order != nullptr && order->augment.has_value();
     status_->set_visible(installing);
     bar_->set_visible(installing);
+    status_->set_text("");
+    bar_->set_progress(0.0f);
     if (installing) {
         const float left = std::max(0.0f, ::world::AugmentSeconds - order->elapsed);
         status_->set_text("Installing " + ::world::augment_spec(*order->augment).skill.name + ": " +

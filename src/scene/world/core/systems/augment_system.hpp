@@ -32,10 +32,11 @@ core::EntityId augmenting_unit(const core::Registry& registry, FactionId faction
 // sets one). UnitsMoveRequested and AugmentCancelRequested drop the order. update(): a soldier
 // with an order for an augment that stands within AugmentReach of the finished, powered
 // facility counts AugmentSeconds there, then pays the augment's cost from the facility's stock
-// and has it installed (install_augment()). The order is dropped once done, when the stock
-// cannot pay or the augment is held already, when the facility is gone or unfinished, or when
-// the soldier stopped out of reach (no path). Without power the time does not run. Everything
-// passed must outlive it.
+// and has it installed (install_augment()). Then an order chosen there (the player's) waits
+// for the next choice, kept until cancelled or moved; any other is dropped. Nothing is
+// installed when the stock cannot pay or the augment is held already. The order is also
+// dropped when the facility is gone or unfinished, or when the soldier stopped out of reach
+// (no path). Without power the time does not run. Everything passed must outlive it.
 class AugmentSystem : public System {
 public:
     AugmentSystem(core::Registry& registry, event::EventBus& bus, const Terrain& terrain);

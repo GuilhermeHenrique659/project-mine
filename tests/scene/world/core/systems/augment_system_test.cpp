@@ -224,15 +224,17 @@ TEST(AugmentSystem, TheChosenAugmentIsInstalledOutOfOrderAfterTenSeconds) {
     const core::EntityId installing = world::augmenting_unit(f.registry, world::PlayerFaction);
     f.system.update(0.2f);
 
-    // Then: 30 electronics and 10 tools paid, and it no longer waits
+    // Then: 30 electronics and 10 tools paid, and it stays there for the next choice
     EXPECT_FALSE(early);
     EXPECT_EQ(installing, soldier);
-    EXPECT_EQ(world::augmenting_unit(f.registry, world::PlayerFaction), 0u);
     EXPECT_TRUE(f.registry.get<world::PassiveSkills>(soldier)->has("Ocular Implant"));
     EXPECT_FALSE(f.registry.get<world::PassiveSkills>(soldier)->has("Dermal Plating"));
     EXPECT_EQ(f.stock().count(world::items::Electronics), 170);
     EXPECT_EQ(f.stock().count(world::items::Tool), 190);
-    EXPECT_FALSE(f.registry.has<world::AugmentOrder>(soldier));
+    const auto* order = f.registry.get<world::AugmentOrder>(soldier);
+    ASSERT_NE(order, nullptr);
+    EXPECT_FALSE(order->augment.has_value());
+    EXPECT_EQ(world::augmenting_unit(f.registry, world::PlayerFaction), soldier);
 }
 
 TEST(AugmentSystem, AChoiceAlreadyHeldOrNotAffordableIsIgnored) {
@@ -299,4 +301,22 @@ TEST(AugmentSystem, CancellingDuringTheInstallPaysNothing) {
     // Then
     EXPECT_EQ(f.level(soldier), world::AugmentLevel::Human);
     EXPECT_EQ(f.stock().count(world::items::Steel), 200);
+}
+
+TEST(AugmentSystem, AChosenAugmentTheStockCannotPayAtTheEndLeavesTheSoldierWaiting) {
+    // Given: the tools are taken away during the plating's install
+    Fixture f;
+    const core::EntityId soldier = f.soldier_beside();
+    f.bus.publish(world::UnitsAugmentRequested{{soldier}, f.facility, true});
+    f.bus.publish(world::AugmentChoiceRequested{soldier, world::Augment::DermalPlating});
+    f.system.update(5.0f);
+    f.stock().remove(world::items::Tool, 200);
+
+    // When
+    f.system.update(6.0f);
+
+    // Then
+    EXPECT_EQ(f.level(soldier), world::AugmentLevel::Human);
+    EXPECT_EQ(f.stock().count(world::items::Steel), 200);
+    EXPECT_EQ(world::augmenting_unit(f.registry, world::PlayerFaction), soldier);
 }
