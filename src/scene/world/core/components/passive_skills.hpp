@@ -37,7 +37,7 @@ struct PassiveSkill {
 };
 
 // The passive skills a character holds (the player and every unit, see spawn_character()).
-// Not saved yet: there is no skill catalog to restore them from.
+// Only the augments among them are saved (AugmentsCodec, restored from augments.hpp).
 class PassiveSkills {
 public:
     // Adds the skill; false (and nothing changes) when one with its name is already held.

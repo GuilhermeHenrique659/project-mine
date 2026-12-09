@@ -68,6 +68,8 @@ public:
     AiSoldierCount soldier_count(FactionId faction) const override;
     std::vector<AiRecruiter> recruiters(FactionId faction) const override;
     std::vector<core::EntityId> armed_soldiers(FactionId faction) const override;
+    std::vector<AiAugmenter> augmenters(FactionId faction) const override;
+    std::vector<AiAugmentable> augmentable_soldiers(FactionId faction) const override;
     core::EntityId attack_target(FactionId faction, core::EntityId preferred) const override;
     core::EntityId attack_order_of(core::EntityId soldier) const override;
     std::vector<core::EntityId> idle_far_from_home(FactionId faction,

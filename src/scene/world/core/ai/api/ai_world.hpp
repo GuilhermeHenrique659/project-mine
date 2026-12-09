@@ -5,6 +5,7 @@
 
 #include "core/registry.hpp"
 #include "scene/world/core/ai/api/ai_commands.hpp"
+#include "scene/world/core/augments.hpp"
 #include "scene/world/core/ai/site_choice.hpp"
 #include "scene/world/core/components/owner.hpp"
 #include "scene/world/core/construction/building_type.hpp"
@@ -21,6 +22,20 @@ struct AiRecruiter {
     core::EntityId id = 0;
     int weapons = 0;
     int ammo = 0;
+};
+
+// A finished Augmentation Facility: the augments its stock pays for now, and how many soldiers
+// hold an order to be augmented there (walking to it or under the knife).
+struct AiAugmenter {
+    core::EntityId id = 0;
+    std::vector<Augment> affordable;
+    int incoming = 0;
+};
+
+// A soldier standing idle (no path, no order) that is not Synthetic yet, and its next augment.
+struct AiAugmentable {
+    core::EntityId soldier = 0;
+    Augment next = Augment::DermalPlating;
 };
 
 // How many soldiers a faction has, how many of them carry no weapon, and how many hold a
@@ -151,6 +166,10 @@ public:
     // The building to attack: `preferred` while it is a fair target, else the nearest; 0 for none.
     // Only buildings the faction knows of (sees or remembers through its fog) are targets.
     virtual core::EntityId attack_target(FactionId faction, core::EntityId preferred) const = 0;
+    // The faction's finished Augmentation Facilities.
+    virtual std::vector<AiAugmenter> augmenters(FactionId faction) const = 0;
+    // The faction's idle soldiers that can still be augmented.
+    virtual std::vector<AiAugmentable> augmentable_soldiers(FactionId faction) const = 0;
     // What the soldier is ordered to attack; 0 for nothing.
     virtual core::EntityId attack_order_of(core::EntityId soldier) const = 0;
     // Those of `soldiers` standing idle farther than the rally radius from the faction's home.

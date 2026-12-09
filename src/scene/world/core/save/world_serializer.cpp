@@ -48,6 +48,8 @@ WorldSerializer make_world_serializer(const EntityFactory& factory) {
     // after it restore the saved data on top.
     codecs.push_back(std::make_unique<BuildingCodec>());
     codecs.push_back(std::make_unique<ConstructionSiteCodec>());
+    // Augments before health: they raise the Health max the saved health is clamped to.
+    codecs.push_back(std::make_unique<AugmentsCodec>());
     codecs.push_back(std::make_unique<HealthCodec>());
     codecs.push_back(std::make_unique<FuelCodec>());
     codecs.push_back(std::make_unique<AiCommanderCodec>());

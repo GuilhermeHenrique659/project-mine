@@ -51,6 +51,7 @@
 #include "scene/world/core/components/selected.hpp"
 #include "scene/world/core/selection.hpp"
 #include "scene/world/core/systems/move_order_system.hpp"
+#include "scene/world/core/systems/augment_system.hpp"
 #include "scene/world/core/systems/resupply_system.hpp"
 #include "scene/world/core/systems/path_follow_system.hpp"
 #include "scene/world/core/systems/unit_traffic_system.hpp"
@@ -138,6 +139,8 @@ WorldModel::WorldModel(event::EventBus& bus, game::SaveGame save, ::world::HitRo
     // Move orders give the soldiers a path of their own, walked like a route.
     systems_.push_back(std::make_unique<::world::MoveOrderSystem>(registry_, bus_, terrain_));
     systems_.push_back(std::make_unique<::world::ResupplySystem>(registry_, bus_, terrain_));
+    // Like resupply: gives its trips a path before the walkers move this tick.
+    systems_.push_back(std::make_unique<::world::AugmentSystem>(registry_, bus_, terrain_));
     systems_.push_back(std::make_unique<::world::RouteFollowSystem>(registry_, routes_));
     systems_.push_back(std::make_unique<::world::PathFollowSystem>(registry_));
     systems_.push_back(std::make_unique<::world::UnitTrafficSystem>(registry_));

@@ -166,6 +166,11 @@ ConstructionBuilder& ConstructionBuilder::supplies(std::size_t slots) {
     return *this;
 }
 
+ConstructionBuilder& ConstructionBuilder::augments() {
+    augments_ = true;
+    return *this;
+}
+
 ConstructionBuilder& ConstructionBuilder::training_target() {
     training_target_ = true;
     return *this;
@@ -228,6 +233,9 @@ Construction ConstructionBuilder::build() const {
     }
     if (supplies_) {
         blueprint.with(Supply{});
+    }
+    if (augments_) {
+        blueprint.with(Augmenter{});
     }
     const int hit_points = health_.value_or(DefaultBuildingHealthPerTile * construction.size.width *
                                             construction.size.height);

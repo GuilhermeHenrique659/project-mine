@@ -15,7 +15,8 @@ namespace {
 constexpr std::array ArmsChain{BuildingType::Steelworks,     BuildingType::ElectronicFactory,
                                BuildingType::ToolFactory,    BuildingType::WeaponFactory,
                                BuildingType::AmmoFactory,    BuildingType::Barracks,
-                               BuildingType::EngineFactory,  BuildingType::VehicleFactory};
+                               BuildingType::EngineFactory,  BuildingType::VehicleFactory,
+                               BuildingType::AugmentationFacility};
 constexpr std::array FuelChain{BuildingType::OilPump, BuildingType::Refinery};
 
 struct OreMine {

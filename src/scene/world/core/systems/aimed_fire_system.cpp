@@ -67,9 +67,10 @@ void AimedFireSystem::fire(core::EntityId shooter, WorldPoint direction) {
     }
     // Damage after tracing, so a target destroyed by one pellet does not change where the
     // others of the same blast went.
+    const int damage = shot_damage(registry_, shooter, weapon.damage);
     for (const Pellet& pellet : pellets) {
         if (pellet.target != 0 && registry_.is_alive(pellet.target)) {
-            apply_damage(registry_, pellet.target, weapon.damage);
+            apply_damage(registry_, pellet.target, damage);
         }
     }
     bus_.publish(fired);

@@ -26,6 +26,8 @@
 #include "scene/world/core/entities/building.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/site_health.hpp"
+#include "scene/world/core/augments.hpp"
+#include "scene/world/core/components/passive_skills.hpp"
 #include "scene/world/core/components/player_controlled.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "text/parse.hpp"
@@ -545,6 +547,39 @@ void ProductionMethodCodec::read(core::Registry& registry, core::EntityId id,
     }
     if (const auto index = find_production_method(*methods, name->second)) {
         select_production_method(registry, id, *index);
+    }
+}
+
+void AugmentsCodec::write(const core::Registry& registry, core::EntityId id, Fields& fields) const {
+    const auto* skills = registry.get<PassiveSkills>(id);
+    if (skills == nullptr) {
+        return;
+    }
+    std::string names;
+    for (const PassiveSkill& skill : skills->skills()) {
+        if (!find_augment(skill.name)) {
+            continue;
+        }
+        names += names.empty() ? skill.name : "," + skill.name;
+    }
+    if (!names.empty()) {
+        fields["augments"] = names;
+    }
+}
+
+void AugmentsCodec::read(core::Registry& registry, core::EntityId id, const Fields& fields) const {
+    const auto saved = fields.find("augments");
+    if (saved == fields.end()) {
+        return;
+    }
+    std::string_view rest = saved->second;
+    while (!rest.empty()) {
+        const std::size_t comma = rest.find(',');
+        const std::string_view name = rest.substr(0, comma);
+        if (const auto augment = find_augment(name)) {
+            install_augment(registry, id, *augment);
+        }
+        rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
     }
 }
 

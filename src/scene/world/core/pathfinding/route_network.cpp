@@ -89,7 +89,8 @@ std::vector<RouteRequest> LogisticRoutePlanner::plan(const core::Registry& regis
     return plan_logistic(registry, BuildingType::Storage, RouteCargo::Solid, [&](core::EntityId id) {
         const Generator* generator = registry.get<Generator>(id);
         const bool fuelled = generator != nullptr && generator->spec.input.has_value();
-        return registry.has<Producer>(id) || fuelled || registry.has<Supply>(id);
+        return registry.has<Producer>(id) || fuelled || registry.has<Supply>(id) ||
+               registry.has<Augmenter>(id);
     });
 }
 

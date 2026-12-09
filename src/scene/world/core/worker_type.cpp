@@ -31,7 +31,8 @@ WorkerType type_at(BuildingType building) {
         case BuildingType::OilPump:
         case BuildingType::LiquidStorage:
         case BuildingType::Pipe:
-        case BuildingType::StorageOutpost: break;
+        case BuildingType::StorageOutpost:
+        case BuildingType::AugmentationFacility: break;
     }
     return WorkerType::None;
 }

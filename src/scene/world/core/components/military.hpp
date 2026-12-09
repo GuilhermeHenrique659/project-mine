@@ -23,4 +23,15 @@ struct ResupplyOrder {
     core::EntityId supply = 0;
 };
 
+// A building that installs augments in units (the Augmentation Facility, see AugmentSystem):
+// its inventory has sections filtered to what the augments cost.
+struct Augmenter {};
+
+// A unit walking to, or standing at, `facility` to have its next augment installed;
+// `elapsed` counts the seconds spent there (see AugmentSystem). Not saved.
+struct AugmentOrder {
+    core::EntityId facility = 0;
+    float elapsed = 0.0f;
+};
+
 } // namespace world

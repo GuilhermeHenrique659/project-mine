@@ -4,7 +4,9 @@
 
 #include "core/registry.hpp"
 #include "event/event_bus.hpp"
+#include "scene/world/core/augments.hpp"
 #include "scene/world/core/components/combat.hpp"
+#include "scene/world/core/components/passive_skills.hpp"
 #include "scene/world/core/components/dodge.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/mover.hpp"
@@ -645,4 +647,35 @@ TEST(ShootSystem, ATargetInTheMiddleOfADodgeTakesNoDamage) {
     // Then: the shot is fired but goes through
     EXPECT_EQ(f.ammo(shooter), 4);
     EXPECT_EQ(f.health(target), world::MaxHealth);
+}
+
+TEST(ShootSystem, AnOcularImplantTurnsTheSameRollIntoAHit) {
+    // Given: rolling 0.7 with a 60% weapon, +0.15 from the implant
+    Fixture f;
+    const auto shooter = f.shooter(1, 5);
+    f.registry.add(shooter, world::PassiveSkills{});
+    world::install_augment(f.registry, shooter, world::Augment::OcularImplant);
+    const auto target = f.target(1.0f);
+    f.roll = 0.7f;
+
+    // When
+    f.shoot(shooter, target);
+
+    // Then
+    EXPECT_EQ(f.health(target), world::MaxHealth - Gun.damage);
+}
+
+TEST(ShootSystem, ArmServosMakeEveryHitDealThirtyPercentMore) {
+    // Given: a 25 damage weapon
+    Fixture f;
+    const auto shooter = f.shooter(1, 5);
+    f.registry.add(shooter, world::PassiveSkills{});
+    world::install_augment(f.registry, shooter, world::Augment::ArmServos);
+    const auto target = f.target(1.0f);
+
+    // When
+    f.shoot(shooter, target);
+
+    // Then: 25 x 1.3 = 32.5, rounded to 33
+    EXPECT_EQ(f.health(target), world::MaxHealth - 33);
 }

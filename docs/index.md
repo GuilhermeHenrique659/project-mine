@@ -5,7 +5,7 @@ Reference material for project-mine. The rules every change must follow (build, 
 | Page | Contents |
 |---|---|
 | [gameplay.md](gameplay.md) | What the game does today, from the player's point of view |
-| [gameplay-military.md](gameplay-military.md) | Vehicles (driving, wheeled kinds, fuel, resupply) and commanding units |
+| [gameplay-military.md](gameplay-military.md) | Shooting, vehicles (driving, wheeled kinds, fuel, resupply), commanding units and augments |
 | [gameplay-fog.md](gameplay-fog.md) | Fog of war: unknown, explored and visible chunks |
 | [architecture.md](architecture.md) | Module map, how the layers communicate, adding a screen |
 | [world-scene.md](world-scene.md) | `scene/world/`: `WorldModel`, its `WorldUi` and the controls |

@@ -7,6 +7,8 @@
 #include "scene/world/core/events/character_state_changed.hpp"
 
 #include "core/registry.hpp"
+#include "scene/world/core/augments.hpp"
+#include "scene/world/core/components/passive_skills.hpp"
 #include "scene/world/core/components/character.hpp"
 #include "scene/world/core/components/facing.hpp"
 #include "scene/world/core/entities/character.hpp"
@@ -50,6 +52,22 @@ TEST(CharacterMoveSystem, MovesBySpeedTimesDeltaTimeAlongTheDirection) {
     ASSERT_NE(position, nullptr);
     EXPECT_FLOAT_EQ(position->point.x, 2.0f);
     EXPECT_FLOAT_EQ(position->point.y, 0.0f);
+}
+
+TEST(CharacterMoveSystem, LegActuatorsMakeAWalkerAQuarterFaster) {
+    // Given: 4 tiles/s with leg actuators
+    core::Registry registry;
+    event::EventBus bus;
+    world::CharacterMoveSystem system(registry, bus);
+    const core::EntityId id = spawn_walker(registry, 4.0f, {1.0f, 0.0f});
+    registry.add(id, world::PassiveSkills{});
+    world::install_augment(registry, id, world::Augment::LegActuators);
+
+    // When
+    system.update(0.5f);
+
+    // Then: 5 tiles/s
+    EXPECT_FLOAT_EQ(registry.get<world::Position>(id)->point.x, 2.5f);
 }
 
 TEST(CharacterMoveSystem, DiagonalMovementIsNotFasterThanStraightMovement) {

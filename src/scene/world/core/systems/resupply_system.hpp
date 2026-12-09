@@ -70,7 +70,6 @@ private:
     // The nearest finished supply of the soldier's faction holding something it lacks.
     core::EntityId nearest_supply(core::EntityId soldier, WorldPoint point,
                                   const SolidInventory& carried) const;
-    bool is_blocked(TileCoord tile) const;
 
     core::Registry& registry_;
     const Terrain& terrain_;

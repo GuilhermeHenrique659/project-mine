@@ -10,7 +10,9 @@
 
 #include "event/event_bus.hpp"
 #include "game/save_game.hpp"
+#include "scene/world/core/augments.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/passive_skills.hpp"
 #include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/vehicle.hpp"
@@ -34,6 +36,10 @@ std::vector<FactionSnapshot> snapshot_factions(const core::Registry& registry) {
         snapshot.faction = faction;
         snapshot.workers += registry.has<world::Worker>(entity.id) ? 1 : 0;
         snapshot.soldiers += registry.has<world::Soldier>(entity.id) ? 1 : 0;
+        if (const auto* skills = registry.get<world::PassiveSkills>(entity.id);
+            skills != nullptr && registry.has<world::Soldier>(entity.id)) {
+            snapshot.augmented += world::augment_level(*skills) != world::AugmentLevel::Human ? 1 : 0;
+        }
         if (const auto* building = registry.get<world::Building>(entity.id)) {
             const bool site = registry.has<world::ConstructionSite>(entity.id);
             (site ? snapshot.sites : snapshot.buildings) += 1;
@@ -204,7 +210,8 @@ std::string format_result(const SimResult& result) {
         if (f.aggressiveness < 0.0f) {
             continue;
         }
-        text += std::format("    steel {} electronics {} tools {} |", f.steel, f.electronics, f.tools);
+        text += std::format("    steel {} electronics {} tools {} augmented {} |", f.steel, f.electronics,
+                            f.tools, f.augmented);
         for (const auto& [type, count] : f.built) {
             text += std::format(" {} {}", world::building_type_key(type), count);
         }

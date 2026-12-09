@@ -19,6 +19,7 @@ struct FactionSnapshot {
     world::FactionId faction = world::NoFaction;
     int workers = 0;
     int soldiers = 0;
+    int augmented = 0; // soldiers holding at least one augment
     int buildings = 0;
     int sites = 0;
     int power_produced_kw = 0;

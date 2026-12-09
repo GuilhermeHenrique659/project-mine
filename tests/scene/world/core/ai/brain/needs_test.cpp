@@ -137,6 +137,20 @@ TEST(AiNeeds, OnlyTheFirstMissingLinkOfEachChainIsAsked) {
     EXPECT_EQ(links, (std::vector<BuildingType>{BuildingType::ElectronicFactory, BuildingType::OilPump}));
 }
 
+TEST(AiNeeds, OnceTheVehicleFactoryStandsTheAugmentationFacilityIsTheNextLink) {
+    // Given: the whole arms chain built but the facility
+    test::FakeAiWorld fake = satisfied();
+    fake.built_by_type[BuildingType::AugmentationFacility] = 0;
+
+    // When
+    const std::vector<AiNeedScore> needs = needs_of(fake);
+
+    // Then
+    const std::optional<AiNeedScore> link = find_need(needs, AiNeed::ChainLink);
+    ASSERT_TRUE(link.has_value());
+    EXPECT_EQ(link->type, BuildingType::AugmentationFacility);
+}
+
 TEST(AiNeeds, ASaturatedArmyWithWeaponsAndAmmoAsksForABarracks) {
     // Given: one barracks, its cap reached, weapons and ammo in stock
     test::FakeAiWorld fake = satisfied();

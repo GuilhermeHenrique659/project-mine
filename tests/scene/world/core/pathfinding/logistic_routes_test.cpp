@@ -174,6 +174,22 @@ TEST(LogisticRoutes, AStorageGetsALogisticRouteToEverySupplyBuildingToStockIt) {
     EXPECT_EQ(route->kind, world::RouteKind::Logistic);
 }
 
+TEST(LogisticRoutes, AStorageGetsALogisticRouteToAnAugmentationFacilityToStockIt) {
+    // Given
+    Fixture f;
+    const auto storage = f.add(world::BuildingType::Storage, {0, 0});
+    const auto facility = f.add(world::BuildingType::AugmentationFacility, {5, 0});
+    f.registry.add(facility, world::Augmenter{});
+
+    // When
+    f.network.rebuild(f.registry, f.terrain);
+
+    // Then
+    const world::Route* route = f.network.find({storage, facility});
+    ASSERT_NE(route, nullptr);
+    EXPECT_EQ(route->kind, world::RouteKind::Logistic);
+}
+
 TEST(LogisticRoutes, ALiquidStorageGetsLiquidRoutesToBuildingsWithTanksOnly) {
     // Given: a liquid storage, an oil pump and a pipe with tanks, a mine and another liquid storage
     Fixture f;

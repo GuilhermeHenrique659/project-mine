@@ -36,6 +36,13 @@ struct UnitsResupplyRequested {
     core::EntityId supply = 0;
 };
 
+// Units (soldiers) are ordered to an Augmentation Facility (an Augmenter) to have their next
+// augment installed there (see AugmentSystem). The AI sends it; the player's command comes later.
+struct UnitsAugmentRequested {
+    std::vector<core::EntityId> units;
+    core::EntityId facility = 0;
+};
+
 // The player asks to resupply the vehicle they sit in from a supply within reach (the
 // vehicle panel's Resupply button). The ResupplySystem refuels it and tops its Ammo up when
 // can_resupply_vehicle(); otherwise nothing.
