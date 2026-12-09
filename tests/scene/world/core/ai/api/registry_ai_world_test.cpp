@@ -269,6 +269,19 @@ TEST(RegistryAiWorld, AugmentersListWhatEachFinishedFacilityCanPayAndWhoIsHeadin
     EXPECT_EQ(found[0].incoming, 1);
 }
 
+TEST(RegistryAiWorld, AnUnpoweredFacilityIsNotAnAugmenter) {
+    // Given: a soldier sent there would wait with no end
+    Base base;
+    const core::EntityId facility = base.place(world::BuildingType::AugmentationFacility, {10, 10});
+    base.registry.get<world::PowerConsumer>(facility)->share = 0.0f;
+
+    // When
+    const std::vector<world::AiAugmenter> found = base.view.augmenters(Owner);
+
+    // Then
+    EXPECT_TRUE(found.empty());
+}
+
 TEST(RegistryAiWorld, AugmentableSoldiersAreTheIdleOnesNotYetSynthetic) {
     // Given: an idle plated soldier, a walking one, a synthetic one, one riding in a vehicle and a rival's
     Base base;

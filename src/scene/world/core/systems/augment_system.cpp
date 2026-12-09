@@ -4,7 +4,9 @@
 #include <vector>
 
 #include "scene/world/core/approach.hpp"
+#include "scene/world/core/events/combat_events.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/passive_skills.hpp"
 #include "scene/world/core/components/path_follower.hpp"
@@ -75,6 +77,12 @@ AugmentSystem::AugmentSystem(core::Registry& registry, event::EventBus& bus, con
                   registry_.remove<AugmentOrder>(id);
               }
           })),
+      attack_subscription_(event::subscribe_scoped<UnitsAttackRequested>(
+          bus, [this](const UnitsAttackRequested& request) {
+              for (const core::EntityId id : request.units) {
+                  registry_.remove<AugmentOrder>(id);
+              }
+          })),
       choice_subscription_(event::subscribe_scoped<AugmentChoiceRequested>(
           bus, [this](const AugmentChoiceRequested& request) { choose(request); })),
       cancel_subscription_(event::subscribe_scoped<AugmentCancelRequested>(
@@ -105,7 +113,10 @@ void AugmentSystem::order(const UnitsAugmentRequested& request) {
             continue;
         }
         const WorldPoint point = position->point;
+        // Going to the facility ends whatever it was doing: an attack would keep it in place.
         registry_.remove<PathFollower>(id);
+        registry_.remove<AttackOrder>(id);
+        registry_.remove<ResupplyOrder>(id);
         // The player's soldiers wait there for a choice; the AI's get the next in order.
         registry_.add(id, AugmentOrder{request.facility, 0.0f,
                                        request.choose ? std::nullopt : next_augment(*skills), request.choose});

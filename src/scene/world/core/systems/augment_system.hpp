@@ -51,6 +51,7 @@ private:
     const Terrain& terrain_;
     event::ScopedSubscription subscription_;
     event::ScopedSubscription move_subscription_;
+    event::ScopedSubscription attack_subscription_;
     event::ScopedSubscription choice_subscription_;
     event::ScopedSubscription cancel_subscription_;
 };

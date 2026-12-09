@@ -4,6 +4,7 @@
 #include "event/event_bus.hpp"
 #include "scene/world/core/augments.hpp"
 #include "scene/world/core/components/building.hpp"
+#include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/military.hpp"
 #include "scene/world/core/components/passive_skills.hpp"
 #include "scene/world/core/components/path_follower.hpp"
@@ -13,6 +14,7 @@
 #include "scene/world/core/construction/construction.hpp"
 #include "scene/world/core/entities/building.hpp"
 #include "scene/world/core/entities/soldier.hpp"
+#include "scene/world/core/events/combat_events.hpp"
 #include "scene/world/core/events/military_events.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
@@ -145,6 +147,36 @@ TEST(AugmentSystem, AMoveOrderCancelsTheAugment) {
     // Then
     EXPECT_EQ(f.level(soldier), world::AugmentLevel::Human);
     EXPECT_FALSE(f.registry.has<world::AugmentOrder>(soldier));
+}
+
+TEST(AugmentSystem, AnAttackOrderCancelsTheAugment) {
+    // Given
+    Fixture f;
+    const core::EntityId soldier = f.soldier_beside();
+    f.bus.publish(world::UnitsAugmentRequested{{soldier}, f.facility});
+    f.system.update(5.0f);
+
+    // When
+    f.bus.publish(world::UnitsAttackRequested{{soldier}, 99});
+
+    // Then
+    EXPECT_FALSE(f.registry.has<world::AugmentOrder>(soldier));
+}
+
+TEST(AugmentSystem, GoingToTheFacilityEndsTheSoldiersAttackAndResupply) {
+    // Given: a shooting soldier would otherwise be held in place by its attack
+    Fixture f;
+    const core::EntityId soldier = f.player_soldier({20.5f, 20.5f});
+    f.registry.add(soldier, world::AttackOrder{99, std::nullopt});
+    f.registry.add(soldier, world::ResupplyOrder{98});
+
+    // When
+    f.bus.publish(world::UnitsAugmentRequested{{soldier}, f.facility});
+
+    // Then
+    EXPECT_TRUE(f.registry.has<world::AugmentOrder>(soldier));
+    EXPECT_FALSE(f.registry.has<world::AttackOrder>(soldier));
+    EXPECT_FALSE(f.registry.has<world::ResupplyOrder>(soldier));
 }
 
 TEST(AugmentSystem, RivalAndSyntheticSoldiersAreNotTakenIn) {

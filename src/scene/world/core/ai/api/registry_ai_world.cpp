@@ -534,7 +534,9 @@ std::vector<core::EntityId> RegistryAiWorld::armed_soldiers(FactionId faction) c
 std::vector<AiAugmenter> RegistryAiWorld::augmenters(FactionId faction) const {
     std::vector<AiAugmenter> found;
     registry_.each<Augmenter, SolidInventory>([&](core::EntityId id, Augmenter&, SolidInventory& stock) {
-        if (owner_of(registry_, id) != faction || registry_.has<ConstructionSite>(id)) {
+        // A soldier sent to an unpowered facility would wait there with no end.
+        if (owner_of(registry_, id) != faction || registry_.has<ConstructionSite>(id) ||
+            !augmenter_powered(registry_, id)) {
             return;
         }
         AiAugmenter facility{id, {}, 0};
@@ -583,7 +585,8 @@ std::vector<core::EntityId> RegistryAiWorld::idle_far_from_home(
     std::vector<core::EntityId> far;
     for (const core::EntityId soldier : soldiers) {
         const auto* position = registry_.get<Position>(soldier);
-        if (position == nullptr || registry_.has<PathFollower>(soldier) || registry_.has<ResupplyOrder>(soldier)) {
+        if (position == nullptr || registry_.has<PathFollower>(soldier) || registry_.has<ResupplyOrder>(soldier) ||
+            registry_.has<AugmentOrder>(soldier)) {
             continue;
         }
         const TileCoord at = tile_containing(position->point);
