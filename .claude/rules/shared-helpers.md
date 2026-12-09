@@ -24,6 +24,7 @@ Most quality fixes in this codebase so far were the same small helper written ag
 | Finishing a construction site (remove the site, free its builders, `BuildingCompleted`) | `world::complete_construction()` | `scene/world/core/systems/build_system.hpp` |
 | Filling a vehicle's fuel tank from an inventory (a Storage Outpost's Fuel) | `world::refuel(registry, vehicle, from_inventory)` | `scene/world/core/components/fuel_tank.hpp` |
 | Moving goods between a logistic route's ends (a hauler or a truck: what a building wants, loading, unloading, sending a worker home) | `wants()`, `load()`, `load_all()`, `unload()`, `load_liquid()`, `unload_liquid()`, `send_worker_home()` | `scene/world/core/hauling.hpp` |
+| A character's stat after its passive skills | `world::attribute_of(registry, entity, attribute, base)` / `world::modified(skills, attribute, base)` | `scene/world/core/components/passive_skills.hpp` |
 | Damage a shot deals (health, destruction, training target, dodge) | `world::apply_damage()` | `scene/world/core/damage.hpp` |
 | Where an aimed shot's pellets go and what they hit (firing and the aim preview) | `world::trace_pellets()` | `scene/world/core/aiming.hpp` |
 | What a blast at a point damages (the artillery's hit and its aim preview) | `world::in_blast()` | `scene/world/core/aiming.hpp` |

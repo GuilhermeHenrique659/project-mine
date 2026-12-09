@@ -22,7 +22,8 @@ constexpr int StartingWeapons = 1;
 constexpr int StartingAmmo = items::Ammo.max_stack;
 
 // A character is an archetype, not a class: an entity with the Character marker,
-// Position, Mover, a SolidInventory of CharacterInventorySlots and a Builder.
+// Position, Mover, a SolidInventory of CharacterInventorySlots, a Builder, Health and
+// (empty) PassiveSkills.
 core::EntityId spawn_character(core::Registry& registry, std::string label, WorldPoint position);
 
 } // namespace world
