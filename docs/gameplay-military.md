@@ -18,7 +18,7 @@ the Trucks "+" button puts the nearest free truck of the right kind (a Cargo Tru
 
 ## Augments
 
-The **Augmentation Facility** (Military tab) stocks only steel, electronics and tools (200 of each), weapons (5) and ammo (200); storage haulers bring them (it gets a logistic route from every storage, like a barracks). Soldiers are not resupplied there. A soldier sent to it walks beside it and, while it is finished and powered, stands there 10 s while its next augment is installed, paid from the stock (no augment if the stock cannot pay it). The augments always come in this order:
+The **Augmentation Facility** (Military tab) stocks only steel, electronics and tools (200 of each), weapons (5) and ammo (200); storage haulers bring them (it gets a logistic route from every storage, like a barracks). Soldiers are not resupplied there. Right-click the facility with soldiers selected to send them there: each walks beside it and waits. While one of yours waits, the **augment panel** opens in the middle of the screen: the soldier's augment level and the augments it already has, then one button per augment it lacks (effect and cost; greyed out while the stock cannot pay it). Pick one and press **Install** (bottom right): the soldier stands there 10 s while it is installed, as long as the facility is finished and powered, paid from the stock. The red X sends the soldier away without one. With several soldiers waiting, the panel shows them one after another. Any augment can be picked, in any order; the AI's soldiers take them in this order:
 
 | Augment | Effect | Cost |
 |---|---|---|
@@ -27,4 +27,4 @@ The **Augmentation Facility** (Military tab) stocks only steel, electronics and 
 | Ocular Implant | +0.15 hit chance (60% becomes 75%) | 30 electronics + 10 tools |
 | Arm Servos | +30% damage per hit | 1 weapon + 50 ammo + 20 electronics + 20 steel |
 
-Each augment raises the soldier's **augment level**: Human (none), Augmented (1), Enhanced (2), Cyborg (3), Synthetic (all 4). Augments are saved. The player cannot send soldiers yet (that command and the level shown in panels come in a later step); the AI bases build the facility after their Vehicle Factory and send their idle soldiers at home there, one per facility at a time.
+Each augment raises the soldier's **augment level**: Human (none), Augmented (1), Enhanced (2), Cyborg (3), Synthetic (all 4). Augments are saved. The AI bases build the facility after their Vehicle Factory and send their idle soldiers at home there, one per facility at a time.

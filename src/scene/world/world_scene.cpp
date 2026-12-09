@@ -13,6 +13,7 @@
 #include "input/raylib_keyboard.hpp"
 #include "input/raylib_pointer.hpp"
 #include "scene/world/held_steering.hpp"
+#include "scene/world/render/augment_panel.hpp"
 #include "scene/world/render/dev_panel.hpp"
 #include "scene/world/render/entity_renderer.hpp"
 #include "scene/world/render/fog_renderer.hpp"
@@ -136,6 +137,8 @@ std::unique_ptr<scene::Scene> make_world_scene(game::Game& game, game::SaveGame 
     renderers.push_back(std::make_unique<VehicleHud>(*model, pointer));
     renderers.push_back(std::make_unique<BuildingPanel>(*model, pointer));
     renderers.push_back(std::make_unique<PlayerMenu>(*model, pointer));
+    // The augment choice of a soldier waiting at the Augmentation Facility, over the panels.
+    renderers.push_back(std::make_unique<AugmentPanel>(*model, pointer));
     // The developer tools (F3), over every panel but the pause menu.
     renderers.push_back(std::make_unique<DevPanel>(*model, pointer));
     // The world map (M) covers the screen, below the pause menu only.

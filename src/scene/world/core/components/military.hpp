@@ -1,6 +1,9 @@
 #pragma once
 
+#include <optional>
+
 #include "core/entity.hpp"
+#include "scene/world/core/augments.hpp"
 
 namespace world {
 
@@ -27,11 +30,13 @@ struct ResupplyOrder {
 // its inventory has sections filtered to what the augments cost.
 struct Augmenter {};
 
-// A unit walking to, or standing at, `facility` to have its next augment installed;
-// `elapsed` counts the seconds spent there (see AugmentSystem). Not saved.
+// A unit walking to, or standing at, `facility` to have `augment` installed; without one it
+// waits there for the player's choice. `elapsed` counts the seconds of the install (see
+// AugmentSystem). Not saved.
 struct AugmentOrder {
     core::EntityId facility = 0;
     float elapsed = 0.0f;
+    std::optional<Augment> augment;
 };
 
 } // namespace world

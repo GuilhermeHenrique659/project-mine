@@ -432,11 +432,17 @@ void WorldModel::order_units(::world::TileCoord tile) {
             return;
         }
     }
-    const core::EntityId supply = ::world::building_at(registry_, tile);
-    if (supply != 0 && registry_.has<::world::Supply>(supply) &&
-        ::world::same_faction(registry_, player_, supply)) {
-        enqueue(::world::UnitsResupplyRequested{units, supply});
-        return;
+    const core::EntityId building = ::world::building_at(registry_, tile);
+    if (building != 0 && ::world::same_faction(registry_, player_, building)) {
+        // An Augmentation Facility: they wait there for the player to choose their augment.
+        if (registry_.has<::world::Augmenter>(building)) {
+            enqueue(::world::UnitsAugmentRequested{units, building, true});
+            return;
+        }
+        if (registry_.has<::world::Supply>(building)) {
+            enqueue(::world::UnitsResupplyRequested{units, building});
+            return;
+        }
     }
     const core::EntityId target = ::world::shootable_at(registry_, tile, player_);
     if (target == 0 || std::find(units.begin(), units.end(), target) != units.end()) {

@@ -1,0 +1,128 @@
+#include <gtest/gtest.h>
+
+#include <memory>
+
+#include "event/event_bus.hpp"
+#include "game/save_game.hpp"
+#include "scene/world/core/components/military.hpp"
+#include "scene/world/render/augment_panel.hpp"
+#include "support/always_hit.hpp"
+#include "support/fake_canvas.hpp"
+#include "support/fake_pointer.hpp"
+
+namespace {
+
+constexpr ui::Size Screen{1280.0f, 720.0f};
+
+// A soldier holding Dermal Plating beside a finished Augmentation Facility on (2, 0) whose
+// stock pays every augment but the Arm Servos (no weapon).
+game::SaveGame facility_save() {
+    game::SaveGame save{"Alpha", 0};
+    save.entities.push_back({"soldier", "Soldier",
+                             {{"position.x", "1.5"}, {"position.y", "0.5"}, {"augments", "Dermal Plating"}}});
+    save.entities.push_back({"building", "Augmentation Facility",
+                             {{"building.type", "AugmentationFacility"},
+                              {"building.x", "2"},
+                              {"building.y", "0"},
+                              {"inventory.0", "Steel:100"},
+                              {"inventory.2", "Electronics:100"},
+                              {"inventory.4", "Tool:50"}}});
+    return save;
+}
+
+class AugmentPanel : public testing::Test {
+protected:
+    AugmentPanel() : model(bus, facility_save(), AlwaysHit), panel(model, pointer) {
+        for (const core::Entity& entity : model.registry().entities()) {
+            if (model.registry().has<::world::Soldier>(entity.id)) {
+                soldier = entity.id;
+            }
+        }
+    }
+
+    // Selects the soldier and right-clicks the facility; it arrives at once (it stands beside).
+    void send_soldier() {
+        const ::world::IsoProjection projection = model.camera().projection(Screen.width, Screen.height);
+        const ::world::ScreenPoint at = projection.world_to_screen({1.5f, 0.5f});
+        model.select_units(projection, {at.x - 5, at.y - 5}, {at.x + 5, at.y + 5});
+        model.order_units({3, 1});
+        model.update(scene::world::SimulationTick);
+        panel.layout(canvas, Screen);
+    }
+
+    void click(const ui::Button& button) {
+        const ui::Rect& at = button.bounds();
+        pointer->at = {at.x + at.width / 2.0f, at.y + at.height / 2.0f};
+        pointer->release = true;
+        panel.update();
+        pointer->release = false;
+        panel.layout(canvas, Screen);
+    }
+
+    event::EventBus bus;
+    FakeCanvas canvas;
+    std::shared_ptr<FakePointer> pointer = std::make_shared<FakePointer>();
+    scene::world::WorldModel model;
+    scene::world::AugmentPanel panel;
+    core::EntityId soldier = 0;
+};
+
+} // namespace
+
+TEST_F(AugmentPanel, OpensOnlyOnceASoldierSentThereWaitsAtTheFacility) {
+    // Given
+    const bool before = panel.visible();
+
+    // When
+    send_soldier();
+
+    // Then
+    EXPECT_FALSE(before);
+    EXPECT_TRUE(panel.visible());
+    EXPECT_EQ(panel.unit(), soldier);
+}
+
+TEST_F(AugmentPanel, ShowsTheHeldAugmentsAndOffersOnlyTheOthersTheStockPays) {
+    // When
+    send_soldier();
+
+    // Then: the plating is held, the servos need a weapon the stock lacks
+    EXPECT_EQ(panel.options().installed_text(), "Dermal Plating");
+    EXPECT_EQ(panel.options().option(::world::Augment::DermalPlating), nullptr);
+    ASSERT_NE(panel.options().option(::world::Augment::LegActuators), nullptr);
+    EXPECT_TRUE(panel.options().option(::world::Augment::LegActuators)->enabled());
+    ASSERT_NE(panel.options().option(::world::Augment::ArmServos), nullptr);
+    EXPECT_FALSE(panel.options().option(::world::Augment::ArmServos)->enabled());
+    EXPECT_FALSE(panel.install_button().enabled());
+}
+
+TEST_F(AugmentPanel, InstallAsksForThePickedAugmentAndTheSoldierStopsWaiting) {
+    // Given
+    send_soldier();
+    click(*panel.options().option(::world::Augment::OcularImplant));
+    const bool enabled = panel.install_button().enabled();
+
+    // When
+    click(panel.install_button());
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    EXPECT_TRUE(enabled);
+    const auto* order = model.registry().get<::world::AugmentOrder>(soldier);
+    ASSERT_NE(order, nullptr);
+    EXPECT_EQ(order->augment, ::world::Augment::OcularImplant);
+    EXPECT_FALSE(panel.visible());
+}
+
+TEST_F(AugmentPanel, TheCloseButtonSendsTheSoldierAwayWithoutAnAugment) {
+    // Given
+    send_soldier();
+
+    // When
+    click(panel.close_button());
+    model.update(scene::world::SimulationTick);
+
+    // Then
+    EXPECT_FALSE(model.registry().has<::world::AugmentOrder>(soldier));
+    EXPECT_FALSE(panel.visible());
+}

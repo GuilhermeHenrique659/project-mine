@@ -772,6 +772,29 @@ TEST(WorldModel, OrderingSelectedSoldiersOntoABarracksResuppliesThem) {
     EXPECT_EQ(carried->count(::world::items::Ammo), 100);
 }
 
+TEST(WorldModel, OrderingSelectedSoldiersOntoAnAugmentationFacilitySendsThemToChoose) {
+    // Given: a soldier on (1.5, 0.5) next to a finished Augmentation Facility on (2, 0)
+    event::EventBus bus;
+    game::SaveGame save{"Alpha", 0};
+    save.entities.push_back({"soldier", "Soldier", {{"position.x", "1.5"}, {"position.y", "0.5"}}});
+    save.entities.push_back({"building", "Augmentation Facility",
+                             {{"building.type", "AugmentationFacility"}, {"building.x", "2"}, {"building.y", "0"}}});
+    scene::world::WorldModel model(bus, std::move(save), AlwaysHit);
+    const core::EntityId soldier = first_soldier(model);
+    const ::world::IsoProjection projection = model.camera().projection(1280.0f, 720.0f);
+    const ::world::ScreenPoint at = projection.world_to_screen({1.5f, 0.5f});
+    model.select_units(projection, {at.x - 5, at.y - 5}, {at.x + 5, at.y + 5});
+
+    // When
+    model.order_units({3, 1});
+    model.update(scene::world::SimulationTick);
+
+    // Then: it waits there for the player's choice
+    const auto* order = model.registry().get<::world::AugmentOrder>(soldier);
+    ASSERT_NE(order, nullptr);
+    EXPECT_FALSE(order->augment.has_value());
+}
+
 namespace {
 
 core::EntityId first_tank(const scene::world::WorldModel& model) {

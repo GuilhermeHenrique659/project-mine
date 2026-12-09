@@ -120,7 +120,9 @@ public:
     void order_move(::world::TileCoord goal);
     // Right-click order for the selection: onto a vehicle of the player's faction the others
     // get in (::world::UnitsBoardRequested); onto one of its Supply buildings (the barracks)
-    // they go take a weapon and an ammo stack (::world::UnitsResupplyRequested); when `tile`
+    // they go take a weapon and an ammo stack (::world::UnitsResupplyRequested); onto its
+    // Augmentation Facility they walk there and wait for the player to choose an augment
+    // (::world::UnitsAugmentRequested with choose, see AugmentPanel); when `tile`
     // holds something to shoot (not one of them, not the player; a rival's vehicle or
     // building too), every selected unit keeps shooting it until it is destroyed
     // (::world::UnitsAttackRequested, next tick; only the armed ones fire); otherwise they

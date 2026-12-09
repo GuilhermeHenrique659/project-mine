@@ -45,6 +45,20 @@ bool can_afford_augment(const SolidInventory& stock, Augment augment) {
     return true;
 }
 
+core::EntityId waiting_for_augment(const core::Registry& registry, FactionId faction) {
+    for (const core::Entity& entity : registry.entities()) {
+        const auto* order = registry.get<AugmentOrder>(entity.id);
+        const auto* position = registry.get<Position>(entity.id);
+        if (order == nullptr || position == nullptr || order->augment || registry.has<PathFollower>(entity.id) ||
+            owner_of(registry, entity.id) != faction || !is_finished_augmenter(registry, order->facility) ||
+            distance_to_building(registry, order->facility, position->point) > AugmentReach) {
+            continue;
+        }
+        return entity.id;
+    }
+    return 0;
+}
+
 AugmentSystem::AugmentSystem(core::Registry& registry, event::EventBus& bus, const Terrain& terrain)
     : registry_(registry),
       terrain_(terrain),
@@ -55,7 +69,24 @@ AugmentSystem::AugmentSystem(core::Registry& registry, event::EventBus& bus, con
               for (const core::EntityId id : request.units) {
                   registry_.remove<AugmentOrder>(id);
               }
-          })) {}
+          })),
+      choice_subscription_(event::subscribe_scoped<AugmentChoiceRequested>(
+          bus, [this](const AugmentChoiceRequested& request) { choose(request); })),
+      cancel_subscription_(event::subscribe_scoped<AugmentCancelRequested>(
+          bus, [this](const AugmentCancelRequested& request) { registry_.remove<AugmentOrder>(request.unit); })) {}
+
+void AugmentSystem::choose(const AugmentChoiceRequested& request) {
+    auto* order = registry_.get<AugmentOrder>(request.unit);
+    const auto* skills = registry_.get<PassiveSkills>(request.unit);
+    if (order == nullptr || order->augment || skills == nullptr ||
+        skills->has(augment_spec(request.augment).skill.name) ||
+        !is_finished_augmenter(registry_, order->facility) ||
+        !can_afford_augment(*registry_.get<SolidInventory>(order->facility), request.augment)) {
+        return;
+    }
+    order->augment = request.augment;
+    order->elapsed = 0.0f;
+}
 
 void AugmentSystem::order(const UnitsAugmentRequested& request) {
     if (!registry_.has<Building>(request.facility) || !registry_.has<Augmenter>(request.facility)) {
@@ -70,7 +101,9 @@ void AugmentSystem::order(const UnitsAugmentRequested& request) {
         }
         const WorldPoint point = position->point;
         registry_.remove<PathFollower>(id);
-        registry_.add(id, AugmentOrder{request.facility, 0.0f});
+        // The player's soldiers wait there for a choice; the AI's get the next in order.
+        registry_.add(id, AugmentOrder{request.facility, 0.0f,
+                                       request.choose ? std::nullopt : next_augment(*skills)});
         if (distance_to_building(registry_, request.facility, point) <= AugmentReach) {
             continue;
         }
@@ -92,7 +125,7 @@ void AugmentSystem::update(float delta_time) {
             done.push_back(id);
             return;
         }
-        if (!is_powered(registry_, order.facility)) {
+        if (!order.augment || !is_powered(registry_, order.facility)) {
             return;
         }
         order.elapsed += delta_time;
@@ -101,13 +134,13 @@ void AugmentSystem::update(float delta_time) {
         }
         done.push_back(id);
         const auto* skills = registry_.get<PassiveSkills>(id);
-        const auto next = skills != nullptr ? next_augment(*skills) : std::nullopt;
         auto& stock = *registry_.get<SolidInventory>(order.facility);
-        if (!next || !can_afford_augment(stock, *next)) {
+        if (skills == nullptr || skills->has(augment_spec(*order.augment).skill.name) ||
+            !can_afford_augment(stock, *order.augment)) {
             return;
         }
-        pay(stock, *next);
-        install_augment(registry_, id, *next);
+        pay(stock, *order.augment);
+        install_augment(registry_, id, *order.augment);
     });
     for (const core::EntityId id : done) {
         registry_.remove<AugmentOrder>(id);
