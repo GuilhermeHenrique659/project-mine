@@ -32,7 +32,7 @@ struct AiAugmenter {
     int incoming = 0;
 };
 
-// A soldier standing idle (no path, no order) that is not Synthetic yet, and its next augment.
+// A soldier on foot standing idle (no path, no order) that is not Synthetic yet, and its next augment.
 struct AiAugmentable {
     core::EntityId soldier = 0;
     Augment next = Augment::DermalPlating;

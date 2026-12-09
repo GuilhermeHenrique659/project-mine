@@ -17,7 +17,7 @@ inline constexpr float AugmentReach = 1.0f;
 bool can_afford_augment(const SolidInventory& stock, Augment augment);
 
 // Installing augments at an Augmentation Facility (an Augmenter building).
-// On UnitsAugmentRequested, each soldier of the facility's faction that is not Synthetic yet
+// On UnitsAugmentRequested, each soldier on foot (takes_orders()) of the facility's faction that is not Synthetic yet
 // gets an AugmentOrder and a path (around water and buildings) to a free tile beside it;
 // UnitsMoveRequested drops the order. update(): a soldier with an order that stands within
 // AugmentReach of the finished, powered facility counts AugmentSeconds there, then pays its

@@ -1,5 +1,6 @@
 #include "scene/world/core/augments.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 

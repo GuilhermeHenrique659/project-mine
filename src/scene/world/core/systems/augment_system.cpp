@@ -12,6 +12,7 @@
 #include "scene/world/core/components/power.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
+#include "scene/world/core/selection.hpp"
 
 namespace world {
 
@@ -63,7 +64,7 @@ void AugmentSystem::order(const UnitsAugmentRequested& request) {
     for (const core::EntityId id : request.units) {
         const auto* position = registry_.get<Position>(id);
         const auto* skills = registry_.get<PassiveSkills>(id);
-        if (position == nullptr || skills == nullptr || !registry_.has<Soldier>(id) ||
+        if (position == nullptr || skills == nullptr || !registry_.has<Soldier>(id) || !takes_orders(registry_, id) ||
             !same_faction(registry_, id, request.facility) || !next_augment(*skills)) {
             continue;
         }

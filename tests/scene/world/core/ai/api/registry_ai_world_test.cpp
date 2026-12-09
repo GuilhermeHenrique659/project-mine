@@ -15,6 +15,7 @@
 #include "scene/world/core/ai/ai_military.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/power.hpp"
+#include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/construction/construction.hpp"
@@ -269,7 +270,7 @@ TEST(RegistryAiWorld, AugmentersListWhatEachFinishedFacilityCanPayAndWhoIsHeadin
 }
 
 TEST(RegistryAiWorld, AugmentableSoldiersAreTheIdleOnesNotYetSynthetic) {
-    // Given: an idle plated soldier, a walking one, a synthetic one and a rival's
+    // Given: an idle plated soldier, a walking one, a synthetic one, one riding in a vehicle and a rival's
     Base base;
     const auto soldier = [&](world::FactionId faction) {
         const core::EntityId id = world::spawn_soldier(base.registry, "Soldier", {0.5f, 0.5f});
@@ -284,6 +285,8 @@ TEST(RegistryAiWorld, AugmentableSoldiersAreTheIdleOnesNotYetSynthetic) {
     for (int i = 0; i <= static_cast<int>(world::LastAugment); ++i) {
         world::install_augment(base.registry, synthetic, static_cast<world::Augment>(i));
     }
+    const core::EntityId riding = soldier(Owner);
+    base.registry.add(riding, world::Passenger{99});
     soldier(world::FactionId{4});
 
     // When

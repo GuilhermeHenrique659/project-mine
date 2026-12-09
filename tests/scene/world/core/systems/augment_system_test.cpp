@@ -8,6 +8,7 @@
 #include "scene/world/core/components/passive_skills.hpp"
 #include "scene/world/core/components/path_follower.hpp"
 #include "scene/world/core/components/power.hpp"
+#include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/construction/construction.hpp"
 #include "scene/world/core/entities/building.hpp"
@@ -171,4 +172,18 @@ TEST(AugmentSystem, ASecondVisitInstallsTheNextAugmentInOrder) {
     EXPECT_TRUE(f.registry.get<world::PassiveSkills>(soldier)->has("Leg Actuators"));
     EXPECT_EQ(f.stock().count(world::items::Steel), 180);
     EXPECT_EQ(f.stock().count(world::items::Electronics), 180);
+}
+
+TEST(AugmentSystem, ASoldierRidingInAVehicleIsNotTakenIn) {
+    // Given: it cannot walk there on its own, so its order would never end
+    Fixture f;
+    const core::EntityId soldier = world::spawn_soldier(f.registry, "Soldier", {20.5f, 20.5f});
+    f.registry.add(soldier, world::Passenger{99});
+
+    // When
+    f.bus.publish(world::UnitsAugmentRequested{{soldier}, f.facility});
+
+    // Then
+    EXPECT_FALSE(f.registry.has<world::AugmentOrder>(soldier));
+    EXPECT_FALSE(f.registry.has<world::PathFollower>(soldier));
 }

@@ -26,6 +26,7 @@
 #include "scene/world/core/events/worker_events.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
+#include "scene/world/core/selection.hpp"
 #include "scene/world/core/systems/augment_system.hpp"
 #include "scene/world/core/systems/production_system.hpp"
 
@@ -555,7 +556,7 @@ std::vector<AiAugmenter> RegistryAiWorld::augmenters(FactionId faction) const {
 std::vector<AiAugmentable> RegistryAiWorld::augmentable_soldiers(FactionId faction) const {
     std::vector<AiAugmentable> found;
     registry_.each<Soldier, PassiveSkills>([&](core::EntityId id, Soldier&, PassiveSkills& skills) {
-        if (owner_of(registry_, id) != faction || registry_.has<PathFollower>(id) ||
+        if (owner_of(registry_, id) != faction || !takes_orders(registry_, id) || registry_.has<PathFollower>(id) ||
             registry_.has<AttackOrder>(id) || registry_.has<ResupplyOrder>(id) ||
             registry_.has<AugmentOrder>(id)) {
             return;
