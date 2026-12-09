@@ -29,11 +29,6 @@ bool at_facility(const core::Registry& registry, const AugmentOrder& order, Worl
            distance_to_building(registry, order.facility, point) <= AugmentReach;
 }
 
-bool is_powered(const core::Registry& registry, core::EntityId facility) {
-    const auto* power = registry.get<PowerConsumer>(facility);
-    return power == nullptr || power->powered();
-}
-
 void pay(SolidInventory& stock, Augment augment) {
     for (const ItemStack& stack : augment_spec(augment).cost) {
         stock.remove(stack.item, stack.count);
@@ -41,6 +36,11 @@ void pay(SolidInventory& stock, Augment augment) {
 }
 
 } // namespace
+
+bool augmenter_powered(const core::Registry& registry, core::EntityId facility) {
+    const auto* power = registry.get<PowerConsumer>(facility);
+    return power == nullptr || power->powered();
+}
 
 bool can_afford_augment(const SolidInventory& stock, Augment augment) {
     for (const ItemStack& stack : augment_spec(augment).cost) {
@@ -129,7 +129,7 @@ void AugmentSystem::update(float delta_time) {
             done.push_back(id);
             return;
         }
-        if (!order.augment || !is_powered(registry_, order.facility)) {
+        if (!order.augment || !augmenter_powered(registry_, order.facility)) {
             return;
         }
         order.elapsed += delta_time;

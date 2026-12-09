@@ -79,6 +79,8 @@ public:
     const ui::Button& install_button() const { return *install_; }
     const ui::Button& close_button() const { return *close_; }
     const AugmentOptions& options() const { return *options_; }
+    // The line left of the Install button: why it cannot install now, empty otherwise.
+    std::string notice_text() const { return notice_->text(); }
 
 private:
     AugmentPanel(const AugmentPanel&) = delete;
@@ -89,6 +91,7 @@ private:
     // Mutable: the pick follows the soldier shown, checked on each layout.
     mutable AugmentPick pick_;
     std::unique_ptr<ui::Label> title_;
+    std::unique_ptr<ui::Label> notice_;
     std::unique_ptr<ui::Button> close_;
     std::unique_ptr<ui::Button> install_;
     std::unique_ptr<AugmentOptions> options_;

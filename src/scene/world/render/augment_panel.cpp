@@ -27,6 +27,7 @@ constexpr float Indent = 16.0f;
 constexpr int TitleFontSize = 30;
 constexpr int SectionFontSize = 22;
 constexpr int OptionFontSize = 18;
+constexpr ui::Color NoticeColor{230, 90, 80, 255};
 
 const char* attribute_name(::world::Attribute attribute) {
     switch (attribute) {
@@ -162,6 +163,7 @@ void AugmentOptions::sync(const ui::Canvas&) const {
 AugmentPanel::AugmentPanel(WorldModel& model, std::shared_ptr<const input::Pointer> pointer)
     : model_(model), pointer_(std::move(pointer)) {
     title_ = ui::label("").style(ui::theme::label_style().with_font_size(TitleFontSize)).build();
+    notice_ = ui::label("").style(ui::theme::label_style().with_foreground(NoticeColor)).build();
     close_ = ui::button("X")
                  .style(ui::theme::close_button_style())
                  .on_click([this] { model_.enqueue(::world::AugmentCancelRequested{pick_.unit}); })
@@ -189,7 +191,12 @@ AugmentPanel::AugmentPanel(WorldModel& model, std::shared_ptr<const input::Point
                            .child_ref(*close_)
                            .build())
                 .child_ref(*options_)
-                .child(ui::row().justify(ui::Justify::End).child_ref(*install_).build())
+                .child(ui::row()
+                           .justify(ui::Justify::SpaceBetween)
+                           .align(ui::Align::Center)
+                           .child_ref(*notice_)
+                           .child_ref(*install_)
+                           .build())
                 .build();
 }
 
@@ -208,7 +215,10 @@ void AugmentPanel::layout(const ui::Canvas& canvas, ui::Size screen) const {
     title_->set_text("Augmentation - " + (entity != nullptr ? entity_name(entity->label, entity->id) : ""));
     // Measured first: the options may drop a pick the stock can no longer pay.
     const ui::Size size = root_->preferred_size(canvas);
-    install_->set_enabled(pick_.augment.has_value());
+    const auto* order = model_.registry().get<::world::AugmentOrder>(shown);
+    const bool powered = order != nullptr && ::world::augmenter_powered(model_.registry(), order->facility);
+    notice_->set_text(powered || shown == 0 ? "" : "No power: the facility cannot install augments");
+    install_->set_enabled(pick_.augment.has_value() && powered);
     root_->layout(ui::centered({std::min(size.width, screen.width), std::min(size.height, screen.height)}, screen),
                   canvas);
 }

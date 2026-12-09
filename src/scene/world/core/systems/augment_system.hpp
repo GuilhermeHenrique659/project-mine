@@ -14,6 +14,9 @@ namespace world {
 // How close (tiles from the footprint edge) a unit must stand to be augmented.
 inline constexpr float AugmentReach = 1.0f;
 
+// Whether the facility has power now (installs run only then; a facility that needs none is).
+bool augmenter_powered(const core::Registry& registry, core::EntityId facility);
+
 // Whether `stock` holds the whole cost of `augment`.
 bool can_afford_augment(const SolidInventory& stock, Augment augment);
 

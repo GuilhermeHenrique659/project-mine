@@ -264,8 +264,9 @@ void ResupplySystem::seek_supplies() {
     std::vector<std::pair<core::EntityId, core::EntityId>> sends;
     registry_.each<Soldier, Position, SolidInventory>(
         [&](core::EntityId id, const Soldier&, const Position& position, const SolidInventory& carried) {
+            // A soldier at (or on its way to) an Augmentation Facility stays for its augment.
             if (registry_.has<ResupplyOrder>(id) || registry_.has<PathFollower>(id) ||
-                !needs_supplies(carried)) {
+                registry_.has<AugmentOrder>(id) || !needs_supplies(carried)) {
                 return;
             }
             if (const core::EntityId supply = nearest_supply(id, position.point, carried)) {
