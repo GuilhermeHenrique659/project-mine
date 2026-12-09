@@ -32,6 +32,7 @@
 #include "scene/world/core/terrain/terrain.hpp"
 
 #include <cmath>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -770,6 +771,85 @@ TEST(WorldModel, OrderingSelectedSoldiersOntoABarracksResuppliesThem) {
     const auto* carried = model.registry().get<::world::SolidInventory>(soldier);
     EXPECT_EQ(carried->count(::world::items::Weapon), 1);
     EXPECT_EQ(carried->count(::world::items::Ammo), 100);
+}
+
+namespace {
+
+// A soldier on (1.5, 0.5) right-clicked onto a finished Augmentation Facility on (2, 0) beside
+// it: after one tick it waits there for the player's choice.
+std::unique_ptr<scene::world::WorldModel> soldier_at_facility(event::EventBus& bus) {
+    game::SaveGame save{"Alpha", 0};
+    save.entities.push_back({"soldier", "Soldier", {{"position.x", "1.5"}, {"position.y", "0.5"}}});
+    save.entities.push_back({"building", "Augmentation Facility",
+                             {{"building.type", "AugmentationFacility"}, {"building.x", "2"}, {"building.y", "0"}}});
+    auto model = std::make_unique<scene::world::WorldModel>(bus, std::move(save), AlwaysHit);
+    const ::world::IsoProjection projection = model->camera().projection(1280.0f, 720.0f);
+    const ::world::ScreenPoint at = projection.world_to_screen({1.5f, 0.5f});
+    model->select_units(projection, {at.x - 5, at.y - 5}, {at.x + 5, at.y + 5});
+    model->order_units({3, 1});
+    model->update(scene::world::SimulationTick);
+    return model;
+}
+
+} // namespace
+
+TEST(WorldModel, OrderingSelectedSoldiersOntoAnAugmentationFacilitySendsThemToChoose) {
+    // Given
+    event::EventBus bus;
+
+    // When
+    const auto model = soldier_at_facility(bus);
+
+    // Then: it waits there for the player's choice
+    const core::EntityId soldier = first_soldier(*model);
+    const auto* order = model->registry().get<::world::AugmentOrder>(soldier);
+    ASSERT_NE(order, nullptr);
+    EXPECT_FALSE(order->augment.has_value());
+    EXPECT_EQ(model->augmenting_unit(), soldier);
+}
+
+TEST(WorldModel, EscSendsTheSoldierWaitingForItsAugmentAwayInsteadOfPausing) {
+    // Given
+    event::EventBus bus;
+    const auto model = soldier_at_facility(bus);
+    const core::EntityId soldier = first_soldier(*model);
+
+    // When
+    model->cancel();
+    model->update(scene::world::SimulationTick);
+
+    // Then
+    EXPECT_FALSE(model->ui().is_paused());
+    EXPECT_FALSE(model->registry().has<::world::AugmentOrder>(soldier));
+    EXPECT_EQ(model->augmenting_unit(), 0u);
+}
+
+TEST(WorldModel, EscClosesTheMapOverTheAugmentPanelFirst) {
+    // Given
+    event::EventBus bus;
+    const auto model = soldier_at_facility(bus);
+    model->ui().toggle_map();
+
+    // When
+    model->cancel();
+    model->update(scene::world::SimulationTick);
+
+    // Then
+    EXPECT_FALSE(model->ui().is_map_open());
+    EXPECT_NE(model->augmenting_unit(), 0u);
+}
+
+TEST(WorldModel, ZoomingIsIgnoredWhileASoldierWaitsForItsAugment) {
+    // Given
+    event::EventBus bus;
+    const auto model = soldier_at_facility(bus);
+    const float zoom = model->camera().zoom;
+
+    // When
+    model->zoom_camera(2.0f);
+
+    // Then
+    EXPECT_FLOAT_EQ(model->camera().zoom, zoom);
 }
 
 namespace {

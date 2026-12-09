@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 
 #include "core/registry.hpp"
+#include "scene/world/core/augments.hpp"
+#include "scene/world/core/components/combat.hpp"
+#include "scene/world/core/components/passive_skills.hpp"
+#include "scene/world/core/entities/soldier.hpp"
 #include "logging/logger.hpp"
 #include "scene/world/core/components/ai_commander.hpp"
 #include "scene/world/core/components/building.hpp"
@@ -601,4 +605,29 @@ TEST(AiCommanderCodec, AnOldSaveWithoutTraitsKeepsTheDefaults) {
     // Then
     EXPECT_FLOAT_EQ(registry.get<world::AiCommander>(id)->aggressiveness, 0.5f);
     EXPECT_FLOAT_EQ(registry.get<world::AiCommander>(id)->conservativeness, 0.5f);
+}
+
+TEST(WorldSerializer, ASoldiersAugmentsSurviveASaveWithTheirHealthAboveTheHumanMaximum) {
+    // Given: a plated soldier with ocular implants, 130 of its 150 health left
+    Fixture f;
+    const core::EntityId soldier = *f.factory.spawn(f.registry, world::SoldierArchetype, "Soldier");
+    world::install_augment(f.registry, soldier, world::Augment::DermalPlating);
+    world::install_augment(f.registry, soldier, world::Augment::OcularImplant);
+    f.registry.get<world::Health>(soldier)->current = 130;
+    const auto records = f.serializer.snapshot(f.registry);
+
+    // When
+    core::Registry loaded;
+    f.serializer.restore(loaded, records);
+
+    // Then
+    core::EntityId restored = 0;
+    loaded.each<world::PassiveSkills>([&](core::EntityId id, const world::PassiveSkills&) { restored = id; });
+    ASSERT_NE(restored, 0u);
+    const auto& skills = *loaded.get<world::PassiveSkills>(restored);
+    EXPECT_TRUE(skills.has("Dermal Plating"));
+    EXPECT_TRUE(skills.has("Ocular Implant"));
+    EXPECT_EQ(world::augment_level(skills), world::AugmentLevel::Enhanced);
+    EXPECT_EQ(loaded.get<world::Health>(restored)->max, 150);
+    EXPECT_EQ(loaded.get<world::Health>(restored)->current, 130);
 }

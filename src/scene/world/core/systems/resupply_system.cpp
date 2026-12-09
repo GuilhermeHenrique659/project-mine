@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 
+#include "scene/world/core/approach.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/fuel_tank.hpp"
 #include "scene/world/core/components/liquid_inventory.hpp"
@@ -20,33 +21,10 @@
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
-#include "scene/world/core/pathfinding/pathfinder.hpp"
 
 namespace world {
 
 namespace {
-
-// The free tiles touching a building's footprint (its first ring), row by row.
-std::vector<TileCoord> tiles_around(const Building& building, const BlockedFn& is_blocked) {
-    std::vector<TileCoord> tiles;
-    const int left = building.tile.x - 1;
-    const int top = building.tile.y - 1;
-    const int right = building.tile.x + building.size.width;
-    const int bottom = building.tile.y + building.size.height;
-    for (int y = top; y <= bottom; ++y) {
-        for (int x = left; x <= right; ++x) {
-            const bool border = x == left || x == right || y == top || y == bottom;
-            if (border && !is_blocked({x, y})) {
-                tiles.push_back({x, y});
-            }
-        }
-    }
-    return tiles;
-}
-
-int distance_squared(TileCoord a, TileCoord b) {
-    return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
-}
 
 // Whether the soldier lacks a weapon or ammo.
 bool needs_supplies(const SolidInventory& soldier) {
@@ -231,10 +209,6 @@ void ResupplySystem::resupply_player_vehicle(const VehicleResupplyRequested& req
     resupply_vehicle(registry_, request.vehicle, supply_in_reach(registry_, request.vehicle));
 }
 
-bool ResupplySystem::is_blocked(TileCoord tile) const {
-    return building_at(registry_, tile) != 0 || terrain_.tile_at(tile) == TileType::Water;
-}
-
 void ResupplySystem::order(const UnitsResupplyRequested& request) {
     if (!registry_.has<Building>(request.supply) || !registry_.has<Supply>(request.supply)) {
         return;
@@ -262,19 +236,9 @@ void ResupplySystem::send(core::EntityId soldier, core::EntityId supply) {
     if (distance_to_building(registry_, supply, point) <= reach_of(registry_, soldier)) {
         return;
     }
-    const BlockedFn blocked = [this](TileCoord tile) { return is_blocked(tile); };
-    const TileCoord start = tile_containing(point);
     // The nearest free tile beside the building; update() drops the order without a path.
-    std::vector<TileCoord> goals = tiles_around(*registry_.get<Building>(supply), blocked);
-    std::sort(goals.begin(), goals.end(), [start](TileCoord a, TileCoord b) {
-        return distance_squared(start, a) < distance_squared(start, b);
-    });
-    for (const TileCoord goal : goals) {
-        auto path = find_path(start, goal, blocked);
-        if (path) {
-            registry_.add(soldier, PathFollower{std::move(*path)});
-            return;
-        }
+    if (auto path = path_beside(registry_, terrain_, point, supply)) {
+        registry_.add(soldier, PathFollower{std::move(*path)});
     }
 }
 
@@ -300,8 +264,9 @@ void ResupplySystem::seek_supplies() {
     std::vector<std::pair<core::EntityId, core::EntityId>> sends;
     registry_.each<Soldier, Position, SolidInventory>(
         [&](core::EntityId id, const Soldier&, const Position& position, const SolidInventory& carried) {
+            // A soldier at (or on its way to) an Augmentation Facility stays for its augment.
             if (registry_.has<ResupplyOrder>(id) || registry_.has<PathFollower>(id) ||
-                !needs_supplies(carried)) {
+                registry_.has<AugmentOrder>(id) || !needs_supplies(carried)) {
                 return;
             }
             if (const core::EntityId supply = nearest_supply(id, position.point, carried)) {

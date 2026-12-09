@@ -25,7 +25,7 @@ namespace world {
 // build() turns the facts into the Construction and its Blueprint: a SolidInventory (general
 // slots + one filtered section per solid input or fuel) and/or a LiquidInventory (tank(), plus a
 // filtered tank per liquid input or product), a Producer + BuildingStatus when it
-// produces, Staffing, PowerConsumer, Generator, Housing, Recruiter, Supply and
+// produces, Staffing, PowerConsumer, Generator, Housing, Recruiter, Supply, Augmenter and
 // Health (every building has one; see health()) and TrainingTarget when given.
 class ConstructionBuilder {
 public:
@@ -90,6 +90,8 @@ public:
     ConstructionBuilder& stores(Item item, std::size_t slots);
     // Soldiers resupply at it (Supply): a filtered section of `slots` for Weapon and one for Ammo.
     ConstructionBuilder& supplies(std::size_t slots = InputSlots);
+    // Installs augments in units (Augmenter, see AugmentSystem); its stock comes from stores().
+    ConstructionBuilder& augments();
     // It can be shot for practice: TrainingTarget, restored to full health instead of destroyed.
     ConstructionBuilder& training_target();
 
@@ -118,6 +120,7 @@ private:
     std::optional<int> houses_;
     bool recruits_ = false;
     bool supplies_ = false;
+    bool augments_ = false;
     bool training_target_ = false;
     std::optional<GeneratorSpec> generator_;
 

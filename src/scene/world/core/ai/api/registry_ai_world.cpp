@@ -13,6 +13,7 @@
 #include "scene/world/core/components/combat.hpp"
 #include "scene/world/core/components/hauler.hpp"
 #include "scene/world/core/components/military.hpp"
+#include "scene/world/core/components/passive_skills.hpp"
 #include "scene/world/core/components/path_follower.hpp"
 #include "scene/world/core/components/position.hpp"
 #include "scene/world/core/components/power.hpp"
@@ -25,6 +26,8 @@
 #include "scene/world/core/events/worker_events.hpp"
 #include "scene/world/core/faction.hpp"
 #include "scene/world/core/occupancy.hpp"
+#include "scene/world/core/selection.hpp"
+#include "scene/world/core/systems/augment_system.hpp"
 #include "scene/world/core/systems/production_system.hpp"
 
 namespace world {
@@ -46,6 +49,7 @@ void RegistryAiWorld::send(const AiCommand& command) {
         void operator()(const Recruit& c) const { bus.publish(SoldierRecruitRequested{c.barracks}); }
         void operator()(const Attack& c) const { bus.publish(UnitsAttackRequested{c.units, c.target}); }
         void operator()(const Move& c) const { bus.publish(UnitsMoveRequested{c.units, c.tile}); }
+        void operator()(const AugmentUnits& c) const { bus.publish(UnitsAugmentRequested{c.units, c.facility}); }
     };
     std::visit(Publish{bus_}, command);
 }
@@ -527,6 +531,45 @@ std::vector<core::EntityId> RegistryAiWorld::armed_soldiers(FactionId faction) c
     return world::armed_soldiers(registry_, faction);
 }
 
+std::vector<AiAugmenter> RegistryAiWorld::augmenters(FactionId faction) const {
+    std::vector<AiAugmenter> found;
+    registry_.each<Augmenter, SolidInventory>([&](core::EntityId id, Augmenter&, SolidInventory& stock) {
+        // A soldier sent to an unpowered facility would wait there with no end.
+        if (owner_of(registry_, id) != faction || registry_.has<ConstructionSite>(id) ||
+            !augmenter_powered(registry_, id)) {
+            return;
+        }
+        AiAugmenter facility{id, {}, 0};
+        for (int i = 0; i <= static_cast<int>(LastAugment); ++i) {
+            if (can_afford_augment(stock, static_cast<Augment>(i))) {
+                facility.affordable.push_back(static_cast<Augment>(i));
+            }
+        }
+        found.push_back(std::move(facility));
+    });
+    registry_.each<AugmentOrder>([&](core::EntityId, AugmentOrder& order) {
+        for (AiAugmenter& facility : found) {
+            facility.incoming += facility.id == order.facility ? 1 : 0;
+        }
+    });
+    return found;
+}
+
+std::vector<AiAugmentable> RegistryAiWorld::augmentable_soldiers(FactionId faction) const {
+    std::vector<AiAugmentable> found;
+    registry_.each<Soldier, PassiveSkills>([&](core::EntityId id, Soldier&, PassiveSkills& skills) {
+        if (owner_of(registry_, id) != faction || !takes_orders(registry_, id) || registry_.has<PathFollower>(id) ||
+            registry_.has<AttackOrder>(id) || registry_.has<ResupplyOrder>(id) ||
+            registry_.has<AugmentOrder>(id)) {
+            return;
+        }
+        if (const auto next = next_augment(skills)) {
+            found.push_back({id, *next});
+        }
+    });
+    return found;
+}
+
 core::EntityId RegistryAiWorld::attack_target(FactionId faction, core::EntityId preferred) const {
     return choose_target(registry_, faction, *home_of(faction), preferred, fog_);
 }
@@ -542,7 +585,8 @@ std::vector<core::EntityId> RegistryAiWorld::idle_far_from_home(
     std::vector<core::EntityId> far;
     for (const core::EntityId soldier : soldiers) {
         const auto* position = registry_.get<Position>(soldier);
-        if (position == nullptr || registry_.has<PathFollower>(soldier) || registry_.has<ResupplyOrder>(soldier)) {
+        if (position == nullptr || registry_.has<PathFollower>(soldier) || registry_.has<ResupplyOrder>(soldier) ||
+            registry_.has<AugmentOrder>(soldier)) {
             continue;
         }
         const TileCoord at = tile_containing(position->point);

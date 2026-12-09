@@ -50,6 +50,7 @@ bool board(core::Registry& registry, core::EntityId vehicle_id, core::EntityId p
     registry.remove<AttackOrder>(passenger);
     registry.remove<ResupplyOrder>(passenger);
     registry.remove<BoardOrder>(passenger);
+    registry.remove<AugmentOrder>(passenger);
     registry.remove<Selected>(passenger);
     if (Mover* mover = registry.get<Mover>(passenger)) {
         mover->direction = {};

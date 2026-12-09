@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/registry.hpp"
 #include "scene/world/core/isometric.hpp"
 
 namespace world {
@@ -15,5 +16,9 @@ struct Mover {
 
 // How much faster a running mover is than a walking one.
 constexpr float RunSpeedMultiplier = 2.0f;
+
+// How fast the mover goes now, in tiles per second: its speed, doubled while running, after
+// the entity's passive skills (Attribute::MoveSpeed). Every walking system moves by this.
+float walk_speed(const core::Registry& registry, core::EntityId id, const Mover& mover);
 
 } // namespace world

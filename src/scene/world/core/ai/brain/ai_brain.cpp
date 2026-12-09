@@ -48,6 +48,8 @@ void AiBrain::think(FactionId faction, float clock) {
            faction, clock);
     recruit(world_, faction, priorities.army_per_barracks);
     exterminate(world_, memory, priorities, faction, *home);
+    // After the attack orders: only the soldiers left at home go under the knife.
+    augment(world_, faction);
 }
 
 } // namespace world

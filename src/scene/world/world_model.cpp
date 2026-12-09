@@ -51,6 +51,7 @@
 #include "scene/world/core/components/selected.hpp"
 #include "scene/world/core/selection.hpp"
 #include "scene/world/core/systems/move_order_system.hpp"
+#include "scene/world/core/systems/augment_system.hpp"
 #include "scene/world/core/systems/resupply_system.hpp"
 #include "scene/world/core/systems/path_follow_system.hpp"
 #include "scene/world/core/systems/unit_traffic_system.hpp"
@@ -138,6 +139,8 @@ WorldModel::WorldModel(event::EventBus& bus, game::SaveGame save, ::world::HitRo
     // Move orders give the soldiers a path of their own, walked like a route.
     systems_.push_back(std::make_unique<::world::MoveOrderSystem>(registry_, bus_, terrain_));
     systems_.push_back(std::make_unique<::world::ResupplySystem>(registry_, bus_, terrain_));
+    // Like resupply: gives its trips a path before the walkers move this tick.
+    systems_.push_back(std::make_unique<::world::AugmentSystem>(registry_, bus_, terrain_));
     systems_.push_back(std::make_unique<::world::RouteFollowSystem>(registry_, routes_));
     systems_.push_back(std::make_unique<::world::PathFollowSystem>(registry_));
     systems_.push_back(std::make_unique<::world::UnitTrafficSystem>(registry_));
@@ -218,10 +221,27 @@ void WorldModel::run_tick() {
 }
 
 void WorldModel::zoom_camera(float steps) {
-    if (!ui_.wheel_reaches_world()) {
+    if (!ui_.wheel_reaches_world() || augmenting_unit() != 0) {
         return;
     }
     camera_.zoom_by(steps);
+}
+
+core::EntityId WorldModel::augmenting_unit() const {
+    if (ui_.is_paused()) {
+        return 0;
+    }
+    return ::world::augmenting_unit(registry_, faction());
+}
+
+void WorldModel::cancel() {
+    // The map and the dev tools are drawn over the augment panel: they close first.
+    const core::EntityId waiting = augmenting_unit();
+    if (waiting == 0 || ui_.is_map_open() || ui_.is_dev_tools_open()) {
+        ui_.cancel();
+        return;
+    }
+    enqueue(::world::AugmentCancelRequested{waiting});
 }
 
 ::world::FactionId WorldModel::faction() const {
@@ -429,11 +449,17 @@ void WorldModel::order_units(::world::TileCoord tile) {
             return;
         }
     }
-    const core::EntityId supply = ::world::building_at(registry_, tile);
-    if (supply != 0 && registry_.has<::world::Supply>(supply) &&
-        ::world::same_faction(registry_, player_, supply)) {
-        enqueue(::world::UnitsResupplyRequested{units, supply});
-        return;
+    const core::EntityId building = ::world::building_at(registry_, tile);
+    if (building != 0 && ::world::same_faction(registry_, player_, building)) {
+        // An Augmentation Facility: they wait there for the player to choose their augment.
+        if (registry_.has<::world::Augmenter>(building)) {
+            enqueue(::world::UnitsAugmentRequested{units, building, true});
+            return;
+        }
+        if (registry_.has<::world::Supply>(building)) {
+            enqueue(::world::UnitsResupplyRequested{units, building});
+            return;
+        }
     }
     const core::EntityId target = ::world::shootable_at(registry_, tile, player_);
     if (target == 0 || std::find(units.begin(), units.end(), target) != units.end()) {

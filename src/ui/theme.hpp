@@ -104,6 +104,11 @@ inline Style close_button_style() {
     return quit_button_style().with_font_size(24).with_padding(Insets::symmetric(6.0f, 14.0f));
 }
 
+// A ProgressBar: dark track, green fill, outlined.
+inline Style progress_bar_style() {
+    return Style{}.with_background(Field).with_foreground(GreenFace).with_border(Outline, 2.0f).with_height(18.0f);
+}
+
 inline Style card_style() {
     return Style{}
         .with_background(Panel)

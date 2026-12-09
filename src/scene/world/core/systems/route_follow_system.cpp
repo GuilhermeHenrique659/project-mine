@@ -106,7 +106,7 @@ RouteFollowSystem::RouteFollowSystem(core::Registry& registry, const RouteNetwor
 
 void RouteFollowSystem::update(float delta_time) {
     registry_.each<RouteFollower, Position, Mover>(
-        [&](core::EntityId, RouteFollower& follower, Position& position, Mover& mover) {
+        [&](core::EntityId id, RouteFollower& follower, Position& position, Mover& mover) {
             mover.direction = {};
             const Route* route = network_.find(follower.route);
             if (route == nullptr || !route->reachable()) {
@@ -118,7 +118,7 @@ void RouteFollowSystem::update(float delta_time) {
             }
             follower.waypoint = std::min(follower.waypoint, route->tiles.size() - 1);
 
-            const float speed = mover.running ? mover.speed * RunSpeedMultiplier : mover.speed;
+            const float speed = walk_speed(registry_, id, mover);
             const float step = std::max(speed * delta_time, ArriveEpsilon);
             WorldPoint target = target_of(*route, follower, follower.waypoint);
             const bool final = is_final(follower, follower.waypoint, route->tiles.size());

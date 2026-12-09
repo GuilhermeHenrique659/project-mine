@@ -66,6 +66,16 @@ public:
     void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;
 };
 
+// "augments": the augments a unit holds (their skill names, comma separated; see
+// augments.hpp). On read each known name is installed again (install_augment(), which also
+// raises the Health max), so it must run before the HealthCodec; unknown names are skipped.
+// Other passive skills are not saved.
+class AugmentsCodec : public ComponentCodec {
+public:
+    void write(const core::Registry& registry, core::EntityId id, Fields& fields) const override;
+    void read(core::Registry& registry, core::EntityId id, const Fields& fields) const override;
+};
+
 // "construction.progress" while a building is unfinished. On read (buildings only), a
 // missing value means it was finished, so the site is removed; the effort comes from the
 // catalog, not the save.

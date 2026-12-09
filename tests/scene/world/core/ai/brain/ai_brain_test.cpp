@@ -720,3 +720,51 @@ TEST(AiBrain, TheScoutIsNotCalledBackHome) {
     ASSERT_NE(home, moves.end());
     EXPECT_EQ(home->units, (std::vector<core::EntityId>{5}));
 }
+
+TEST(AiBrain, AFacilityTakesOneIdleSoldierWhoseNextAugmentItsStockPaysFor) {
+    // Given: soldier 30 needs arm servos (not in stock), 31 and 32 need plating (in stock)
+    test::FakeAiWorld fake;
+    fake.facilities = {{50, {Augment::DermalPlating, Augment::LegActuators}, 0}};
+    fake.augmentable = {{30, Augment::ArmServos}, {31, Augment::DermalPlating}, {32, Augment::DermalPlating}};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    const std::vector<AugmentUnits> sent = fake.sent_of<AugmentUnits>();
+    ASSERT_EQ(sent.size(), 1u);
+    EXPECT_EQ(sent[0].units, std::vector<core::EntityId>{31});
+    EXPECT_EQ(sent[0].facility, 50u);
+}
+
+TEST(AiBrain, AFacilityWithASoldierOnTheWayTakesNoOther) {
+    // Given
+    test::FakeAiWorld fake;
+    fake.facilities = {{50, {Augment::DermalPlating}, 1}};
+    fake.augmentable = {{31, Augment::DermalPlating}};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    EXPECT_TRUE(fake.sent_of<AugmentUnits>().empty());
+}
+
+TEST(AiBrain, TwoFacilitiesTakeTwoDifferentSoldiers) {
+    // Given
+    test::FakeAiWorld fake;
+    fake.facilities = {{50, {Augment::DermalPlating}, 0}, {51, {Augment::DermalPlating}, 0}};
+    fake.augmentable = {{31, Augment::DermalPlating}, {32, Augment::DermalPlating}};
+    AiBrain brain(fake, {});
+
+    // When
+    brain.think(Faction, 0.0f);
+
+    // Then
+    const std::vector<AugmentUnits> sent = fake.sent_of<AugmentUnits>();
+    ASSERT_EQ(sent.size(), 2u);
+    EXPECT_EQ(sent[0].units, std::vector<core::EntityId>{31});
+    EXPECT_EQ(sent[1].units, std::vector<core::EntityId>{32});
+}

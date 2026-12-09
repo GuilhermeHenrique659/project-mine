@@ -17,8 +17,7 @@ namespace {
 constexpr float ArriveEpsilon = 0.001f;
 
 // A walker: steps onto each centre and stands exactly on the last.
-bool walk(PathFollower& follower, Position& position, Mover& mover, float delta_time) {
-    const float speed = mover.running ? mover.speed * RunSpeedMultiplier : mover.speed;
+bool walk(PathFollower& follower, Position& position, Mover& mover, float speed, float delta_time) {
     const float step = std::max(speed * delta_time, ArriveEpsilon);
     while (follower.waypoint < follower.tiles.size()) {
         const WorldPoint target = centre_of(follower.tiles[follower.waypoint]);
@@ -99,8 +98,10 @@ void PathFollowSystem::update(float delta_time) {
     registry_.each<PathFollower, Position, Mover>(
         [&](core::EntityId id, PathFollower& follower, Position& position, Mover& mover) {
             mover.direction = {};
-            const bool done = registry_.has<Drive>(id) ? steer(follower, position, mover)
-                                                       : walk(follower, position, mover, delta_time);
+            const bool done =
+                registry_.has<Drive>(id)
+                    ? steer(follower, position, mover)
+                    : walk(follower, position, mover, walk_speed(registry_, id, mover), delta_time);
             if (done) {
                 arrived.push_back(id);
             }

@@ -93,7 +93,7 @@ void CharacterMoveSystem::update(float delta_time) {
             const float magnitude = length(mover.direction);
             const bool moving = magnitude > 0.0f;
             if (moving) {
-                const float speed = mover.running ? mover.speed * RunSpeedMultiplier : mover.speed;
+                const float speed = walk_speed(registry_, id, mover);
                 const float step = speed * delta_time / magnitude;
                 move(id, position, {mover.direction.x * step, mover.direction.y * step});
                 // It looks where it walks; standing still keeps the last facing.

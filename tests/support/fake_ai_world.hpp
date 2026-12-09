@@ -28,6 +28,8 @@ public:
     world::AiSoldierCount soldiers{};
     std::vector<world::AiRecruiter> barracks;
     std::vector<core::EntityId> armed;
+    std::vector<world::AiAugmenter> facilities;
+    std::vector<world::AiAugmentable> augmentable;
     core::EntityId target = 0;
     std::map<core::EntityId, core::EntityId> orders;
     mutable int site_queries = 0;
@@ -163,6 +165,8 @@ public:
     world::AiSoldierCount soldier_count(world::FactionId) const override { return soldiers; }
     std::vector<world::AiRecruiter> recruiters(world::FactionId) const override { return barracks; }
     std::vector<core::EntityId> armed_soldiers(world::FactionId) const override { return armed; }
+    std::vector<world::AiAugmenter> augmenters(world::FactionId) const override { return facilities; }
+    std::vector<world::AiAugmentable> augmentable_soldiers(world::FactionId) const override { return augmentable; }
     core::EntityId attack_target(world::FactionId, core::EntityId) const override { return target; }
     core::EntityId attack_order_of(core::EntityId soldier) const override {
         const auto order = orders.find(soldier);

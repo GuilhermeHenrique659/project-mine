@@ -34,6 +34,7 @@ std::string_view building_type_key(BuildingType type) {
         case BuildingType::VehicleFactory: return "VehicleFactory";
         case BuildingType::Refinery: return "Refinery";
         case BuildingType::StorageOutpost: return "StorageOutpost";
+        case BuildingType::AugmentationFacility: return "AugmentationFacility";
         case BuildingType::Headquarters: break;
     }
     return "Headquarters";
@@ -97,6 +98,9 @@ std::optional<BuildingType> parse_building_type(std::string_view key) {
     }
     if (key == building_type_key(BuildingType::StorageOutpost)) {
         return BuildingType::StorageOutpost;
+    }
+    if (key == building_type_key(BuildingType::AugmentationFacility)) {
+        return BuildingType::AugmentationFacility;
     }
     return std::nullopt;
 }
@@ -231,6 +235,16 @@ const std::vector<ConstructionGroup>& construction_catalog() {
                  .cost(items::IronOre, 100).effort(200.0f).needs_headquarters()
                  .supplies(20)
                  .stores(items::Fuel, 50)
+                 .build(),
+             ConstructionBuilder{"Augmentation Facility", "icon_augmentation_facility"}
+                 .type(BuildingType::AugmentationFacility).size(8, 8)
+                 .cost(items::Steel, 200).cost(items::Electronics, 100).cost(items::Tool, 50)
+                 .effort(1200.0f).needs_headquarters()
+                 .augments()
+                 .storage(0)
+                 .stores(items::Steel, 2).stores(items::Electronics, 2).stores(items::Tool, 2)
+                 .stores(items::Weapon, 5).stores(items::Ammo, 2)
+                 .power(300.0f)
                  .build(),
              ConstructionBuilder{"Vehicle Factory", "icon_vehicle_factory"}
                  .type(BuildingType::VehicleFactory).size(12, 12).claims(10).health(1350)

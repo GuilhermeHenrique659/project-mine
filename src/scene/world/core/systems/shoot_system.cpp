@@ -17,6 +17,7 @@
 #include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/entities/vehicle.hpp"
 #include "scene/world/core/aiming.hpp"
+#include "scene/world/core/components/passive_skills.hpp"
 #include "scene/world/core/damage.hpp"
 #include "scene/world/core/events/combat_events.hpp"
 #include "scene/world/core/events/military_events.hpp"
@@ -175,19 +176,22 @@ void ShootSystem::shoot(core::EntityId shooter_id, core::EntityId target) {
     }
     inventory->remove(items::Ammo, 1);
     shooter->cooldown = weapon->cooldown;
-    const bool hit = roll_() < hit_chance(*weapon, shooter->experience);
+    WeaponStats skilled = *weapon;
+    skilled.accuracy = attribute_of(registry_, shooter_id, Attribute::Accuracy, weapon->accuracy);
+    const bool hit = roll_() < hit_chance(skilled, shooter->experience);
     ++shooter->experience;
     bus_.publish(ShotFired{shooter_id, target, hit});
     if (!hit) {
         return;
     }
+    const int damage = shot_damage(registry_, shooter_id, weapon->damage);
     if (weapon->blast_radius <= 0.0f) {
-        apply_damage(registry_, target, weapon->damage);
+        apply_damage(registry_, target, damage);
         return;
     }
     // The shell bursts on the target: everything within the blast is hurt, not only it.
     for (const core::EntityId id : in_blast(registry_, to->point, weapon->blast_radius, shooter_id)) {
-        apply_damage(registry_, id, weapon->damage);
+        apply_damage(registry_, id, damage);
     }
 }
 

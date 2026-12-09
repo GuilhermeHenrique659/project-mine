@@ -6,6 +6,7 @@
 #include "scene/world/core/components/facing.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/components/mover.hpp"
+#include "scene/world/core/components/passive_skills.hpp"
 #include "scene/world/core/components/position.hpp"
 
 namespace world {
@@ -19,6 +20,7 @@ core::EntityId spawn_character(core::Registry& registry, std::string label, Worl
     registry.add(id, SolidInventory{CharacterInventorySlots});
     registry.add(id, Builder{});
     registry.add(id, Health{});
+    registry.add(id, PassiveSkills{});
     return id;
 }
 

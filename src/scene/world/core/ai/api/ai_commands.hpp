@@ -51,6 +51,12 @@ struct Move {
     TileCoord tile{};
 };
 
-using AiCommand = std::variant<AssignWorkers, RequestHaulers, Build, Recruit, Attack, Move>;
+// Sends units to an Augmentation Facility for their next augment (UnitsAugmentRequested).
+struct AugmentUnits {
+    std::vector<core::EntityId> units;
+    core::EntityId facility = 0;
+};
+
+using AiCommand = std::variant<AssignWorkers, RequestHaulers, Build, Recruit, Attack, Move, AugmentUnits>;
 
 } // namespace world

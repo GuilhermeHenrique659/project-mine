@@ -3,6 +3,10 @@
 #include <cmath>
 
 #include "core/registry.hpp"
+#include "scene/world/core/augments.hpp"
+#include "scene/world/core/components/military.hpp"
+#include "scene/world/core/components/path_follower.hpp"
+#include "scene/world/core/entities/soldier.hpp"
 #include "scene/world/core/ai/ai_tuning.hpp"
 #include "scene/world/core/territory.hpp"
 #include "event/event_bus.hpp"
@@ -11,6 +15,7 @@
 #include "scene/world/core/ai/ai_military.hpp"
 #include "scene/world/core/components/building.hpp"
 #include "scene/world/core/components/power.hpp"
+#include "scene/world/core/components/vehicle.hpp"
 #include "scene/world/core/components/worker.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/construction/construction.hpp"
@@ -239,4 +244,69 @@ TEST(RegistryAiWorld, WithAFogOnlyBuildingsTheFactionKnowsOfAreAttackTargets) {
     // Then
     EXPECT_EQ(unseen, 0u);
     EXPECT_EQ(fogged.attack_target(Owner, 0), storage);
+}
+
+TEST(RegistryAiWorld, AugmentersListWhatEachFinishedFacilityCanPayAndWhoIsHeadingThere) {
+    // Given: a finished facility holding the plating's steel and tools, an unfinished one, and
+    // a soldier ordered to the first
+    Base base;
+    const core::EntityId facility = base.place(world::BuildingType::AugmentationFacility, {10, 10});
+    base.place(world::BuildingType::AugmentationFacility, {30, 10}, false);
+    auto& stock = *base.registry.get<world::SolidInventory>(facility);
+    stock.add(world::items::Steel, 30);
+    stock.add(world::items::Tool, 10);
+    const core::EntityId soldier = world::spawn_soldier(base.registry, "Soldier", {0.5f, 0.5f});
+    world::set_owner(base.registry, soldier, Owner);
+    base.registry.add(soldier, world::AugmentOrder{facility, 0.0f, std::nullopt, false});
+
+    // When
+    const std::vector<world::AiAugmenter> found = base.view.augmenters(Owner);
+
+    // Then
+    ASSERT_EQ(found.size(), 1u);
+    EXPECT_EQ(found[0].id, facility);
+    EXPECT_EQ(found[0].affordable, std::vector<world::Augment>{world::Augment::DermalPlating});
+    EXPECT_EQ(found[0].incoming, 1);
+}
+
+TEST(RegistryAiWorld, AnUnpoweredFacilityIsNotAnAugmenter) {
+    // Given: a soldier sent there would wait with no end
+    Base base;
+    const core::EntityId facility = base.place(world::BuildingType::AugmentationFacility, {10, 10});
+    base.registry.get<world::PowerConsumer>(facility)->share = 0.0f;
+
+    // When
+    const std::vector<world::AiAugmenter> found = base.view.augmenters(Owner);
+
+    // Then
+    EXPECT_TRUE(found.empty());
+}
+
+TEST(RegistryAiWorld, AugmentableSoldiersAreTheIdleOnesNotYetSynthetic) {
+    // Given: an idle plated soldier, a walking one, a synthetic one, one riding in a vehicle and a rival's
+    Base base;
+    const auto soldier = [&](world::FactionId faction) {
+        const core::EntityId id = world::spawn_soldier(base.registry, "Soldier", {0.5f, 0.5f});
+        world::set_owner(base.registry, id, faction);
+        return id;
+    };
+    const core::EntityId plated = soldier(Owner);
+    world::install_augment(base.registry, plated, world::Augment::DermalPlating);
+    const core::EntityId walking = soldier(Owner);
+    base.registry.add(walking, world::PathFollower{{{1, 1}}});
+    const core::EntityId synthetic = soldier(Owner);
+    for (int i = 0; i <= static_cast<int>(world::LastAugment); ++i) {
+        world::install_augment(base.registry, synthetic, static_cast<world::Augment>(i));
+    }
+    const core::EntityId riding = soldier(Owner);
+    base.registry.add(riding, world::Passenger{99});
+    soldier(world::FactionId{4});
+
+    // When
+    const std::vector<world::AiAugmentable> found = base.view.augmentable_soldiers(Owner);
+
+    // Then
+    ASSERT_EQ(found.size(), 1u);
+    EXPECT_EQ(found[0].soldier, plated);
+    EXPECT_EQ(found[0].next, world::Augment::LegActuators);
 }

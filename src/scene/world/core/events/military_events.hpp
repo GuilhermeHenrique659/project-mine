@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "core/entity.hpp"
+#include "scene/world/core/augments.hpp"
 #include "scene/world/core/isometric.hpp"
 
 namespace world {
@@ -34,6 +35,29 @@ struct UnitsApproachRequested {
 struct UnitsResupplyRequested {
     std::vector<core::EntityId> units;
     core::EntityId supply = 0;
+};
+
+// Units (soldiers) are ordered to an Augmentation Facility (an Augmenter) to have an augment
+// installed there (see AugmentSystem). With `choose` (the player's order) each waits beside
+// the facility for an AugmentChoiceRequested; without it (the AI) it gets its next augment in order.
+struct UnitsAugmentRequested {
+    std::vector<core::EntityId> units;
+    core::EntityId facility = 0;
+    bool choose = false;
+};
+
+// The player picks the augment a soldier waiting at its facility gets (the augment panel's
+// Install button). Ignored unless the soldier waits for a choice, does not hold it yet and the
+// facility's stock can pay it.
+struct AugmentChoiceRequested {
+    core::EntityId unit = 0;
+    Augment augment = Augment::DermalPlating;
+};
+
+// The player sends a soldier waiting at its facility away without an augment (the augment
+// panel's close button): its AugmentOrder is dropped.
+struct AugmentCancelRequested {
+    core::EntityId unit = 0;
 };
 
 // The player asks to resupply the vehicle they sit in from a supply within reach (the

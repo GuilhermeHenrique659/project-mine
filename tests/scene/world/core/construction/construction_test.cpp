@@ -292,3 +292,30 @@ TEST(ConstructionCatalog, StorageOutpostIsAnUnpoweredSupplyHoldingOnlyWeaponsAmm
     EXPECT_EQ(fuel_left, 1000);
     EXPECT_EQ(oil_left, 10);
 }
+
+TEST(ConstructionCatalog, AugmentationFacilityHoldsOnlyWhatAugmentsCostAndIsNoSupply) {
+    // Given
+    const world::Construction* facility =
+        world::find_construction(world::BuildingType::AugmentationFacility);
+    ASSERT_NE(facility, nullptr);
+    ASSERT_NE(facility->blueprint.find<world::SolidInventory>(), nullptr);
+    world::SolidInventory stock = *facility->blueprint.find<world::SolidInventory>();
+
+    // When
+    const int steel_left = stock.add(world::items::Steel, 300);
+    const int electronics_left = stock.add(world::items::Electronics, 300);
+    const int tools_left = stock.add(world::items::Tool, 300);
+    const int weapons_left = stock.add(world::items::Weapon, 10);
+    const int ammo_left = stock.add(world::items::Ammo, 300);
+    const int ore_left = stock.add(world::items::IronOre, 10);
+
+    // Then: soldiers must not resupply from the augments' stock
+    EXPECT_NE(facility->blueprint.find<world::Augmenter>(), nullptr);
+    EXPECT_EQ(facility->blueprint.find<world::Supply>(), nullptr);
+    EXPECT_EQ(steel_left, 100);
+    EXPECT_EQ(electronics_left, 100);
+    EXPECT_EQ(tools_left, 100);
+    EXPECT_EQ(weapons_left, 5);
+    EXPECT_EQ(ammo_left, 100);
+    EXPECT_EQ(ore_left, 10);
+}
