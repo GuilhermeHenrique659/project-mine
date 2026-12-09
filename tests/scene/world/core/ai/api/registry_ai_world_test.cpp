@@ -257,7 +257,7 @@ TEST(RegistryAiWorld, AugmentersListWhatEachFinishedFacilityCanPayAndWhoIsHeadin
     stock.add(world::items::Tool, 10);
     const core::EntityId soldier = world::spawn_soldier(base.registry, "Soldier", {0.5f, 0.5f});
     world::set_owner(base.registry, soldier, Owner);
-    base.registry.add(soldier, world::AugmentOrder{facility, 0.0f});
+    base.registry.add(soldier, world::AugmentOrder{facility, 0.0f, std::nullopt, false});
 
     // When
     const std::vector<world::AiAugmenter> found = base.view.augmenters(Owner);

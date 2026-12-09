@@ -39,6 +39,9 @@ game::SaveGame facility_save(std::vector<std::pair<std::string, std::string>> so
     return save;
 }
 
+void install_and_wait(scene::world::WorldModel& model, scene::world::AugmentPanel& panel, FakeCanvas& canvas,
+                      FakePointer& pointer, ::world::Augment augment);
+
 class AugmentPanel : public testing::Test {
 protected:
     AugmentPanel() : model(bus, facility_save(), AlwaysHit), panel(model, pointer) {
@@ -105,21 +108,36 @@ TEST_F(AugmentPanel, ShowsTheHeldAugmentsAndOffersOnlyTheOthersTheStockPays) {
     EXPECT_FALSE(panel.install_button().enabled());
 }
 
-TEST_F(AugmentPanel, InstallAsksForThePickedAugmentAndTheSoldierStopsWaiting) {
+TEST_F(AugmentPanel, DuringTheInstallItCountsDownWithAProgressBarAndLocksTheChoice) {
     // Given
     send_soldier();
     click(*panel.options().option(::world::Augment::OcularImplant));
     const bool enabled = panel.install_button().enabled();
-
-    // When
     click(panel.install_button());
-    model.update(scene::world::SimulationTick);
+
+    // When: 4.5 s into the 10 s install
+    for (int i = 0; i < static_cast<int>(4.5f / scene::world::SimulationTick); ++i) {
+        model.update(scene::world::SimulationTick);
+    }
+    panel.layout(canvas, Screen);
 
     // Then
     EXPECT_TRUE(enabled);
-    const auto* order = model.registry().get<::world::AugmentOrder>(soldier);
-    ASSERT_NE(order, nullptr);
-    EXPECT_EQ(order->augment, ::world::Augment::OcularImplant);
+    EXPECT_TRUE(panel.visible());
+    EXPECT_EQ(panel.status_text(), "Installing Ocular Implant: 6 s left");
+    EXPECT_NEAR(panel.progress(), 0.45f, 0.02f);
+    EXPECT_FALSE(panel.install_button().enabled());
+    EXPECT_FALSE(panel.options().option(::world::Augment::LegActuators)->enabled());
+}
+
+TEST_F(AugmentPanel, ClosesOnceTheAugmentIsInstalled) {
+    // Given
+    send_soldier();
+
+    // When
+    install_and_wait(model, panel, canvas, *pointer, ::world::Augment::LegActuators);
+
+    // Then
     EXPECT_FALSE(panel.visible());
 }
 

@@ -35,6 +35,7 @@ Most quality fixes in this codebase so far were the same small helper written ag
 | Whether a world-screen click or the wheel reaches the world (no pause, menu, transfer or modal panel over it) | `model.ui().pointer_reaches_world()`, `model.ui().wheel_reaches_world()` | `scene/world/world_ui.hpp` |
 | The first and last tile that can be on screen | `scene::world::visible_tiles(projection, screen)` | `scene/world/render/visible_tiles.hpp` |
 | Which faction claims a tile | `world::claimant_at(registry, tile)` | `scene/world/core/territory.hpp` |
+| A bar filling as something progresses (a countdown, a load) | `ui::ProgressBar` / `ui::progress_bar()` | `ui/progress_bar.hpp` |
 | A thick line on screen | `ui::Canvas::fill_line()` | `ui/canvas.hpp` |
 | Numbers read from or written to a file | `text::parse<T>()` / `text::format()`, never `std::sto*` / `std::to_string` | `text/parse.hpp` |
 | Draw a texture in a loop | by `TextureId` / `SpriteFrame` (`graphics::draw_frame`), never by name | `graphics/sprite.hpp` |

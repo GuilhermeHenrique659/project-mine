@@ -51,11 +51,11 @@ bool can_afford_augment(const SolidInventory& stock, Augment augment) {
     return true;
 }
 
-core::EntityId waiting_for_augment(const core::Registry& registry, FactionId faction) {
+core::EntityId augmenting_unit(const core::Registry& registry, FactionId faction) {
     for (const core::Entity& entity : registry.entities()) {
         const auto* order = registry.get<AugmentOrder>(entity.id);
         const auto* position = registry.get<Position>(entity.id);
-        if (order == nullptr || position == nullptr || order->augment || registry.has<PathFollower>(entity.id) ||
+        if (order == nullptr || position == nullptr || !order->chosen_there || registry.has<PathFollower>(entity.id) ||
             owner_of(registry, entity.id) != faction || !at_facility(registry, *order, position->point)) {
             continue;
         }
@@ -108,7 +108,7 @@ void AugmentSystem::order(const UnitsAugmentRequested& request) {
         registry_.remove<PathFollower>(id);
         // The player's soldiers wait there for a choice; the AI's get the next in order.
         registry_.add(id, AugmentOrder{request.facility, 0.0f,
-                                       request.choose ? std::nullopt : next_augment(*skills)});
+                                       request.choose ? std::nullopt : next_augment(*skills), request.choose});
         if (distance_to_building(registry_, request.facility, point) <= AugmentReach) {
             continue;
         }

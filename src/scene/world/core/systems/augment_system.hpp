@@ -21,8 +21,9 @@ bool augmenter_powered(const core::Registry& registry, core::EntityId facility);
 bool can_afford_augment(const SolidInventory& stock, Augment augment);
 
 // The first soldier (lowest id) of `faction` standing at its facility with an AugmentOrder
-// that waits for the player's choice (no augment yet, arrived, facility finished); 0 for none.
-core::EntityId waiting_for_augment(const core::Registry& registry, FactionId faction);
+// chosen there (the player's; arrived, facility finished): waiting for the player's choice or having its augment
+// installed; 0 for none. What the augment panel shows.
+core::EntityId augmenting_unit(const core::Registry& registry, FactionId faction);
 
 // Installing augments at an Augmentation Facility (an Augmenter building).
 // On UnitsAugmentRequested, each soldier on foot (takes_orders()) of the facility's faction that is not Synthetic yet

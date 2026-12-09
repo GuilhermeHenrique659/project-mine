@@ -12,6 +12,7 @@
 #include "ui/button.hpp"
 #include "ui/composite.hpp"
 #include "ui/label.hpp"
+#include "ui/progress_bar.hpp"
 
 namespace scene::world {
 
@@ -21,11 +22,11 @@ struct AugmentPick {
     std::optional<::world::Augment> augment;
 };
 
-// The body of the AugmentPanel for the soldier ::world::waiting_for_augment() returns: its
+// The body of the AugmentPanel for the soldier ::world::augmenting_unit() returns: its
 // augment level, the augments it holds ("Installed", or "None") with their effect, then
 // one button per augment it lacks ("Choose an augment": name, effect and cost), disabled
-// while the facility's stock cannot pay it, the picked one green. Clicking one picks it in
-// `pick`. Rebuilt when the soldier or the augments it holds change; otherwise only the
+// while the facility's stock cannot pay it or an augment is being installed, the picked (or
+// installing) one green. Clicking one picks it in `pick`. Rebuilt when the soldier or the augments it holds change; otherwise only the
 // buttons' states are updated. The model and `pick` must outlive it.
 class AugmentOptions : public ui::Composite {
 public:
@@ -53,13 +54,17 @@ private:
     mutable std::map<::world::Augment, ui::Button*> options_; // owned by the tree
 };
 
-// The augment modal: shown while a soldier of the player waits at its Augmentation Facility
-// for a choice (::world::waiting_for_augment(), see UnitsAugmentRequested's `choose`) and the
-// game is not paused. A card in the middle of the screen: a title naming the soldier with
-// a red X, the AugmentOptions, and at the bottom right an "Install" button, enabled once
-// an augment is picked, that asks for it (::world::AugmentChoiceRequested). The X sends
-// the soldier away without one (::world::AugmentCancelRequested). With several soldiers
-// waiting it shows them one after another. It reads the mouse itself in update(), using
+// The augment modal: shown while a soldier of the player stands at its Augmentation Facility
+// sent there to choose (WorldModel::augmenting_unit(), see UnitsAugmentRequested's `choose`),
+// waiting for a choice or having it installed, and the game is not paused. A card in the
+// middle of the screen: a title naming the soldier with a red X, the AugmentOptions, then,
+// during the install, "Installing <augment>: N s left" over a progress bar filling over
+// AugmentSeconds; at the bottom a red notice while the facility has no power and, at the
+// right, an "Install" button, enabled once an augment is picked, the facility is powered
+// and nothing is being installed, that asks for it (::world::AugmentChoiceRequested). The X
+// sends the soldier away without one, also mid-install, paying nothing
+// (::world::AugmentCancelRequested). It closes when the augment is in; with several
+// soldiers there it shows them one after another. It reads the mouse itself in update(), using
 // the bounds of the last layout. The model must outlive it.
 class AugmentPanel : public Renderer {
 public:
@@ -81,6 +86,10 @@ public:
     const AugmentOptions& options() const { return *options_; }
     // The line left of the Install button: why it cannot install now, empty otherwise.
     std::string notice_text() const { return notice_->text(); }
+    // During the install: "Installing <augment>: N s left" and the share done (0 to 1);
+    // empty and 0 while the soldier waits for a choice.
+    std::string status_text() const { return status_->text(); }
+    float progress() const { return bar_->progress(); }
 
 private:
     AugmentPanel(const AugmentPanel&) = delete;
@@ -92,6 +101,9 @@ private:
     mutable AugmentPick pick_;
     std::unique_ptr<ui::Label> title_;
     std::unique_ptr<ui::Label> notice_;
+    // Shown only during the install.
+    std::unique_ptr<ui::Label> status_;
+    std::unique_ptr<ui::ProgressBar> bar_;
     std::unique_ptr<ui::Button> close_;
     std::unique_ptr<ui::Button> install_;
     std::unique_ptr<AugmentOptions> options_;

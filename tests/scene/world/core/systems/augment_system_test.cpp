@@ -207,7 +207,7 @@ TEST(AugmentSystem, ASoldierSentToChooseWaitsBesideTheFacilityWithoutAnAugment) 
     // Then
     EXPECT_EQ(f.level(soldier), world::AugmentLevel::Human);
     EXPECT_TRUE(f.registry.has<world::AugmentOrder>(soldier));
-    EXPECT_EQ(world::waiting_for_augment(f.registry, world::PlayerFaction), soldier);
+    EXPECT_EQ(world::augmenting_unit(f.registry, world::PlayerFaction), soldier);
 }
 
 TEST(AugmentSystem, TheChosenAugmentIsInstalledOutOfOrderAfterTenSeconds) {
@@ -221,10 +221,13 @@ TEST(AugmentSystem, TheChosenAugmentIsInstalledOutOfOrderAfterTenSeconds) {
     f.bus.publish(world::AugmentChoiceRequested{soldier, world::Augment::OcularImplant});
     f.system.update(9.9f);
     const bool early = f.registry.get<world::PassiveSkills>(soldier)->has("Ocular Implant");
+    const core::EntityId installing = world::augmenting_unit(f.registry, world::PlayerFaction);
     f.system.update(0.2f);
 
     // Then: 30 electronics and 10 tools paid, and it no longer waits
     EXPECT_FALSE(early);
+    EXPECT_EQ(installing, soldier);
+    EXPECT_EQ(world::augmenting_unit(f.registry, world::PlayerFaction), 0u);
     EXPECT_TRUE(f.registry.get<world::PassiveSkills>(soldier)->has("Ocular Implant"));
     EXPECT_FALSE(f.registry.get<world::PassiveSkills>(soldier)->has("Dermal Plating"));
     EXPECT_EQ(f.stock().count(world::items::Electronics), 170);
@@ -247,7 +250,7 @@ TEST(AugmentSystem, AChoiceAlreadyHeldOrNotAffordableIsIgnored) {
 
     // Then: still waiting for a choice it can have
     EXPECT_EQ(f.level(soldier), world::AugmentLevel::Augmented);
-    EXPECT_EQ(world::waiting_for_augment(f.registry, world::PlayerFaction), soldier);
+    EXPECT_EQ(world::augmenting_unit(f.registry, world::PlayerFaction), soldier);
 }
 
 TEST(AugmentSystem, ACancelSendsTheWaitingSoldierAway) {
@@ -261,10 +264,10 @@ TEST(AugmentSystem, ACancelSendsTheWaitingSoldierAway) {
 
     // Then
     EXPECT_FALSE(f.registry.has<world::AugmentOrder>(soldier));
-    EXPECT_EQ(world::waiting_for_augment(f.registry, world::PlayerFaction), 0u);
+    EXPECT_EQ(world::augmenting_unit(f.registry, world::PlayerFaction), 0u);
 }
 
-TEST(AugmentSystem, OnlyArrivedSoldiersOfTheFactionWaitForAChoice) {
+TEST(AugmentSystem, OnlyArrivedSoldiersOfTheFactionSentToChooseAreAugmenting) {
     // Given: one still walking, one sent by the AI way (no choice), one rival
     Fixture f;
     const core::EntityId walking = f.player_soldier({20.5f, 20.5f});
@@ -277,6 +280,23 @@ TEST(AugmentSystem, OnlyArrivedSoldiersOfTheFactionWaitForAChoice) {
     f.bus.publish(world::UnitsAugmentRequested{{automatic}, f.facility});
 
     // Then
-    EXPECT_EQ(world::waiting_for_augment(f.registry, world::PlayerFaction), 0u);
-    EXPECT_EQ(world::waiting_for_augment(f.registry, world::FactionId{2}), 0u);
+    EXPECT_EQ(world::augmenting_unit(f.registry, world::PlayerFaction), 0u);
+    EXPECT_EQ(world::augmenting_unit(f.registry, world::FactionId{2}), 0u);
+}
+
+TEST(AugmentSystem, CancellingDuringTheInstallPaysNothing) {
+    // Given: 5 s into the install
+    Fixture f;
+    const core::EntityId soldier = f.soldier_beside();
+    f.bus.publish(world::UnitsAugmentRequested{{soldier}, f.facility, true});
+    f.bus.publish(world::AugmentChoiceRequested{soldier, world::Augment::LegActuators});
+    f.system.update(5.0f);
+
+    // When
+    f.bus.publish(world::AugmentCancelRequested{soldier});
+    f.system.update(6.0f);
+
+    // Then
+    EXPECT_EQ(f.level(soldier), world::AugmentLevel::Human);
+    EXPECT_EQ(f.stock().count(world::items::Steel), 200);
 }

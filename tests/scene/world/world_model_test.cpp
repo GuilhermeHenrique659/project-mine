@@ -805,7 +805,7 @@ TEST(WorldModel, OrderingSelectedSoldiersOntoAnAugmentationFacilitySendsThemToCh
     const auto* order = model->registry().get<::world::AugmentOrder>(soldier);
     ASSERT_NE(order, nullptr);
     EXPECT_FALSE(order->augment.has_value());
-    EXPECT_EQ(model->augment_waiting(), soldier);
+    EXPECT_EQ(model->augmenting_unit(), soldier);
 }
 
 TEST(WorldModel, EscSendsTheSoldierWaitingForItsAugmentAwayInsteadOfPausing) {
@@ -821,7 +821,7 @@ TEST(WorldModel, EscSendsTheSoldierWaitingForItsAugmentAwayInsteadOfPausing) {
     // Then
     EXPECT_FALSE(model->ui().is_paused());
     EXPECT_FALSE(model->registry().has<::world::AugmentOrder>(soldier));
-    EXPECT_EQ(model->augment_waiting(), 0u);
+    EXPECT_EQ(model->augmenting_unit(), 0u);
 }
 
 TEST(WorldModel, EscClosesTheMapOverTheAugmentPanelFirst) {
@@ -836,7 +836,7 @@ TEST(WorldModel, EscClosesTheMapOverTheAugmentPanelFirst) {
 
     // Then
     EXPECT_FALSE(model->ui().is_map_open());
-    EXPECT_NE(model->augment_waiting(), 0u);
+    EXPECT_NE(model->augmenting_unit(), 0u);
 }
 
 TEST(WorldModel, ZoomingIsIgnoredWhileASoldierWaitsForItsAugment) {

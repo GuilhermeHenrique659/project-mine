@@ -150,13 +150,15 @@ void AugmentOptions::sync(const ui::Canvas&) const {
         shape_ = std::move(shape);
     }
     const ::world::SolidInventory* stock = facility_stock(registry, unit);
+    const auto* order = registry.get<::world::AugmentOrder>(unit);
+    const std::optional<::world::Augment> installing = order != nullptr ? order->augment : std::nullopt;
     for (const auto& [augment, button] : options_) {
         const bool affordable = stock != nullptr && ::world::can_afford_augment(*stock, augment);
-        if (!affordable && pick_.augment == augment) {
+        if (!affordable && pick_.augment == augment && !installing) {
             pick_.augment.reset();
         }
-        button->set_enabled(affordable);
-        button->set_style(option_style(pick_.augment == augment));
+        button->set_enabled(affordable && !installing);
+        button->set_style(option_style(installing ? installing == augment : pick_.augment == augment));
     }
 }
 
@@ -164,6 +166,8 @@ AugmentPanel::AugmentPanel(WorldModel& model, std::shared_ptr<const input::Point
     : model_(model), pointer_(std::move(pointer)) {
     title_ = ui::label("").style(ui::theme::label_style().with_font_size(TitleFontSize)).build();
     notice_ = ui::label("").style(ui::theme::label_style().with_foreground(NoticeColor)).build();
+    status_ = ui::label("").style(ui::theme::label_style()).build();
+    bar_ = ui::progress_bar().build();
     close_ = ui::button("X")
                  .style(ui::theme::close_button_style())
                  .on_click([this] { model_.enqueue(::world::AugmentCancelRequested{pick_.unit}); })
@@ -191,6 +195,8 @@ AugmentPanel::AugmentPanel(WorldModel& model, std::shared_ptr<const input::Point
                            .child_ref(*close_)
                            .build())
                 .child_ref(*options_)
+                .child_ref(*status_)
+                .child_ref(*bar_)
                 .child(ui::row()
                            .justify(ui::Justify::SpaceBetween)
                            .align(ui::Align::Center)
@@ -200,7 +206,7 @@ AugmentPanel::AugmentPanel(WorldModel& model, std::shared_ptr<const input::Point
                 .build();
 }
 
-core::EntityId AugmentPanel::unit() const { return model_.augment_waiting(); }
+core::EntityId AugmentPanel::unit() const { return model_.augmenting_unit(); }
 
 bool AugmentPanel::visible() const { return unit() != 0; }
 
@@ -213,12 +219,21 @@ void AugmentPanel::layout(const ui::Canvas& canvas, ui::Size screen) const {
     }
     const core::Entity* entity = model_.registry().find(shown);
     title_->set_text("Augmentation - " + (entity != nullptr ? entity_name(entity->label, entity->id) : ""));
+    const auto* order = model_.registry().get<::world::AugmentOrder>(shown);
+    const bool installing = order != nullptr && order->augment.has_value();
+    status_->set_visible(installing);
+    bar_->set_visible(installing);
+    if (installing) {
+        const float left = std::max(0.0f, ::world::AugmentSeconds - order->elapsed);
+        status_->set_text("Installing " + ::world::augment_spec(*order->augment).skill.name + ": " +
+                          text::format(static_cast<int>(std::ceil(left))) + " s left");
+        bar_->set_progress(order->elapsed / ::world::AugmentSeconds);
+    }
     // Measured first: the options may drop a pick the stock can no longer pay.
     const ui::Size size = root_->preferred_size(canvas);
-    const auto* order = model_.registry().get<::world::AugmentOrder>(shown);
     const bool powered = order != nullptr && ::world::augmenter_powered(model_.registry(), order->facility);
     notice_->set_text(powered || shown == 0 ? "" : "No power: the facility cannot install augments");
-    install_->set_enabled(pick_.augment.has_value() && powered);
+    install_->set_enabled(pick_.augment.has_value() && powered && !installing);
     root_->layout(ui::centered({std::min(size.width, screen.width), std::min(size.height, screen.height)}, screen),
                   canvas);
 }
