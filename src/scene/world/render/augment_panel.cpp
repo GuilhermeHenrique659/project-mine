@@ -10,7 +10,7 @@
 #include "scene/world/core/components/passive_skills.hpp"
 #include "scene/world/core/components/solid_inventory.hpp"
 #include "scene/world/core/events/military_events.hpp"
-#include "scene/world/core/systems/augment_system.hpp"
+#include "scene/world/core/systems/augment_system.hpp" // can_afford_augment
 #include "scene/world/render/entity_name.hpp"
 #include "text/parse.hpp"
 #include "ui/theme.hpp"
@@ -193,11 +193,9 @@ AugmentPanel::AugmentPanel(WorldModel& model, std::shared_ptr<const input::Point
                 .build();
 }
 
-core::EntityId AugmentPanel::unit() const {
-    return ::world::waiting_for_augment(model_.registry(), model_.faction());
-}
+core::EntityId AugmentPanel::unit() const { return model_.augment_waiting(); }
 
-bool AugmentPanel::visible() const { return !model_.ui().is_paused() && unit() != 0; }
+bool AugmentPanel::visible() const { return unit() != 0; }
 
 void AugmentPanel::update() { forward_pointer(*root_, *pointer_); }
 

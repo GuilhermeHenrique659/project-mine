@@ -215,8 +215,17 @@ public:
     const ::world::RouteNetwork& routes() const { return routes_; }
 
     // Zooms the camera by mouse wheel notches (positive = in). Ignored unless
-    // ui().wheel_reaches_world() (a panel scrolls with the wheel then).
+    // ui().wheel_reaches_world() (a panel scrolls with the wheel then) and while the augment
+    // panel is up (augment_waiting()).
     void zoom_camera(float steps);
+
+    // The soldier of the player waiting at its Augmentation Facility for the player's choice
+    // while the game runs (::world::waiting_for_augment(), what the AugmentPanel shows); 0 for none.
+    core::EntityId augment_waiting() const;
+    // The "back" action (Esc): sends the soldier the augment panel shows away without an
+    // augment (::world::AugmentCancelRequested) when the panel is on top (no map or dev tools
+    // over it); otherwise ui().cancel().
+    void cancel();
 
 private:
     // From what the player shoots with (player_shooter()) to the aim; empty when not aiming.

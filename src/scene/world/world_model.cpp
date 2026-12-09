@@ -221,10 +221,27 @@ void WorldModel::run_tick() {
 }
 
 void WorldModel::zoom_camera(float steps) {
-    if (!ui_.wheel_reaches_world()) {
+    if (!ui_.wheel_reaches_world() || augment_waiting() != 0) {
         return;
     }
     camera_.zoom_by(steps);
+}
+
+core::EntityId WorldModel::augment_waiting() const {
+    if (ui_.is_paused()) {
+        return 0;
+    }
+    return ::world::waiting_for_augment(registry_, faction());
+}
+
+void WorldModel::cancel() {
+    // The map and the dev tools are drawn over the augment panel: they close first.
+    const core::EntityId waiting = augment_waiting();
+    if (waiting == 0 || ui_.is_map_open() || ui_.is_dev_tools_open()) {
+        ui_.cancel();
+        return;
+    }
+    enqueue(::world::AugmentCancelRequested{waiting});
 }
 
 ::world::FactionId WorldModel::faction() const {

@@ -62,8 +62,9 @@ public:
         input_->handler.on(input::Action::Confirm, [&focus, &model] {
             if (model.ui().is_paused()) focus.activate_focused();
         });
-        // Esc closes the player menu first, otherwise opens or closes the pause.
-        input_->handler.on(input::Action::Pause, [&model] { model.ui().cancel(); });
+        // Esc closes the augment panel, the transfer or a menu first, otherwise opens or
+        // closes the pause (WorldModel::cancel()).
+        input_->handler.on(input::Action::Pause, [&model] { model.cancel(); });
         input_->handler.on(input::Action::ToggleInventory,
                            [&model] { model.ui().toggle_player_menu(); });
         input_->handler.on(input::Action::ToggleBuildMenu, [&model] { model.ui().toggle_build_bar(); });
