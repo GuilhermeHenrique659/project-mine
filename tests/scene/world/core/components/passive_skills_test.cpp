@@ -2,7 +2,6 @@
 
 #include "core/registry.hpp"
 #include "scene/world/core/components/passive_skills.hpp"
-#include "scene/world/core/entities/player.hpp"
 #include "scene/world/core/entities/unit.hpp"
 #include "scene/world/core/entities/character.hpp"
 
