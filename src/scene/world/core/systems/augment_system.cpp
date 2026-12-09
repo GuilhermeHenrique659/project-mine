@@ -23,6 +23,12 @@ bool is_finished_augmenter(const core::Registry& registry, core::EntityId facili
            !registry.has<ConstructionSite>(facility) && registry.has<SolidInventory>(facility);
 }
 
+// Whether a unit at `point` stands within reach of its order's finished facility.
+bool at_facility(const core::Registry& registry, const AugmentOrder& order, WorldPoint point) {
+    return is_finished_augmenter(registry, order.facility) &&
+           distance_to_building(registry, order.facility, point) <= AugmentReach;
+}
+
 bool is_powered(const core::Registry& registry, core::EntityId facility) {
     const auto* power = registry.get<PowerConsumer>(facility);
     return power == nullptr || power->powered();
@@ -50,8 +56,7 @@ core::EntityId waiting_for_augment(const core::Registry& registry, FactionId fac
         const auto* order = registry.get<AugmentOrder>(entity.id);
         const auto* position = registry.get<Position>(entity.id);
         if (order == nullptr || position == nullptr || order->augment || registry.has<PathFollower>(entity.id) ||
-            owner_of(registry, entity.id) != faction || !is_finished_augmenter(registry, order->facility) ||
-            distance_to_building(registry, order->facility, position->point) > AugmentReach) {
+            owner_of(registry, entity.id) != faction || !at_facility(registry, *order, position->point)) {
             continue;
         }
         return entity.id;
@@ -120,8 +125,7 @@ void AugmentSystem::update(float delta_time) {
         if (registry_.has<PathFollower>(id)) {
             return;
         }
-        if (!is_finished_augmenter(registry_, order.facility) ||
-            distance_to_building(registry_, order.facility, position.point) > AugmentReach) {
+        if (!at_facility(registry_, order, position.point)) {
             done.push_back(id);
             return;
         }
